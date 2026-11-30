@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { tx } from '@/i18n';
 import {
   CommunicationDraft,
   ComplianceFinding,
@@ -140,9 +141,9 @@ export const CommunicationReviewStudio: React.FC = () => {
         setSelectedFindingId(response.findings.length > 0 ? response.findings[0].id : null);
 
         if (response.passed) {
-          showToast('✓ Compliance scan passed! No regulatory policy violations detected.');
+          showToast(tx('auto.178efso'));
         } else {
-          showToast(`Compliance scan identified ${response.findings.length} issues requiring author review.`);
+          showToast(tx('auto.3g6bhv', { v0: response.findings.length }));
         }
       }
     } catch (err: unknown) {
@@ -200,7 +201,7 @@ export const CommunicationReviewStudio: React.FC = () => {
         ],
       };
       setDrafts(drafts.map((d) => (d.id === updatedDraft.id ? updatedDraft : d)));
-      showToast(`Applied fix for: ${finding.category}`);
+      showToast(tx('auto.y6yekq', { v0: finding.category }));
     }
   };
 
@@ -217,7 +218,7 @@ export const CommunicationReviewStudio: React.FC = () => {
       findings: updatedFindings,
     };
     setDrafts(drafts.map((d) => (d.id === updatedDraft.id ? updatedDraft : d)));
-    showToast('Documented finding exception');
+    showToast(tx('auto.lpltrh'));
   };
 
   // 4. Save Draft Action
@@ -235,7 +236,7 @@ export const CommunicationReviewStudio: React.FC = () => {
         productId,
       });
       setDrafts(drafts.map((d) => (d.id === saved.id ? saved : d)));
-      showToast(`Saved draft version ${saved.version}`);
+      showToast(tx('auto.qu9y9b', { v0: saved.version }));
     } finally {
       setSaving(false);
     }
@@ -248,7 +249,7 @@ export const CommunicationReviewStudio: React.FC = () => {
     try {
       const submitted = await complianceGuardService.submitForApproval(activeDraft.id, notes);
       setDrafts(drafts.map((d) => (d.id === submitted.id ? submitted : d)));
-      showToast('Draft submitted to Institutional Regulatory Committee');
+      showToast(tx('auto.lxlqp0'));
     } finally {
       setSubmitting(false);
     }
@@ -259,7 +260,7 @@ export const CommunicationReviewStudio: React.FC = () => {
     if (!activeDraft) return;
     const approved = await complianceGuardService.approveDraft(activeDraft.id, notes);
     setDrafts(drafts.map((d) => (d.id === approved.id ? approved : d)));
-    showToast('Communication draft certified & authorized for outbound transmission');
+    showToast(tx('auto.17t4hkv'));
   };
 
   // 7. Create New Draft
@@ -279,7 +280,7 @@ export const CommunicationReviewStudio: React.FC = () => {
     });
     setDrafts([newDraft, ...drafts]);
     handleSelectDraft(newDraft);
-    showToast('Initialized new communication draft');
+    showToast(tx('auto.13nthrk'));
   };
 
   const unresolvedCriticalCount =
@@ -292,7 +293,7 @@ export const CommunicationReviewStudio: React.FC = () => {
       <div className="py-16 flex flex-col items-center justify-center space-y-3">
         <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin" />
         <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-          Loading Communication Compliance Review Studio...
+          {tx('auto.z9cv0y')}
         </p>
       </div>
     );
@@ -310,18 +311,13 @@ export const CommunicationReviewStudio: React.FC = () => {
 
       {/* Studio Header Toolbar & Draft Selector */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Communication Compliance Review Studio
-            </h2>
-            <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
-              UCPMP 2024 & CDSCO Gate
-            </span>
-          </div>
-          <p className="text-xs text-slate-500">
-            Pre-flight outbound promotional communication review against approved product labels, therapeutic comparison rules, and mandatory disclaimers.
-          </p>
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+            {tx('auto.mv2v61')}
+          </h2>
+          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+            {tx('auto.1b7lumh')}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -346,7 +342,7 @@ export const CommunicationReviewStudio: React.FC = () => {
             onClick={handleCreateNewDraft}
             className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1"
           >
-            <Plus className="w-4 h-4" /> New Draft
+            <Plus className="w-4 h-4" /> {tx('auto.1181ji')}
           </button>
 
           {/* Analyze Communication Primary Action */}
@@ -357,7 +353,7 @@ export const CommunicationReviewStudio: React.FC = () => {
             className="btn-teal text-xs py-1.5 px-4 font-bold flex items-center gap-1.5 shadow-sm"
           >
             <Sparkles className={`w-4 h-4 ${scanning ? 'animate-spin' : ''}`} />
-            {scanning ? 'Scanning Regulations...' : 'Analyze Communication'}
+            {scanning ? tx('auto.1rm2yn3') : tx('auto.1agloen')}
           </button>
         </div>
       </div>

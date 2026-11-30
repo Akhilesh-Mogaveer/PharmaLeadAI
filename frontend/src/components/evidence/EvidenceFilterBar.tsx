@@ -1,4 +1,5 @@
 import React from 'react';
+import { tx } from '@/i18n';
 import {
   ConfidenceLevel,
   EntityClassification,
@@ -86,7 +87,7 @@ export const EvidenceFilterBar: React.FC<EvidenceFilterBarProps> = ({
           <input
             value={filters.searchQuery}
             onChange={(e) => onChange({ searchQuery: e.target.value })}
-            placeholder="Search entities (e.g. hospital, contact, clinical trial, NABL, tender)..."
+            placeholder={tx('auto.72d59r')}
             className="input-field pl-9 text-xs"
           />
         </div>
@@ -94,17 +95,17 @@ export const EvidenceFilterBar: React.FC<EvidenceFilterBarProps> = ({
         {/* Confidence Selector */}
         <div className="flex items-center gap-2">
           <label className="text-xs text-slate-500 shrink-0 font-medium flex items-center gap-1">
-            <Filter className="w-3.5 h-3.5" /> Confidence:
+            <Filter className="w-3.5 h-3.5" /> {tx('auto.8pdsb5')}
           </label>
           <select
             value={filters.minConfidence}
             onChange={(e) => onChange({ minConfidence: e.target.value as 'All' | ConfidenceLevel })}
             className="input-field text-xs sm:w-36"
           >
-            <option value="All">All Tiers</option>
-            <option value="High">High Confidence</option>
-            <option value="Medium">Medium Confidence</option>
-            <option value="Low">Low Confidence</option>
+            <option value="All">{tx('auto.1t4labd')}</option>
+            <option value="High">{tx('auto.o3e7xf')}</option>
+            <option value="Medium">{tx('auto.1jo9oa2')}</option>
+            <option value="Low">{tx('auto.1w49x3b')}</option>
           </select>
         </div>
 
@@ -112,9 +113,9 @@ export const EvidenceFilterBar: React.FC<EvidenceFilterBarProps> = ({
           <button
             onClick={onReset}
             className="btn-secondary text-xs py-1.5 shrink-0 flex items-center gap-1 text-slate-600 dark:text-slate-300"
-            title="Reset All Graph Filters"
+            title={tx('auto.hgkwhc')}
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset Filters
+            <RotateCcw className="w-3.5 h-3.5" /> {tx('auto.1ljj5w3')}
           </button>
         )}
       </div>
@@ -124,7 +125,7 @@ export const EvidenceFilterBar: React.FC<EvidenceFilterBarProps> = ({
         {/* Entity Types */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">
-            Entity Type:
+            {tx('auto.11sm6f0')}
           </span>
           {ALL_ENTITY_TYPES.map(({ type, icon: Icon }) => {
             const active = filters.selectedEntityTypes?.includes(type);
@@ -139,7 +140,7 @@ export const EvidenceFilterBar: React.FC<EvidenceFilterBarProps> = ({
                 }`}
               >
                 <Icon className="w-3 h-3 text-slate-400 dark:text-slate-300" />
-                {type}
+                {tx(`status.entityType.${type}`, { defaultValue: type })}
               </button>
             );
           })}
@@ -148,7 +149,7 @@ export const EvidenceFilterBar: React.FC<EvidenceFilterBarProps> = ({
         {/* Verification Status */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">
-            Status:
+            {tx('auto.1k6dje7')}
           </span>
           {ALL_VERIFICATION_STATUSES.map((status) => {
             const active = filters.selectedVerificationStatuses?.includes(status);
@@ -166,7 +167,7 @@ export const EvidenceFilterBar: React.FC<EvidenceFilterBarProps> = ({
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
                 }`}
               >
-                {status}
+                {tx(`status.verification.${status}`, { defaultValue: status })}
               </button>
             );
           })}
@@ -176,7 +177,7 @@ export const EvidenceFilterBar: React.FC<EvidenceFilterBarProps> = ({
       {/* Row 3: Domain Category Pills */}
       <div className="flex flex-wrap items-center gap-1.5 pt-1">
         <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">
-          Domains:
+          {tx('auto.su98ok')}
         </span>
         <button
           onClick={() => onChange({ selectedCategories: [] })}
@@ -186,7 +187,7 @@ export const EvidenceFilterBar: React.FC<EvidenceFilterBarProps> = ({
               : 'bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200'
           }`}
         >
-          All
+          {tx('auto.wnjk2s')}
         </button>
         {ALL_CATEGORIES.map((cat) => {
           const meta = categoryMeta[cat];

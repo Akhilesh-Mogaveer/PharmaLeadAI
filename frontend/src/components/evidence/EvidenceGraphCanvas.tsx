@@ -1,4 +1,5 @@
 import React, { useRef, useState, useCallback } from 'react';
+import { tx } from '@/i18n';
 import {
   EvidenceEdge,
   EvidenceFilterState,
@@ -115,9 +116,9 @@ export const EvidenceGraphCanvas: React.FC<EvidenceGraphCanvasProps> = ({
       <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
         <div className="px-3 py-1.5 rounded-lg bg-navy-950/85 backdrop-blur border border-slate-700/80 text-xs text-slate-300 flex items-center gap-2 shadow-lg">
           <Sparkles className="w-3.5 h-3.5 text-teal-400" />
-          <span className="font-semibold text-white">Interactive Evidence Graph</span>
+          <span className="font-semibold text-white">{tx('auto.gzp8hg')}</span>
           <span className="text-[11px] text-slate-400">
-            ({visibleCount}/{nodes.length} Visible Nodes)
+            {tx('auto.1gx40vf', { v0: visibleCount, v1: nodes.length })}
           </span>
         </div>
       </div>
@@ -126,32 +127,32 @@ export const EvidenceGraphCanvas: React.FC<EvidenceGraphCanvasProps> = ({
         <button
           onClick={() => setZoom((z) => Math.min(2.0, Number((z + 0.15).toFixed(2))))}
           className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded transition-colors"
-          title="Zoom In"
-          aria-label="Zoom In"
+          title={tx('auto.19epojd')}
+          aria-label={tx('auto.19epojd')}
         >
           <ZoomIn className="w-4 h-4" />
         </button>
         <button
           onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
           className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded transition-colors"
-          title="Zoom Out"
-          aria-label="Zoom Out"
+          title={tx('auto.9oltwa')}
+          aria-label={tx('auto.9oltwa')}
         >
           <ZoomOut className="w-4 h-4" />
         </button>
         <button
           onClick={handleFitGraph}
           className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded transition-colors"
-          title="Fit Graph to Viewport"
-          aria-label="Fit Graph to Viewport"
+          title={tx('auto.1tu1uf5')}
+          aria-label={tx('auto.1tu1uf5')}
         >
           <Maximize2 className="w-4 h-4" />
         </button>
         <button
           onClick={handleFitGraph}
           className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded transition-colors"
-          title="Reset Zoom & Pan"
-          aria-label="Reset Zoom & Pan"
+          title={tx('auto.y4laq6')}
+          aria-label={tx('auto.y4laq6')}
         >
           <RotateCcw className="w-4 h-4" />
         </button>
@@ -417,21 +418,21 @@ export const EvidenceGraphCanvas: React.FC<EvidenceGraphCanvasProps> = ({
       <div className="p-3 bg-navy-950/90 border-t border-slate-800 text-xs flex flex-wrap items-center justify-between gap-3 text-slate-400">
         <div className="flex items-center gap-4 text-[11px]">
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" /> Verified
+            <span className="w-2 h-2 rounded-full bg-emerald-500" /> {tx('auto.1jnn2zp')}
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-blue-500" /> Corroborated
+            <span className="w-2 h-2 rounded-full bg-blue-500" /> {tx('auto.16keq6f')}
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-500" /> Self-Reported
+            <span className="w-2 h-2 rounded-full bg-amber-500" /> {tx('auto.q5xia5')}
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="px-1 py-0.5 rounded bg-teal-500/20 text-teal-300 font-mono text-[9px] font-bold">+Pts</span> Weight
+            <span className="px-1 py-0.5 rounded bg-teal-500/20 text-teal-300 font-mono text-[9px] font-bold">{tx('auto.ijdy6f')}</span> {tx('auto.16i5exl')}
           </span>
         </div>
         <div className="flex items-center gap-2 text-[11px] text-slate-400">
           <Move className="w-3.5 h-3.5 text-teal-500" />
-          <span>Click & Drag to Pan • Scroll to Zoom • Click Node to Inspect & Verify</span>
+          <span>{tx('auto.1swtx2e')}</span>
         </div>
       </div>
     </div>

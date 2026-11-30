@@ -14,6 +14,15 @@ export interface LeadScoringWeightConfig {
   sourceAndHistory: number; // default 10
 }
 
+export interface WhyRepresentativeBreakdown {
+  territoryMatch: string;
+  therapeuticExpertise: string;
+  segmentExpertise: string;
+  productExpertise: string;
+  availableCapacity: string;
+  relationshipHistory: string;
+}
+
 export interface RepCandidateEvaluation {
   repId: string;
   repName: string;
@@ -22,6 +31,8 @@ export interface RepCandidateEvaluation {
   specialty: string;
   eligible: boolean;
   totalMatchScore: number; // 0-100
+  conversionRatePct?: number;
+  whyThisRepresentative?: WhyRepresentativeBreakdown;
   breakdown: {
     therapeuticSpecialization: number;
     customerSegmentExpertise: number;

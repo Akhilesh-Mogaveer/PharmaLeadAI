@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { tx } from '@/i18n';
 import {
   BuyingCommitteeData,
   Stakeholder,
@@ -120,7 +121,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
     );
     await loadCommittee();
     setSelectedStakeholderId(newStakeholder.id);
-    showToast(`Added ${newStakeholder.confirmed.name} (${newStakeholder.role}) to committee`);
+    showToast(tx('auto.1r7v1', { v0: newStakeholder.confirmed.name, v1: newStakeholder.role }));
   };
 
   const handleEditStakeholder = async (
@@ -137,7 +138,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
     if (detailModalStakeholder?.id === stakeholderId) {
       setDetailModalStakeholder(updated);
     }
-    showToast(`Updated profile for ${updated.confirmed.name}`);
+    showToast(tx('auto.cnmsc8', { v0: updated.confirmed.name }));
   };
 
   const handleVerifyStakeholder = async (stakeholder: Stakeholder) => {
@@ -151,7 +152,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
     if (detailModalStakeholder?.id === stakeholder.id) {
       setDetailModalStakeholder(verified);
     }
-    showToast(`Marked ${verified.confirmed.name} as Verified Official Fact`);
+    showToast(tx('auto.lopj84', { v0: verified.confirmed.name }));
   };
 
   const handleRecordInteraction = async (payload: RecordInteractionPayload) => {
@@ -162,7 +163,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
       organizationName
     );
     await loadCommittee();
-    showToast('Recorded stakeholder interaction touchpoint');
+    showToast(tx('auto.1cyxc0k'));
   };
 
   const handleRecommendationAction = (rec: CommitteeRecommendation) => {
@@ -181,7 +182,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
       <div className="py-16 flex flex-col items-center justify-center space-y-3">
         <RefreshCw className="w-8 h-8 text-teal-600 animate-spin" />
         <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-          Loading Buying Committee Intelligence for {organizationName}...
+          {tx('auto.f5jhaw', { v0: organizationName })}
         </p>
       </div>
     );
@@ -191,9 +192,9 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
     return (
       <div className="p-6 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-center space-y-3">
         <AlertCircle className="w-8 h-8 text-rose-600 mx-auto" />
-        <p className="text-sm font-semibold">{error || 'Unable to retrieve committee data.'}</p>
+        <p className="text-sm font-semibold">{error || tx('auto.lrl3ne')}</p>
         <button onClick={loadCommittee} className="btn-secondary text-xs">
-          Try Again
+          {tx('auto.1w68n16')}
         </button>
       </div>
     );
@@ -217,14 +218,14 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Buying Committee Intelligence
+              {tx('auto.mynwbf')}
             </h2>
             <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800 font-mono font-semibold">
               {data.opportunityId}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Cross-department stakeholder hierarchy, influence pathways, and verification provenance.
+            {tx('auto.120eihy')}
           </p>
         </div>
 
@@ -240,7 +241,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
               }`}
             >
               <Network className="w-3.5 h-3.5" />
-              Relationship Graph
+              {tx('auto.wync2r')}
             </button>
             <button
               onClick={() => setViewMode('cards')}
@@ -251,7 +252,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
               }`}
             >
               <Users className="w-3.5 h-3.5" />
-              Profiles ({data.stakeholders.length})
+              {tx('auto.1tngyhw', { v0: data.stakeholders.length })}
             </button>
           </div>
 
@@ -264,7 +265,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
             }}
             className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5"
           >
-            <Plus className="w-4 h-4" /> Add Stakeholder
+            <Plus className="w-4 h-4" /> {tx('auto.1265s5w')}
           </button>
         </div>
       </div>
@@ -284,10 +285,10 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>
-              Click any stakeholder node to highlight influence links and inspect details below.
+              {tx('auto.n8x2fe')}
             </span>
             <span className="font-mono text-[11px]">
-              {data.stakeholders.length} Stakeholders • {data.relationships.length} Links
+              {tx('auto.gnqxi2', { v0: data.stakeholders.length, v1: data.relationships.length })}
             </span>
           </div>
 
@@ -336,13 +337,13 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
                   }}
                   className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5"
                 >
-                  <MessageSquare className="w-3.5 h-3.5" /> Log Touchpoint
+                  <MessageSquare className="w-3.5 h-3.5" /> {tx('auto.7sktrw')}
                 </button>
                 <button
                   onClick={() => setDetailModalStakeholder(selectedStakeholder)}
                   className="btn-primary text-xs py-1.5 px-3"
                 >
-                  Open Full Dossier
+                  {tx('auto.1gbbl6z')}
                 </button>
               </div>
             </div>
@@ -359,7 +360,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, role, department..."
+                placeholder={tx('auto.1ycc5xv')}
                 className="input-field pl-9 py-1.5 text-xs"
               />
             </div>
@@ -370,14 +371,14 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
                 onChange={(e) => setRoleFilter(e.target.value as 'All' | StakeholderRole)}
                 className="input-field py-1.5 text-xs font-medium"
               >
-                <option value="All">All Roles</option>
-                <option value="Decision maker">Decision Maker</option>
-                <option value="Internal champion">Internal Champion</option>
-                <option value="Clinical/lab evaluator">Clinical / Lab Evaluator</option>
-                <option value="Technical evaluator">Technical Evaluator</option>
-                <option value="Procurement">Procurement</option>
-                <option value="Finance">Finance</option>
-                <option value="Other">Other</option>
+                <option value="All">{tx('auto.xzcidh')}</option>
+                <option value="Decision maker">{tx('auto.dlrcmr')}</option>
+                <option value="Internal champion">{tx('auto.1a76ycn')}</option>
+                <option value="Clinical/lab evaluator">{tx('auto.za0jxf')}</option>
+                <option value="Technical evaluator">{tx('auto.115b6lt')}</option>
+                <option value="Procurement">{tx('auto.hchox1')}</option>
+                <option value="Finance">{tx('auto.1iwemj1')}</option>
+                <option value="Other">{tx('auto.ukzedx')}</option>
               </select>
 
               <select
@@ -387,9 +388,9 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
                 }
                 className="input-field py-1.5 text-xs font-medium"
               >
-                <option value="All">All Statuses</option>
-                <option value="Verified">Verified Facts</option>
-                <option value="Pending Verification">Pending Verification</option>
+                <option value="All">{tx('auto.18zxnji')}</option>
+                <option value="Verified">{tx('auto.ihtf6m')}</option>
+                <option value="Pending Verification">{tx('auto.7ony7z')}</option>
               </select>
             </div>
           </div>
@@ -397,7 +398,7 @@ export const BuyingCommitteeTab: React.FC<BuyingCommitteeTabProps> = ({
           {/* Cards Grid */}
           {filteredStakeholders.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-400 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
-              No committee members match your search or filter.
+              {tx('auto.dom9v5')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

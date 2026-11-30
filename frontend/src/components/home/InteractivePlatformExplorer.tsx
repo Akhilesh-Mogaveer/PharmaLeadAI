@@ -32,16 +32,15 @@ export const InteractivePlatformExplorer: React.FC = () => {
       color: 'teal',
       tagline: 'Multi-Source Provenance & Conflict Resolution',
       description:
-        'Traverse interconnected healthcare entities, clinical accreditations, hospital parent networks, and source documents in an interactive relational graph. Every node links to verifiable public or regulatory registries.',
+        'Traverse healthcare entities, accreditations, and source documents in an interactive relational graph.',
       capabilities: [
-        'Interactive Cytoscape / Vis relational node-link graph with pan & zoom',
-        'Side-by-side conflicting evidence detector with source provenance',
-        'Direct link to CDSCO licensing, state gazette filings, and MCA records',
-        'Deterministic verification workflows with strict audit logging',
+        'Interactive relational node-link graph with pan & zoom',
+        'Side-by-side conflicting evidence detector',
+        'Direct links to CDSCO, NABH/NABL, and tender filings',
       ],
-      route: '/leads/lead-001/evidence',
-      ctaText: 'Open Live Evidence Graph',
-      badge: 'Zero Hallucination Guarantee',
+      route: '/leads/LEAD-1001/evidence',
+      ctaText: 'Open Evidence Graph',
+      badge: 'Every Claim Source-Linked',
       preview: {
         headline: 'Apollo Hospitals Bangalore — Enterprise Evidence Graph',
         meta: 'Entity ID: ORG-BLR-0042 • 750 Beds • 14 Connected Sources',
@@ -60,21 +59,20 @@ export const InteractivePlatformExplorer: React.FC = () => {
       color: 'cyan',
       tagline: 'Early Detection of Capital Expenditure & Tenders',
       description:
-        'Continuous surveillance of public healthcare tenders, oncology wing expansion filings, diagnostic laboratory NABL certifications, and equipment replacement cycles categorized by procurement urgency.',
+        'Surveillance of public healthcare tenders, hospital expansions, and lab certifications ranked by urgency.',
       capabilities: [
-        'Categorized signal feed: Hospital Expansion, Tenders, Lab Accreditations',
-        'Strict separation between observed facts vs. inferred buying intent',
-        'Automated lead linking and one-click opportunity conversion',
-        'State-by-state geographic distribution and timeline trend analytics',
+        'Categorized hospital expansion and tender signal feed',
+        'Strict separation of observed facts vs. inferred intent',
+        'One-click lead linking and opportunity conversion',
       ],
       route: '/intent-radar',
-      ctaText: 'Open Live Intent Radar',
-      badge: 'Real-Time Procurement Signals',
+      ctaText: 'Open Intent Radar',
+      badge: 'Procurement & Expansion Signals',
       preview: {
         headline: 'Active Regional Procurement Radar',
-        meta: 'Tracking 42 Live Indian Tenders & Expansion Filings',
+        meta: 'Synthetic demo feed of tenders & expansion filings',
         stats: [
-          { label: 'Active Signals', value: '28 Live' },
+          { label: 'Demo Signals', value: 'Seeded' },
           { label: 'High Urgency', value: '11 Hot' },
           { label: 'Est. Deal Value', value: '₹14.2 Cr' },
         ],
@@ -88,12 +86,11 @@ export const InteractivePlatformExplorer: React.FC = () => {
       color: 'indigo',
       tagline: 'Institutional Role Mapping & Consensus Tracking',
       description:
-        'Multi-stakeholder visibility across the 6 crucial healthcare decision-making roles: Decision Maker, Procurement Head, Technical Evaluator, Finance Controller, Clinical Chief, and Internal Champion.',
+        'Role mapping across Decision Makers, Procurement, Technical Evaluators, Finance, and Champions.',
       capabilities: [
         'Stakeholder relationship and reporting hierarchy graph',
-        'Coverage health score (Identified vs. Missing institutional roles)',
-        'Multi-stakeholder interaction tracking and meeting logs',
-        'AI-guided stakeholder alignment recommendations',
+        'Coverage health score for identified vs. missing roles',
+        'Stakeholder touchpoint logs and gap recommendations',
       ],
       route: '/opportunities',
       ctaText: 'Open Committee Workspace',
@@ -116,12 +113,11 @@ export const InteractivePlatformExplorer: React.FC = () => {
       color: 'emerald',
       tagline: 'Pre-Dispatch Regulatory Audit & Claim Verification',
       description:
-        'Embedded review studio ensuring every sales pitch, technical specification document, and promotional message adheres to pharmaceutical marketing regulations and approved product dossiers.',
+        'Pre-flight review studio verifying outreach drafts against approved product labels and UCPMP rules.',
       capabilities: [
-        'Deterministic scanning for unsupported claims and unapproved wording',
-        'Inline severity highlighting: Critical, Warning, and Advisory findings',
-        'Automated compliant phrasing suggestions with one-click corrections',
-        'Complete audit-ready review history and regulatory approval status',
+        'Scans for unsupported claims and promotional inducements',
+        'Inline severity highlighting across Critical, Major, and Minor',
+        'One-click compliant phrasing fixes with human sign-off',
       ],
       route: '/compliance',
       ctaText: 'Open Review Studio',
@@ -153,7 +149,7 @@ export const InteractivePlatformExplorer: React.FC = () => {
             Experience the Four Pillars of PharmaLead AI
           </h2>
           <p className="mt-4 text-lg text-slate-600 dark:text-slate-400">
-            Select any capability below to explore its live visual console, deterministic data model, and direct commercial workflows.
+            Select any capability below to explore its working console, deterministic data model, and direct commercial workflows.
           </p>
         </div>
 
@@ -236,11 +232,6 @@ export const InteractivePlatformExplorer: React.FC = () => {
                   <span>{currentModule.ctaText}</span>
                   <ExternalLink className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </Link>
-                <div className="text-center mt-2.5">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Requires authenticated session or Persona SSO selector
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -263,7 +254,7 @@ export const InteractivePlatformExplorer: React.FC = () => {
                       </span>
                     </div>
                     <span className="text-[11px] font-mono text-teal-400 bg-teal-950/80 px-2 py-0.5 rounded border border-teal-800/60">
-                      LIVE ENGINE
+                      WORKING DEMO
                     </span>
                   </div>
 

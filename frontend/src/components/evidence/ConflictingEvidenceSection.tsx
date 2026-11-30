@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import { ConflictingEvidenceItem } from '@/types/evidenceGraph';
 import { ConfidenceBadge } from './EvidenceCategoryBadge';
 import { AlertTriangle, CheckCircle2, Scale, ExternalLink, ChevronDown, ChevronUp } from 'lucide-react';
@@ -12,7 +13,7 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
   conflicts,
   onResolveConflict,
 }) => {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [resolvedIds, setResolvedIds] = useState<Record<string, 'A' | 'B'>>({});
 
   if (!conflicts || conflicts.length === 0) {
@@ -21,10 +22,10 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
         <div className="flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span className="font-semibold text-emerald-900 dark:text-emerald-200">
-            Zero Conflicting Signals Detected
+            {tx('auto.1iej802')}
           </span>
           <span className="text-emerald-700 dark:text-emerald-300">
-            — All evidentiary publications and public gazettes corroborate without discrepancy.
+            {tx('auto.1lcgla9')}
           </span>
         </div>
       </div>
@@ -52,14 +53,14 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200">
-                Conflicting Evidence & Data Discrepancy Surveillance
+                {tx('auto.x3knx8')}
               </h3>
               <span className="px-2 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200 font-mono text-[10px] font-bold">
-                {conflicts.length} Unresolved Conflicts
+                {tx('auto.pqzmet', { v0: conflicts.length })}
               </span>
             </div>
             <p className="text-xs text-amber-800/90 dark:text-amber-300 mt-0.5">
-              Mismatches detected across multiple state registries, clinical trial filings, or procurement bulletins.
+              {tx('auto.lr76i4')}
             </p>
           </div>
         </div>
@@ -84,11 +85,11 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
-                      Field: {item.field}
+                      {tx('auto.grna3r', { v0: item.field })}
                     </span>
                   </div>
                   <span className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
-                    ⚠️ {item.discrepancyImpact}
+                    {item.discrepancyImpact}
                   </span>
                 </div>
 
@@ -104,7 +105,7 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="font-semibold text-slate-700 dark:text-slate-300 uppercase text-[10px]">
-                        Primary Registry Record (Source A)
+                        {tx('auto.1dlvgaa')}
                       </span>
                       <ConfidenceBadge level={item.claimA.confidence} />
                     </div>
@@ -116,7 +117,7 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
                       {item.claimA.source}
                     </p>
                     <span className="text-[10px] text-slate-400 block mt-1">
-                      Published: {item.claimA.timestamp}
+                      {tx('auto.y59t1t', { v0: item.claimA.timestamp })}
                     </span>
 
                     <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-end">
@@ -128,7 +129,7 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
                             : 'btn-secondary text-[11px] py-1'
                         }`}
                       >
-                        {accepted === 'A' ? '✓ Accepted as Authoritative' : 'Accept Source A'}
+                        {accepted === 'A' ? tx('auto.1tpcd8e') : tx('auto.1ctb301')}
                       </button>
                     </div>
                   </div>
@@ -143,7 +144,7 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="font-semibold text-slate-700 dark:text-slate-300 uppercase text-[10px]">
-                        Discrepant Gazette Notice (Source B)
+                        {tx('auto.1phvnmm')}
                       </span>
                       <ConfidenceBadge level={item.claimB.confidence} />
                     </div>
@@ -155,7 +156,7 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
                       {item.claimB.source}
                     </p>
                     <span className="text-[10px] text-slate-400 block mt-1">
-                      Published: {item.claimB.timestamp}
+                      {tx('auto.y59t1t', { v0: item.claimB.timestamp })}
                     </span>
 
                     <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-end">
@@ -167,7 +168,7 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
                             : 'btn-secondary text-[11px] py-1'
                         }`}
                       >
-                        {accepted === 'B' ? '✓ Accepted as Authoritative' : 'Accept Source B'}
+                        {accepted === 'B' ? tx('auto.1tpcd8e') : tx('auto.1bzc9x4')}
                       </button>
                     </div>
                   </div>
@@ -176,7 +177,7 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
                 {isResolved && (
                   <div className="p-2 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs flex items-center justify-between">
                     <span>
-                      ✓ Resolution recorded: <strong>Source {accepted}</strong> marked as authoritative for lead qualification calculation.
+                      {tx('auto.6he5z2')} <strong>{tx('auto.8cv6qm', { v0: accepted })}</strong> {tx('auto.a27vo3')}
                     </span>
                     <button
                       onClick={() => {
@@ -186,7 +187,7 @@ export const ConflictingEvidenceSection: React.FC<ConflictingEvidenceSectionProp
                       }}
                       className="text-[11px] underline text-emerald-700"
                     >
-                      Undo
+                      {tx('auto.vmlwpb')}
                     </button>
                   </div>
                 )}

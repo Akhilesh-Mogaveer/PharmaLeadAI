@@ -11,7 +11,7 @@ import {
   ReviewHistoryEntry,
 } from '@/types/complianceGuard';
 
-const COMPLIANCE_STUDIO_STORAGE_KEY = 'pharmalead_compliance_studio_drafts';
+const COMPLIANCE_STUDIO_STORAGE_KEY = 'pharmalead_compliance_studio_drafts_v3';
 
 export const APPROVED_PRODUCT_SPECS: ApprovedProductSpec[] = [
   {
@@ -131,41 +131,6 @@ function createInitialDrafts(): CommunicationDraft[] {
       regulatoryCode: 'UCPMP 2024 §3.3 & ASCI Code for Therapeutic Comparative Advertising',
       suggestedCorrection:
         'offers comparable 500+ gene variant calling with localized Indian bioinformatic variant frequency database calibration',
-      status: 'Unresolved',
-    },
-    {
-      id: 'FIND-04',
-      category: 'Inconsistent product information',
-      severity: 'Major',
-      problematicText: 'broad profiling across more than 1,200 oncogenes',
-      explanation:
-        'The CDSCO approved label specification for OncoTrack NGS Assay is strictly 523 genes. Claiming 1,200 oncogenes represents an unauthorized label discrepancy.',
-      regulatoryCode: 'Drugs & Cosmetics Act 1940 §17 (Misbranded Medical Devices)',
-      suggestedCorrection: 'comprehensive panel covering 523 clinically actionable oncology biomarkers',
-      status: 'Unresolved',
-    },
-    {
-      id: 'FIND-05',
-      category: 'Missing required disclaimers',
-      severity: 'Major',
-      problematicText: '',
-      explanation:
-        'Outbound communications to clinicians regarding In-Vitro Diagnostic devices must clearly state: "For In-Vitro Diagnostic Use Only. Clinical correlation by treating oncologist required."',
-      regulatoryCode: 'CDSCO MDR 2017 Labeling Guidelines §Part III & UCPMP §2.4',
-      suggestedCorrection:
-        'Disclaimer: For In-Vitro Diagnostic Use Only (IVD). Results must be interpreted in conjunction with comprehensive clinical and histopathological findings by a certified oncologist.',
-      status: 'Unresolved',
-    },
-    {
-      id: 'FIND-06',
-      category: 'Missing supporting documents',
-      severity: 'Minor',
-      problematicText: 'approved by central regulatory authorities and verified in national clinical trials',
-      explanation:
-        'Statements asserting regulatory clearance and trial verification must explicitly cite the official registration license number and provide reference annexures.',
-      regulatoryCode: 'UCPMP 2024 §5.1 (Substantiation of Scientific Claims)',
-      suggestedCorrection:
-        'licensed under CDSCO Class C IVD License #IVD-KA-2024-004128 with analytical validation data available in Annexure A',
       status: 'Unresolved',
     },
   ];
@@ -290,7 +255,40 @@ Business Development Manager`,
     updatedAt: '2026-11-27 16:30',
   };
 
-  return [draft1, draft2];
+  const draft3: CommunicationDraft = {
+    id: 'DRAFT-203',
+    opportunityId: 'OPP-304',
+    organizationName: 'Sahyadri BioMed Cold-Chain Distributors',
+    productId: 'PROD-03',
+    productName: 'DiaScreen Automated Blood Culture System',
+    recipientName: 'Rajesh Shah',
+    recipientEmail: 'r.shah@sahyadribiomed-demo.in',
+    recipientDesignation: 'VP — Institutional Cold-Chain',
+    subject: 'Institutional Cold-Chain Handling SOP — DiaScreen Culture Bottles',
+    body: `Dear Mr. Shah,\n\nPlease find the storage and temperature stability SOP for DiaScreen Automated Blood Culture media ahead of our West Zone review.\n\nDisclaimer: Professional Laboratory Use Only. Subculture and antimicrobial susceptibility testing mandatory for species confirmation.\n\nRegards,\nArjun Mehta`,
+    status: 'Pending Compliance Review',
+    overallScore: 95,
+    findings: [],
+    version: 1,
+    history: [
+      {
+        id: 'HIST-301',
+        version: 1,
+        timestamp: '2026-11-29 10:15',
+        actor: 'Arjun Mehta',
+        actorRole: 'BD Manager',
+        action: 'Submitted for Approval',
+        findingsCount: 0,
+        criticalCount: 0,
+        summary: 'Submitted clean SOP communication for final reviewer sign-off.',
+      },
+    ],
+    lastAnalyzedAt: '2026-11-29 10:15 IST',
+    createdAt: '2026-11-29 10:10',
+    updatedAt: '2026-11-29 10:15',
+  };
+
+  return [draft1, draft2, draft3];
 }
 
 /**

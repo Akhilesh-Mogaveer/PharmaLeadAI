@@ -10,11 +10,29 @@ from app.models.workflow import Assignment
 from app.services.audit_service import create_notification, record_audit_event
 
 
-def evaluate_candidates_for_lead(db: Session, lead: Lead) -> List[Dict[str, Any]]:
+DEFAULT_ASSIGNMENT_WEIGHTS: Dict[str, float] = {
+    "therapeutic_specialization": 35.0,
+    "customer_segment_expertise": 20.0,
+    "spare_capacity": 20.0,
+    "existing_relationship": 15.0,
+    "recent_performance": 10.0,
+}
+
+
+def evaluate_candidates_for_lead(
+    db: Session,
+    lead: Lead,
+    weights: Optional[Dict[str, float]] = None,
+) -> List[Dict[str, Any]]:
     """
-    Separates hard eligibility constraints (Territory coverage, Active status, Capacity limit)
-    from weighted ranking (Specialization 35%, Segment 20%, Capacity 20%, Account Rel 15%, Performance 10%).
+    Separates hard eligibility constraints (Territory coverage, Availability, Capacity limit,
+    Consent/Duplicate restriction) from configurable weighted ranking criteria and generates
+    a structured 'why_this_representative' explanation for every candidate.
     """
+    cfg = {**DEFAULT_ASSIGNMENT_WEIGHTS, **(weights or {})}
+    weight_total = sum(max(0.0, float(v)) for v in cfg.values()) or 100.0
+    norm = {k: (max(0.0, float(v)) / weight_total) * 100.0 for k, v in cfg.items()}
+
     reps = (
         db.query(SalesRepresentative)
         .options(
@@ -32,55 +50,73 @@ def evaluate_candidates_for_lead(db: Session, lead: Lead) -> List[Dict[str, Any]
         constraint_failures: List[str] = []
         match_reasons: List[str] = []
 
-        # Hard constraint 1: Territory or City match
+        # Hard constraint 1: Lead quarantine check
+        if lead.status == "Duplicate Review":
+            constraint_failures.append("Lead is quarantined in Duplicate Review")
+
+        # Hard constraint 2: Territory or City match
         rep_territory_ids = {rt.territory_id for rt in rep.territories}
         territory_ok = (
             (lead.territory_id and lead.territory_id in rep_territory_ids)
             or rep.city.lower() == (lead.city or "").lower()
         )
         if not territory_ok:
-            constraint_failures.append(f"Outside assigned territory ({rep.city})")
+            constraint_failures.append(f"Outside assigned territory ({rep.city} vs {lead.city})")
         else:
             match_reasons.append(f"Territory coverage verified ({lead.city})")
 
-        # Hard constraint 2: Availability & capacity
+        # Hard constraint 3: Availability & capacity
         if rep.availability_status in ("On Leave", "Inactive"):
             constraint_failures.append(f"Representative unavailable ({rep.availability_status})")
-        if rep.active_lead_count >= rep.max_capacity:
+        if rep.active_lead_count >= rep.max_capacity or rep.availability_status == "At Capacity":
             constraint_failures.append(
                 f"Capacity limit reached ({rep.active_lead_count}/{rep.max_capacity})"
             )
 
-        # Weighted score components
+        # Weighted component 1: Therapeutic & product specialization
         spec_areas = {sp.therapeutic_area.lower(): sp for sp in rep.specializations}
         target_area = (lead.therapeutic_area or "").lower()
         if target_area in spec_areas and spec_areas[target_area].is_primary:
-            spec_pts = 35
+            spec_ratio = 1.0
+            ther_explain = f"Primary {lead.therapeutic_area} specialist"
             match_reasons.append(f"Primary {lead.therapeutic_area} specialization")
         elif target_area in spec_areas:
-            spec_pts = 25
+            spec_ratio = 0.72
+            ther_explain = f"Secondary {lead.therapeutic_area} coverage"
             match_reasons.append(f"Secondary {lead.therapeutic_area} specialization")
         else:
-            spec_pts = 10
+            spec_ratio = 0.28
+            ther_explain = f"Cross-therapy fallback for {lead.therapeutic_area}"
 
+        # Weighted component 2: Customer segment experience
         seg_match = any(
             sp.segment_focus and lead.entity_type.lower() in sp.segment_focus.lower()
             for sp in rep.specializations
         )
-        seg_pts = 20 if seg_match else 11
+        seg_ratio = 1.0 if seg_match else 0.50
         if seg_match:
             match_reasons.append(f"{lead.entity_type} segment focus")
 
+        # Weighted component 3: Available capacity / workload balance
         spare = max(0, rep.max_capacity - rep.active_lead_count)
-        cap_pts = min(20, round((spare / max(1, rep.max_capacity * 0.5)) * 20))
+        cap_ratio = min(1.0, spare / max(1.0, rep.max_capacity * 0.5))
         if spare > 0:
-            match_reasons.append(f"{spare} open capacity slot(s)")
+            match_reasons.append(f"{spare} open capacity slot(s) ({rep.active_lead_count}/{rep.max_capacity})")
 
-        rel_pts = 15 if (org_existing_rel and territory_ok) else 4
-        if rel_pts == 15:
-            match_reasons.append("Existing organization relationship in territory")
+        # Weighted component 4: Previous account relationship
+        rel_ok = bool(org_existing_rel and territory_ok)
+        rel_ratio = 1.0 if rel_ok else 0.25
+        if rel_ok:
+            match_reasons.append("Existing institutional account relationship in territory")
 
-        perf_pts = min(10, round((float(rep.conversion_rate_pct or 30) / 42.0) * 10))
+        # Weighted component 5: Historical conversion performance
+        perf_ratio = min(1.0, float(rep.conversion_rate_pct or 30) / 42.0)
+
+        spec_pts = round(norm["therapeutic_specialization"] * spec_ratio)
+        seg_pts = round(norm["customer_segment_expertise"] * seg_ratio)
+        cap_pts = round(norm["spare_capacity"] * cap_ratio)
+        rel_pts = round(norm["existing_relationship"] * rel_ratio)
+        perf_pts = round(norm["recent_performance"] * perf_ratio)
 
         raw_score = min(100, spec_pts + seg_pts + cap_pts + rel_pts + perf_pts)
         eligible = len(constraint_failures) == 0
@@ -95,9 +131,18 @@ def evaluate_candidates_for_lead(db: Session, lead: Lead) -> List[Dict[str, Any]
                 "match_score": raw_score if eligible else min(50, int(raw_score * 0.5)),
                 "active_lead_count": rep.active_lead_count,
                 "max_capacity": rep.max_capacity,
+                "spare_capacity": spare,
                 "availability_status": rep.availability_status,
+                "conversion_rate_pct": float(rep.conversion_rate_pct or 0),
                 "match_reasons": match_reasons,
                 "constraint_failures": constraint_failures,
+                "why_this_representative": {
+                    "territory_match": f"Verified ({lead.city})" if territory_ok else f"Mismatch ({rep.city})",
+                    "therapeutic_expertise": ther_explain,
+                    "segment_expertise": f"Direct {lead.entity_type} experience" if seg_match else "General B2B segment",
+                    "available_capacity": f"{spare} free of {rep.max_capacity} max active leads",
+                    "relationship_history": "Prior institutional relationship on file" if rel_ok else "Net-new institutional outreach",
+                },
                 "score_breakdown": {
                     "therapeutic_specialization": spec_pts,
                     "customer_segment_expertise": seg_pts,
@@ -122,6 +167,28 @@ def create_assignment_record(
     auto_approve: bool = False,
     correlation_id: Optional[str] = None,
 ) -> Assignment:
+    # Prevent duplicate / concurrent active assignments unless explicitly overriding
+    existing_pending = (
+        db.query(Assignment)
+        .filter(
+            Assignment.lead_id == lead.id,
+            Assignment.assignment_status == "Pending Approval",
+        )
+        .first()
+    )
+    if existing_pending and not allow_override:
+        raise AppException(
+            f"Lead '{lead.lead_code}' already has a pending assignment ({existing_pending.id}) awaiting decision.",
+            status_code=status.HTTP_409_CONFLICT,
+            code="CONCURRENT_ASSIGNMENT_CONFLICT",
+        )
+    if lead.assigned_rep_id and lead.assigned_rep_id == representative_id and not allow_override:
+        raise AppException(
+            f"Lead '{lead.lead_code}' is already assigned to this representative.",
+            status_code=status.HTTP_409_CONFLICT,
+            code="DUPLICATE_ASSIGNMENT",
+        )
+
     candidates = evaluate_candidates_for_lead(db, lead)
     cand_map = {c["representative_id"]: c for c in candidates}
     chosen = cand_map.get(representative_id)
@@ -250,9 +317,8 @@ def _apply_approved_assignment(
         metadata={
             "lead_id": lead.id,
             "representative_id": assignment.representative_id,
-            "eligibility_passed": assignment.eligibility_passed,
+            "match_score": assignment.match_score,
             "override_reason": assignment.override_reason,
         },
         correlation_id=correlation_id,
     )
-    db.flush()

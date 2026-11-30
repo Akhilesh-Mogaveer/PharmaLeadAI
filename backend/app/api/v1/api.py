@@ -8,6 +8,8 @@ from app.api.v1.endpoints import (
     auth,
     compliance,
     contacts,
+    copilot,
+    demo,
     imports,
     integrations,
     leads,
@@ -30,7 +32,7 @@ api_router.include_router(organizations.router, prefix="/organizations", tags=["
 api_router.include_router(contacts.router, prefix="/contacts", tags=["Contacts"])
 api_router.include_router(leads.router, prefix="/leads", tags=["Leads & Raw Submissions"])
 api_router.include_router(qualification.router, prefix="/leads", tags=["Lead Qualification"])
-api_router.include_router(imports.router, prefix="/imports", tags=["File Uploads & Imports"])
+api_router.include_router(imports.router, prefix="/imports", tags=["File Uploads & Extraction"])
 api_router.include_router(assignments.router, prefix="/assignments", tags=["Intelligent Assignments"])
 api_router.include_router(representatives.router, prefix="/representatives", tags=["Representatives"])
 api_router.include_router(territories.router, prefix="/territories", tags=["Territories"])
@@ -43,4 +45,6 @@ api_router.include_router(analytics.router, prefix="/analytics", tags=["Analytic
 api_router.include_router(compliance.router, prefix="/compliance", tags=["Compliance & Consent"])
 api_router.include_router(audit.router, prefix="/audit", tags=["Immutable Audit Logs"])
 api_router.include_router(predictions.router, prefix="/predictions", tags=["Predictions & Risk Flags"])
+api_router.include_router(copilot.router, prefix="/copilot", tags=["Grounded AI Copilot"])
+api_router.include_router(demo.router, prefix="/demo", tags=["Judging Demonstration Environment"])
 api_router.include_router(integrations.router, prefix="/integrations", tags=["Team Integrations & Scenarios"])

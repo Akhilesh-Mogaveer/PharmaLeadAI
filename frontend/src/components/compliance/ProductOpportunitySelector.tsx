@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import { ApprovedProductSpec } from '@/types/complianceGuard';
 import { Opportunity } from '@/types';
 import {
@@ -45,7 +46,7 @@ export const ProductOpportunitySelector: React.FC<ProductOpportunitySelectorProp
         <div>
           <label className="font-bold block mb-1 text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
             <Building2 className="w-3.5 h-3.5 text-teal-600" />
-            Target Account / Commercial Opportunity
+            {tx('auto.mq5ngh')}
           </label>
           <select
             value={selectedOpportunityId}
@@ -61,7 +62,7 @@ export const ProductOpportunitySelector: React.FC<ProductOpportunitySelectorProp
           </select>
           {selectedOpp && (
             <p className="text-[11px] text-slate-500 mt-1 truncate">
-              Lead Specialist: {selectedOpp.assignedRepName} • Stage: {selectedOpp.stage}
+              {tx('auto.je13jz', { v0: selectedOpp.assignedRepName, v1: selectedOpp.stage })}
             </p>
           )}
         </div>
@@ -71,7 +72,7 @@ export const ProductOpportunitySelector: React.FC<ProductOpportunitySelectorProp
           <div className="flex items-center justify-between mb-1">
             <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <Package className="w-3.5 h-3.5 text-indigo-600" />
-              Regulated Product Dossier
+              {tx('auto.xkpezu')}
             </label>
             <button
               type="button"
@@ -79,7 +80,7 @@ export const ProductOpportunitySelector: React.FC<ProductOpportunitySelectorProp
               className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold hover:underline flex items-center gap-0.5"
             >
               <FileBadge className="w-3 h-3" />
-              {showSpecDrawer ? 'Hide Label Spec' : 'Inspect Approved Label'}
+              {showSpecDrawer ? tx('auto.8d8gc6') : tx('auto.ucc450')}
               {showSpecDrawer ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             </button>
           </div>
@@ -109,7 +110,7 @@ export const ProductOpportunitySelector: React.FC<ProductOpportunitySelectorProp
           <div className="flex items-center justify-between">
             <span className="font-bold text-slate-900 dark:text-white text-xs flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              Approved Product Label Specification — {selectedProd.name}
+              {tx('auto.l97fno', { v0: selectedProd.name })}
             </span>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
               {selectedProd.regulatoryStatus}
@@ -118,7 +119,7 @@ export const ProductOpportunitySelector: React.FC<ProductOpportunitySelectorProp
 
           <div>
             <span className="text-[11px] font-semibold text-slate-500 block">
-              Approved Clinical Indication:
+              {tx('auto.pvbdiv')}
             </span>
             <p className="text-slate-700 dark:text-slate-300 text-[11px] leading-relaxed mt-0.5">
               {selectedProd.approvedIndication}
@@ -129,7 +130,7 @@ export const ProductOpportunitySelector: React.FC<ProductOpportunitySelectorProp
             <div>
               <span className="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1 mb-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                Mandatory Disclaimers:
+                {tx('auto.1ct5qpe')}
               </span>
               <ul className="list-disc list-inside text-slate-600 dark:text-slate-300 space-y-0.5">
                 {selectedProd.mandatoryDisclaimers.map((d, i) => (
@@ -141,7 +142,7 @@ export const ProductOpportunitySelector: React.FC<ProductOpportunitySelectorProp
             <div>
               <span className="font-semibold text-rose-800 dark:text-rose-300 flex items-center gap-1 mb-1">
                 <Ban className="w-3.5 h-3.5 text-rose-600" />
-                Prohibited Commercial Terms:
+                {tx('auto.1qhqnny')}
               </span>
               <div className="flex flex-wrap gap-1">
                 {selectedProd.prohibitedTerms.map((t, i) => (

@@ -1,4 +1,5 @@
 import React from 'react';
+import { tx } from '@/i18n';
 import {
   StakeholderRole,
   StakeholderVerificationStatus,
@@ -33,7 +34,7 @@ export const CommitteeRoleBadge: React.FC<RoleBadgeProps> = ({ role, size = 'md'
           className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800 ${sizeClasses}`}
         >
           <Crown className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-          Decision Maker
+          {tx('auto.dlrcmr')}
         </span>
       );
     case 'Internal champion':
@@ -42,7 +43,7 @@ export const CommitteeRoleBadge: React.FC<RoleBadgeProps> = ({ role, size = 'md'
           className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 ${sizeClasses}`}
         >
           <Flame className="w-3 h-3 text-rose-600 dark:text-rose-400" />
-          Internal Champion
+          {tx('auto.1a76ycn')}
         </span>
       );
     case 'Clinical/lab evaluator':
@@ -51,7 +52,7 @@ export const CommitteeRoleBadge: React.FC<RoleBadgeProps> = ({ role, size = 'md'
           className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800 ${sizeClasses}`}
         >
           <FlaskConical className="w-3 h-3 text-teal-600 dark:text-teal-400" />
-          Clinical / Lab Evaluator
+          {tx('auto.za0jxf')}
         </span>
       );
     case 'Technical evaluator':
@@ -60,7 +61,7 @@ export const CommitteeRoleBadge: React.FC<RoleBadgeProps> = ({ role, size = 'md'
           className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-cyan-50 text-cyan-700 border border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800 ${sizeClasses}`}
         >
           <Cpu className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
-          Technical Evaluator
+          {tx('auto.115b6lt')}
         </span>
       );
     case 'Procurement':
@@ -69,7 +70,7 @@ export const CommitteeRoleBadge: React.FC<RoleBadgeProps> = ({ role, size = 'md'
           className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800 ${sizeClasses}`}
         >
           <ShoppingBag className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-          Procurement
+          {tx('auto.hchox1')}
         </span>
       );
     case 'Finance':
@@ -78,7 +79,7 @@ export const CommitteeRoleBadge: React.FC<RoleBadgeProps> = ({ role, size = 'md'
           className={`inline-flex items-center gap-1.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 ${sizeClasses}`}
         >
           <Coins className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-          Finance
+          {tx('auto.1iwemj1')}
         </span>
       );
     default:
@@ -105,7 +106,7 @@ export const VerificationStatusBadge: React.FC<{
         className={`inline-flex items-center gap-1 rounded font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 ${sizeClasses}`}
       >
         <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-        Verified Fact
+        {tx('auto.10i2dll')}
       </span>
     );
   }
@@ -116,7 +117,7 @@ export const VerificationStatusBadge: React.FC<{
         className={`inline-flex items-center gap-1 rounded font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 ${sizeClasses}`}
       >
         <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-        Pending Verification
+        {tx('auto.7ony7z')}
       </span>
     );
   }
@@ -126,7 +127,7 @@ export const VerificationStatusBadge: React.FC<{
       className={`inline-flex items-center gap-1 rounded font-medium bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 ${sizeClasses}`}
     >
       <AlertTriangle className="w-3 h-3 text-rose-600 dark:text-rose-400" />
-      Disputed
+      {tx('auto.1m2j2st')}
     </span>
   );
 };
@@ -143,7 +144,7 @@ export const StanceBadge: React.FC<{ stance: StakeholderStance; size?: 'sm' | 'm
         <span
           className={`inline-flex items-center gap-1 rounded-md font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 ${sizeClasses}`}
         >
-          🔥 Champion
+          {tx('auto.12oyk7a')}
         </span>
       );
     case 'Supporter':
@@ -151,7 +152,7 @@ export const StanceBadge: React.FC<{ stance: StakeholderStance; size?: 'sm' | 'm
         <span
           className={`inline-flex items-center gap-1 rounded-md font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 ${sizeClasses}`}
         >
-          ✓ Supporter
+          {tx('auto.7txk6e')}
         </span>
       );
     case 'Neutral':
@@ -159,7 +160,7 @@ export const StanceBadge: React.FC<{ stance: StakeholderStance; size?: 'sm' | 'm
         <span
           className={`inline-flex items-center gap-1 rounded-md font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 ${sizeClasses}`}
         >
-          ~ Neutral
+          {tx('auto.1d120he')}
         </span>
       );
     case 'Skeptic':
@@ -167,7 +168,7 @@ export const StanceBadge: React.FC<{ stance: StakeholderStance; size?: 'sm' | 'm
         <span
           className={`inline-flex items-center gap-1 rounded-md font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 ${sizeClasses}`}
         >
-          ? Skeptic
+          {tx('auto.rdblfz')}
         </span>
       );
     case 'Blocker':
@@ -175,7 +176,7 @@ export const StanceBadge: React.FC<{ stance: StakeholderStance; size?: 'sm' | 'm
         <span
           className={`inline-flex items-center gap-1 rounded-md font-semibold bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300 ${sizeClasses}`}
         >
-          ✕ Blocker
+          {tx('auto.1li8gyi')}
         </span>
       );
   }
@@ -185,20 +186,20 @@ export const InfluenceLevelBadge: React.FC<{ influence: StakeholderInfluence }> 
   if (influence === 'High') {
     return (
       <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300">
-        High Influence
+        {tx('auto.tyb9na')}
       </span>
     );
   }
   if (influence === 'Medium') {
     return (
       <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-        Med Influence
+        {tx('auto.136jmay')}
       </span>
     );
   }
   return (
     <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-      Low Influence
+      {tx('auto.5vhbsi')}
     </span>
   );
 };

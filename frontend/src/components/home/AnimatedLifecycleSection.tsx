@@ -65,7 +65,7 @@ export const AnimatedLifecycleSection: React.FC = () => {
       name: 'Qualification',
       icon: Target,
       summary: 'Intent scoring, procurement timeline & commercial viability fit',
-      inputs: 'Verified lead graph and real-time buying signals (tenders, expansions)',
+      inputs: 'Verified lead graph and curated buying signals (tenders, expansions)',
       process: 'Evaluating buying urgency, budget authorization windows, clinical fit, and ICP compliance.',
       outputs: 'Dynamic Intent Score (0–100) and qualification tier (Hot / Warm / Monitoring).',
       safeguard: 'Clearly separates observed procurement notices from inferred sales interest.',

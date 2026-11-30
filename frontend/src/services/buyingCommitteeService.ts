@@ -12,7 +12,7 @@ import {
   StakeholderRelationship,
 } from '@/types/buyingCommittee';
 
-const COMMITTEE_STORAGE_KEY_PREFIX = 'pharmalead_buying_committee_';
+const COMMITTEE_STORAGE_KEY_PREFIX = 'pharmalead_buying_committee_v3_';
 
 const REQUIRED_ROLES: StakeholderRole[] = [
   'Decision maker',
@@ -35,68 +35,26 @@ function createDefaultOpp301Committee(): BuyingCommitteeData {
       verificationStatus: 'Verified',
       confirmed: {
         name: 'Dr. Arvind Deshmukh',
-        designation: 'Head of Medical Oncology & Director of Cancer Care',
+        designation: 'Head of Medical Oncology',
         organization: 'ABC Multispecialty Hospital',
-        department: 'Department of Medical Oncology',
+        department: 'Medical Oncology',
         officialEmail: 'a.deshmukh@abchospitals.org',
         contactNumber: '+91 98450 12384',
-        sourceRegistry: 'NMC Medical Practitioner Registry #KMC-48291 & Official Website Faculty',
+        sourceRegistry: 'NMC Registry #KMC-48291',
         verifiedAt: '2026-11-26 10:15',
-        verifiedBy: 'Ananya Rao (Key Account Specialist)',
+        verifiedBy: 'Ananya Rao',
       },
       inferred: {
         influenceLevel: 'High',
         predictedStance: 'Internal Champion',
         decisionPowerScore: 88,
-        stanceRationale:
-          'Advocates passionately for in-house NGS to eliminate 14-day turnaround delays of sending samples to Mumbai.',
-        keyConcerns: [
-          'Clinical turnaround time must be ≤ 7 days',
-          'NCCN/ESMO biomarker guidelines alignment',
-        ],
-        buyingPriorities: [
-          'Comprehensive 500+ gene profiling',
-          'Solid tumor & liquid biopsy dual capability',
-        ],
+        stanceRationale: 'Champions in-house NGS to reduce turnaround time under 7 days.',
+        keyConcerns: ['Turnaround time ≤ 7 days', 'NCCN biomarker alignment'],
+        buyingPriorities: ['500+ gene profiling', 'Tissue & liquid biopsy support'],
       },
       lastInteractionDate: '2026-11-28',
       createdAt: '2026-11-26 09:30',
       updatedAt: '2026-11-28 16:30',
-    },
-    {
-      id: 'STK-002',
-      opportunityId: 'OPP-301',
-      role: 'Clinical/lab evaluator',
-      verificationStatus: 'Verified',
-      confirmed: {
-        name: 'Dr. Radhika Nair',
-        designation: 'Director of Laboratory Medicine & Molecular Pathology',
-        organization: 'ABC Multispecialty Hospital',
-        department: 'Central Diagnostic & Molecular Labs',
-        officialEmail: 'radhika.nair@abchospitals.org',
-        contactNumber: '+91 98452 99401',
-        sourceRegistry: 'NABL Lead Quality Assessor Directory & Institutional Biosafety Committee',
-        verifiedAt: '2026-11-27 14:00',
-        verifiedBy: 'Ananya Rao',
-      },
-      inferred: {
-        influenceLevel: 'High',
-        predictedStance: 'Supporter',
-        decisionPowerScore: 82,
-        stanceRationale:
-          'Positive on automated library preparation; impressed by 10ng DNA input capability on low-cellularity FFPE samples.',
-        keyConcerns: [
-          'NABL ISO 15189 compliance documentation',
-          'Consumable batch-to-batch coefficient of variance (CV < 4%)',
-        ],
-        buyingPriorities: [
-          'Ease of protocol validation',
-          'Vendor on-site application specialist support',
-        ],
-      },
-      lastInteractionDate: '2026-11-27',
-      createdAt: '2026-11-26 10:00',
-      updatedAt: '2026-11-27 15:45',
     },
     {
       id: 'STK-003',
@@ -165,41 +123,6 @@ function createDefaultOpp301Committee(): BuyingCommitteeData {
       createdAt: '2026-11-26 11:00',
       updatedAt: '2026-11-27 16:30',
     },
-    {
-      id: 'STK-005',
-      opportunityId: 'OPP-301',
-      role: 'Technical evaluator',
-      verificationStatus: 'Verified',
-      confirmed: {
-        name: 'Dr. Meera Swaminathan',
-        designation: 'Lead Bioinformatician & NGS Technical Specialist',
-        organization: 'ABC Multispecialty Hospital',
-        department: 'Computational Genomics & Bioinformatics',
-        officialEmail: 'meera.s@abchospitals.org',
-        contactNumber: '+91 97400 33812',
-        sourceRegistry: 'Institutional Research Review Committee Registry',
-        verifiedAt: '2026-11-27 11:00',
-        verifiedBy: 'Ananya Rao',
-      },
-      inferred: {
-        influenceLevel: 'Medium',
-        predictedStance: 'Supporter',
-        decisionPowerScore: 74,
-        stanceRationale:
-          'Evaluated secondary analysis pipelines; praised automated somatic variant calling and direct integration with ClinVar and OncoKB.',
-        keyConcerns: [
-          'Server infrastructure requirements (local vs AWS ISO 27001 VPC)',
-          'FASTQ export and raw data sovereignty compliance',
-        ],
-        buyingPriorities: [
-          'Automated annotation pipeline',
-          'Customizable clinical oncology report generation',
-        ],
-      },
-      lastInteractionDate: '2026-11-28',
-      createdAt: '2026-11-26 11:30',
-      updatedAt: '2026-11-28 15:00',
-    },
   ];
 
   const relationships: StakeholderRelationship[] = [
@@ -209,23 +132,15 @@ function createDefaultOpp301Committee(): BuyingCommitteeData {
       toStakeholderId: 'STK-003',
       type: 'Influences',
       strength: 'Strong',
-      notes: 'Dr. Deshmukh has strong clinical standing with Dr. Murthy on cancer program strategy.',
+      notes: 'Dr. Deshmukh advises Dr. Murthy on oncology program strategy.',
     },
     {
       id: 'REL-02',
-      fromStakeholderId: 'STK-002',
-      toStakeholderId: 'STK-003',
+      fromStakeholderId: 'STK-001',
+      toStakeholderId: 'STK-004',
       type: 'Advises',
-      strength: 'Strong',
-      notes: 'Dr. Nair advises executive leadership on NABL diagnostic infrastructure validation.',
-    },
-    {
-      id: 'REL-03',
-      fromStakeholderId: 'STK-005',
-      toStakeholderId: 'STK-002',
-      type: 'Reports To',
-      strength: 'Strong',
-      notes: 'Dr. Meera reports technically to Dr. Nair in Central Laboratory operations.',
+      strength: 'Moderate',
+      notes: 'Clinical oncology team provides assay volume justification to Procurement.',
     },
     {
       id: 'REL-04',
@@ -233,15 +148,7 @@ function createDefaultOpp301Committee(): BuyingCommitteeData {
       toStakeholderId: 'STK-003',
       type: 'Reports To',
       strength: 'Moderate',
-      notes: 'Procurement reports commercial evaluation findings directly to VP Medical Operations.',
-    },
-    {
-      id: 'REL-05',
-      fromStakeholderId: 'STK-004',
-      toStakeholderId: 'STK-001',
-      type: 'Blocks / Counterweighs',
-      strength: 'Moderate',
-      notes: 'Procurement challenges high clinical assay cost vs outside reference lab outsourcing.',
+      notes: 'Procurement reports commercial evaluation findings to VP Medical Operations.',
     },
   ];
 
@@ -254,23 +161,21 @@ function createDefaultOpp301Committee(): BuyingCommitteeData {
       type: 'Clinical Demo',
       date: '2026-11-28',
       recordedBy: 'Ananya Rao',
-      notes:
-        'Walked through 500-gene biomarker coverage. Dr. Deshmukh expressed enthusiasm for fast 5-day wet lab protocol. Requested clinical concordance study data against FoundationOne.',
+      notes: 'Reviewed 500-gene biomarker coverage and 5-day wet lab protocol.',
       outcome: 'Positive',
-      nextStep: 'Share concordance study dossier prior to Dec 2 tumour board meeting.',
+      nextStep: 'Share concordance study dossier prior to Dec 2 tumour board.',
     },
     {
       id: 'INT-02',
       opportunityId: 'OPP-301',
-      stakeholderId: 'STK-002',
-      stakeholderName: 'Dr. Radhika Nair',
+      stakeholderId: 'STK-003',
+      stakeholderName: 'Dr. G. K. Murthy',
       type: 'Formulary Presentation',
       date: '2026-11-27',
       recordedBy: 'Ananya Rao',
-      notes:
-        'Detailed lab space and thermal cycler compatibility review. Dr. Nair confirmed lab space is ready in Diagnostic Wing B.',
+      notes: 'Reviewed oncology center-of-excellence break-even projection.',
       outcome: 'Positive',
-      nextStep: 'Provide pre-installation site checklist to facilities team.',
+      nextStep: 'Include CFO in next commercial review.',
     },
     {
       id: 'INT-03',
@@ -280,23 +185,9 @@ function createDefaultOpp301Committee(): BuyingCommitteeData {
       type: 'Commercial Negotiation',
       date: '2026-11-27',
       recordedBy: 'Ananya Rao',
-      notes:
-        'Procurement raised objection regarding multi-year reagent cost escalation. Requested formal 3-year pricing lock with tiered discounts for >200 samples/month.',
+      notes: 'Requested formal 3-year pricing lock with tiered discounts.',
       outcome: 'Objection Raised',
-      nextStep: 'Consult Sales Manager Meenakshi Iyer on tiered discount schedule.',
-    },
-    {
-      id: 'INT-04',
-      opportunityId: 'OPP-301',
-      stakeholderId: 'STK-005',
-      stakeholderName: 'Dr. Meera Swaminathan',
-      type: 'Clinical Demo',
-      date: '2026-11-28',
-      recordedBy: 'Ananya Rao',
-      notes:
-        'Demonstrated automated variant calling pipeline and ClinVar export. Dr. Meera verified that software meets departmental bioinformatics security standards.',
-      outcome: 'Positive',
-      nextStep: 'Deliver sample synthetic VCF test files for mock report review.',
+      nextStep: 'Submit 3-year tiered discount matrix.',
     },
   ];
 

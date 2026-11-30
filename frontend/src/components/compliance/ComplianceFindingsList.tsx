@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import {
   ComplianceFinding,
   ComplianceFindingCategory,
@@ -50,7 +51,7 @@ export const ComplianceFindingsList: React.FC<ComplianceFindingsListProps> = ({
     <div className="space-y-4">
       {/* Top Health Metric Banner */}
       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div
               className={`w-12 h-12 rounded-xl flex items-center justify-center font-mono font-bold text-lg ${
@@ -67,7 +68,7 @@ export const ComplianceFindingsList: React.FC<ComplianceFindingsListProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Compliance Risk Assessment
+                  {tx('auto.24t69h')}
                 </h4>
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
@@ -78,23 +79,23 @@ export const ComplianceFindingsList: React.FC<ComplianceFindingsListProps> = ({
                       : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
                   }`}
                 >
-                  {overallRisk} Risk
+                  {tx('auto.mfxm3u', { v0: overallRisk })}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 {unresolvedCount === 0
-                  ? 'Draft passes all statutory promotional & clinical claim gates.'
-                  : `${unresolvedCount} active findings requiring author action before approval submission.`}
+                  ? tx('auto.rpnr30')
+                  : tx('auto.100h70s', { v0: unresolvedCount })}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 text-xs">
             <div className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-900 font-medium">
-              <span className="font-bold">{criticalCount}</span> Critical Blockers
+              <span className="font-bold">{criticalCount}</span> {tx('auto.1towfs3')}
             </div>
             <div className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-900 font-medium">
-              <span className="font-bold">{majorCount}</span> Major Violations
+              <span className="font-bold">{majorCount}</span> {tx('auto.1ouiwmi')}
             </div>
           </div>
         </div>
@@ -119,9 +120,9 @@ export const ComplianceFindingsList: React.FC<ComplianceFindingsListProps> = ({
         <div className="flex items-center gap-1.5 overflow-x-auto">
           {(
             [
-              { id: 'Unresolved', label: `Unresolved (${unresolvedCount})` },
-              { id: 'Resolved', label: `Resolved (${findings.length - unresolvedCount})` },
-              { id: 'All', label: `All (${findings.length})` },
+              { id: 'Unresolved', get label() { return tx('auto.hlef1z', { v0: unresolvedCount }); } },
+              { id: 'Resolved', get label() { return tx('auto.1bwyqu2', { v0: findings.length - unresolvedCount }); } },
+              { id: 'All', get label() { return tx('auto.1g4b19l', { v0: findings.length }); } },
             ] as const
           ).map((tab) => (
             <button
@@ -145,13 +146,13 @@ export const ComplianceFindingsList: React.FC<ComplianceFindingsListProps> = ({
           }
           className="input-field py-1 text-xs max-w-xs font-medium"
         >
-          <option value="All">All 6 Finding Categories</option>
-          <option value="Unsupported product claims">Unsupported product claims</option>
-          <option value="Unapproved promotional wording">Unapproved promotional wording</option>
-          <option value="Potentially misleading statements">Potentially misleading statements</option>
-          <option value="Inconsistent product information">Inconsistent product information</option>
-          <option value="Missing required disclaimers">Missing required disclaimers</option>
-          <option value="Missing supporting documents">Missing supporting documents</option>
+          <option value="All">{tx('auto.1qi91y1')}</option>
+          <option value="Unsupported product claims">{tx('auto.1vm3s30')}</option>
+          <option value="Unapproved promotional wording">{tx('auto.b7ytpt')}</option>
+          <option value="Potentially misleading statements">{tx('auto.1s9dhxt')}</option>
+          <option value="Inconsistent product information">{tx('auto.16r26un')}</option>
+          <option value="Missing required disclaimers">{tx('auto.d6n9k4')}</option>
+          <option value="Missing supporting documents">{tx('auto.utg2we')}</option>
         </select>
       </div>
 
@@ -160,12 +161,12 @@ export const ComplianceFindingsList: React.FC<ComplianceFindingsListProps> = ({
         <div className="p-8 text-center text-xs text-slate-400 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-80" />
           <p className="font-semibold text-slate-700 dark:text-slate-300">
-            No compliance issues match your current filter.
+            {tx('auto.a08un4')}
           </p>
           <p className="text-slate-500 mt-0.5">
             {unresolvedCount === 0
-              ? 'Draft is ready for authorized compliance approval submission.'
-              : 'Switch filters above to view active issues.'}
+              ? tx('auto.dvgmip')
+              : tx('auto.stz1bb')}
           </p>
         </div>
       ) : (

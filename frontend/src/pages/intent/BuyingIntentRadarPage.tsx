@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { tx } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import {
   IntentRadarAnalytics,
@@ -22,15 +23,14 @@ import { LinkLeadModal } from '@/components/intent/LinkLeadModal';
 import { ConvertOpportunityModal } from '@/components/intent/ConvertOpportunityModal';
 import {
   Radio,
-  Sparkles,
   RefreshCw,
   AlertTriangle,
   ChevronDown,
   ChevronUp,
   Download,
-  Filter,
 } from 'lucide-react';
 import { downloadCSV } from '@/utils/formatters';
+import { DataSourceNote } from '@/components/ui/primitives';
 
 const initialFilters: IntentSignalFilterState = {
   search: '',
@@ -42,7 +42,7 @@ const initialFilters: IntentSignalFilterState = {
 };
 
 export const BuyingIntentRadarPage: React.FC = () => {
-  const navigate = useNavigate();
+  const { t } = useTranslation();
   const { leads, representatives, createLead, pushToast } = usePharmaLead();
 
   const [signals, setSignals] = useState<IntentSignal[]>([]);
@@ -51,11 +51,9 @@ export const BuyingIntentRadarPage: React.FC = () => {
   const [isMockFallback, setIsMockFallback] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Filter state
   const [filters, setFilters] = useState<IntentSignalFilterState>(initialFilters);
-  const [analyticsOpen, setAnalyticsOpen] = useState(true);
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
 
-  // Modal / Drawer state
   const [activeSignal, setActiveSignal] = useState<IntentSignal | null>(null);
   const [linkingSignal, setLinkingSignal] = useState<IntentSignal | null>(null);
   const [convertingSignal, setConvertingSignal] = useState<IntentSignal | null>(null);
@@ -82,7 +80,6 @@ export const BuyingIntentRadarPage: React.FC = () => {
     loadData();
   }, []);
 
-  // Filtered signals computation
   const availableCities = useMemo(() => {
     const set = new Set(signals.map((s) => s.city));
     return Array.from(set).sort();
@@ -120,7 +117,6 @@ export const BuyingIntentRadarPage: React.FC = () => {
     });
   }, [signals, filters]);
 
-  // Actions
   const handleVerify = async (signal: IntentSignal) => {
     try {
       const res = await verifyIntentSignal(
@@ -144,10 +140,10 @@ export const BuyingIntentRadarPage: React.FC = () => {
         if (activeSignal && activeSignal.id === signal.id) {
           setActiveSignal((prev) => (prev ? { ...prev, verificationStatus: 'Verified' } : null));
         }
-        pushToast('Signal Verified', `Marked ${signal.organizationName} signal as verified evidence.`, 'success');
+        pushToast(tx('auto.k16dgn'), tx('auto.19h0z2', { v0: signal.organizationName }), 'success');
       }
     } catch {
-      pushToast('Verification Failed', 'Could not record verification to backend.', 'error');
+      pushToast(tx('auto.1qth2ln'), tx('auto.1yne65y'), 'error');
     }
   };
 
@@ -160,10 +156,10 @@ export const BuyingIntentRadarPage: React.FC = () => {
             s.id === signalId ? { ...s, matchedLeadId: leadId, matchedLeadName: leadName } : s
           )
         );
-        pushToast('Lead Associated', `Associated signal with ${leadName} (${leadId}).`, 'success');
+        pushToast(tx('auto.yhvjcb'), tx('auto.ibypgx', { v0: leadName, v1: leadId }), 'success');
       }
     } catch {
-      pushToast('Link Failed', 'Could not associate lead.', 'error');
+      pushToast(tx('auto.1p7mc1y'), tx('auto.1t9rqgt'), 'error');
     }
   };
 
@@ -179,7 +175,7 @@ export const BuyingIntentRadarPage: React.FC = () => {
       notes: `Intake from Buying Intent Radar: ${signal.headline} (${signal.observed.sourceName}).`,
     });
     handleLinkLead(signal.id, created.id, created.organizationName);
-    pushToast(`New Lead Captured: ${created.id}`, `Created ${created.organizationName} in CRM.`, 'success');
+    pushToast(tx('auto.1wkgrwp', { v0: created.id }), tx('auto.1b5cx6o', { v0: created.organizationName }), 'success');
   };
 
   const handleConvertOpportunity = async (
@@ -198,13 +194,13 @@ export const BuyingIntentRadarPage: React.FC = () => {
           prev.map((s) => (s.id === signalId ? { ...s, linkedOpportunityId: res.opportunityId } : s))
         );
         pushToast(
-          'Opportunity Initialized',
-          `Created commercial deal ${res.opportunityId} in Opportunity Pipeline.`,
+          tx('auto.16a9t9c'),
+          tx('auto.14zvxpv', { v0: res.opportunityId }),
           'success'
         );
       }
     } catch {
-      pushToast('Conversion Failed', 'Could not create pipeline opportunity.', 'error');
+      pushToast(tx('auto.1bne86i'), tx('auto.lzzycu'), 'error');
     }
   };
 
@@ -214,9 +210,9 @@ export const BuyingIntentRadarPage: React.FC = () => {
       setSignals((prev) =>
         prev.map((s) => (s.id === signal.id ? { ...s, dismissed: true } : s))
       );
-      pushToast('Signal Dismissed', `Dismissed signal for ${signal.organizationName}.`);
+      pushToast(tx('auto.6gp93c'), tx('auto.180iyy5', { v0: signal.organizationName }));
     } catch {
-      pushToast('Dismiss Failed', 'Could not dismiss signal.', 'error');
+      pushToast(tx('auto.vf80y0'), tx('auto.a1ls81'), 'error');
     }
   };
 
@@ -254,79 +250,56 @@ export const BuyingIntentRadarPage: React.FC = () => {
         s.inferred.targetProductCategory,
       ])
     );
-    pushToast('Signals Exported', `Generated CSV export for ${filteredSignals.length} filtered signals.`);
+    pushToast(tx('auto.1bffdyh'), tx('auto.opj2e7', { v0: filteredSignals.length }));
   };
 
   return (
     <div className="space-y-5">
-      {/* Page Title & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-              <Radio className="w-5 h-5 text-teal-600" />
-              Pharmaceutical Buying Intent Radar
-            </h1>
-            <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-              Live Registry Surveillance
-            </span>
+          <p className="eyebrow mb-1.5">{t('nav.groups.intelligence')}</p>
+          <h1 className="page-title">{t('pages.intent.title')}</h1>
+          <p className="page-subtitle">{t('pages.intent.subtitle')}</p>
+          <div className="mt-2">
+            <DataSourceNote>{t('pages.intent.note')}</DataSourceNote>
           </div>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Real-time procurement notices, hospital expansions, public GeM tenders, and institutional buying triggers.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setAnalyticsOpen(!analyticsOpen)}
-            className="btn-secondary text-xs py-1.5 flex items-center gap-1.5"
+            className="btn-secondary text-xs py-1.5"
           >
             {analyticsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            {analyticsOpen ? 'Hide Analytics Radar' : 'Show Analytics Radar'}
+            {analyticsOpen ? tx('auto.130ao89') : tx('auto.1dizor4')}
           </button>
-          <button onClick={handleExportCSV} className="btn-secondary text-xs py-1.5 flex items-center gap-1.5">
-            <Download className="w-3.5 h-3.5" /> Export Feed CSV
+          <button onClick={handleExportCSV} className="btn-secondary text-xs py-1.5">
+            <Download className="w-3.5 h-3.5" />
+            {tx('auto.8p4e4z')}
           </button>
-          <button onClick={loadData} disabled={loading} className="btn-secondary text-xs py-1.5" title="Refresh Feed">
+          <button onClick={loadData} disabled={loading} className="btn-secondary text-xs py-1.5" title={tx('auto.iz754')}>
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-teal-600' : ''}`} />
           </button>
         </div>
       </div>
 
-      {/* Mock Indicator Banner */}
-      {isMockFallback && (
-        <div className="p-3 rounded-lg bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-teal-900 dark:text-teal-200">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-teal-600 shrink-0" />
-            <span>
-              <strong>Contract: GET /api/intent-radar/signals</strong> — Powered by isolated development mock data grounded in verified Indian hospital expansions and GeM procurement notices.
-            </span>
-          </div>
-          <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-teal-200/60 dark:bg-teal-900/60 text-teal-900 dark:text-teal-200 shrink-0">
-            DEVELOPMENT_MOCK_DATA
-          </span>
-        </div>
-      )}
-
-      {/* Error state */}
       {errorMessage && (
-        <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center justify-between gap-2">
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{errorMessage}</span>
           </div>
           <button onClick={loadData} className="btn-secondary text-xs py-1">
-            Retry Connection
+            {tx('auto.zkouah')}
           </button>
         </div>
       )}
 
-      {/* Collapsible Analytics Section */}
       {analytics && analyticsOpen && (
         <IntentAnalyticsSection analytics={analytics} isMockFallback={isMockFallback} />
       )}
 
-      {/* Search & Filter Bar */}
       <IntentFilterBar
         filters={filters}
         availableCities={availableCities}
@@ -334,46 +307,36 @@ export const BuyingIntentRadarPage: React.FC = () => {
         onReset={() => setFilters(initialFilters)}
       />
 
-      {/* Signals Feed Header */}
-      <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-        <span className="font-semibold text-slate-800 dark:text-slate-200">
-          Showing {filteredSignals.length} Observed Buying Signals
-        </span>
+      <div className="flex items-center justify-between text-xs text-slate-500">
         <span>
-          Sorted by: <strong>Observation Recency & Intent Intensity</strong>
+          {tx('auto.1j6rifw')} <strong className="text-slate-800 dark:text-slate-200">{filteredSignals.length}</strong> {tx('auto.pkcigw')}
         </span>
+        <span>{tx('auto.143zana')}</span>
       </div>
 
-      {/* Loading Skeleton */}
       {loading && signals.length === 0 && (
-        <div className="space-y-4 animate-pulse">
-          <div className="h-44 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-          <div className="h-44 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-          <div className="h-44 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+        <div className="space-y-3 animate-pulse">
+          <div className="h-36 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+          <div className="h-36 bg-slate-200 dark:bg-slate-800 rounded-xl" />
         </div>
       )}
 
-      {/* Empty State */}
       {!loading && filteredSignals.length === 0 && (
-        <div className="enterprise-card p-12 text-center space-y-3">
-          <Radio className="w-10 h-10 text-slate-400 mx-auto stroke-1" />
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            No Buying Signals Found
+        <div className="enterprise-card p-10 text-center space-y-2.5">
+          <Radio className="w-8 h-8 text-slate-400 mx-auto stroke-1" />
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+            {tx('auto.fmz3za')}
           </h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            No observed signals match your active category, location, or urgency filters. Try resetting your search filters.
+            {tx('auto.1bi73wu')}
           </p>
-          <button
-            onClick={() => setFilters(initialFilters)}
-            className="btn-secondary text-xs py-1.5 inline-flex items-center gap-1.5"
-          >
-            Reset All Filters
+          <button onClick={() => setFilters(initialFilters)} className="btn-secondary text-xs py-1.5">
+            {tx('auto.1ljj5w3')}
           </button>
         </div>
       )}
 
-      {/* Signal Cards Feed */}
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         {filteredSignals.map((signal) => (
           <IntentSignalCard
             key={signal.id}
@@ -387,7 +350,6 @@ export const BuyingIntentRadarPage: React.FC = () => {
         ))}
       </div>
 
-      {/* Details Slide-Over Drawer */}
       <IntentSignalDrawer
         signal={activeSignal}
         onClose={() => setActiveSignal(null)}
@@ -397,7 +359,6 @@ export const BuyingIntentRadarPage: React.FC = () => {
         onDismiss={handleDismiss}
       />
 
-      {/* Link to Lead Modal */}
       <LinkLeadModal
         signal={linkingSignal}
         leads={leads}
@@ -406,7 +367,6 @@ export const BuyingIntentRadarPage: React.FC = () => {
         onCreateNewLeadAndLink={handleCreateNewLeadAndLink}
       />
 
-      {/* Convert to Opportunity Modal */}
       <ConvertOpportunityModal
         signal={convertingSignal}
         representatives={representatives}

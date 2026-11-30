@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { tx } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import {
   Sliders,
   Users,
@@ -20,27 +22,23 @@ const ROLE_PREVIEWS: {
 }[] = [
   {
     role: 'Administrator',
-    summary: 'Full platform configuration, scoring & assignment weight governance, catalogue, and audit logs.',
-    modules: ['All 12 Navigation Modules', 'Scoring & Assignment Weights', 'Audit & Access Logs'],
+    summary: 'Platform configuration, scoring & assignment weights, catalogue, and audit logs.',
+    modules: ['All Modules', 'Scoring & Assignment Weights', 'Audit Logs'],
   },
   {
     role: 'Sales Manager',
-    summary: 'Regional overview, lead qualification review, smart assignment approvals, workload balancing, and pipeline.',
-    modules: ['Overview', 'Lead Intelligence', 'Duplicate Resolution', 'Assignment Center', 'Analytics'],
+    summary: 'Regional overview, smart assignment approvals, workload balancing, and pipeline.',
+    modules: ['Overview & Leads', 'Assignment Center', 'Analytics'],
   },
   {
     role: 'Sales Representative',
-    summary: 'Scoped to assigned institutional accounts, pre-call AI Copilot meeting briefs, tasks, and opportunities.',
-    modules: ['Assigned Leads (Bengaluru)', 'AI Sales Copilot', 'Tasks & Follow-ups', 'Opportunity Pipeline'],
-  },
-  {
-    role: 'Business Development Manager',
-    summary: 'Focused on cold-chain distributors, hospital rate contracts, research institutions, and territory partnerships.',
-    modules: ['Distributor & Institutional Leads', 'Territory Management', 'Opportunity Pipeline'],
+    summary: 'Scoped to assigned accounts, pre-call Copilot briefs, tasks, and opportunities.',
+    modules: ['Assigned Leads', 'AI Sales Copilot', 'Opportunity Pipeline'],
   },
 ];
 
 export const AdministrationPage: React.FC = () => {
+  const { t } = useTranslation();
   const {
     currentRole,
     setCurrentRole,
@@ -105,31 +103,28 @@ export const AdministrationPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Platform Administration & Governance Configuration
-        </h1>
-        <p className="text-sm text-slate-500">
-          Configure scoring & assignment weights, roles, specialist capacity, territories, product catalogue, and audit logs.
-        </p>
+        <p className="eyebrow mb-1.5">{t('nav.groups.governance')}</p>
+        <h1 className="page-title">{t('pages.administration.title')}</h1>
+        <p className="page-subtitle">{t('pages.administration.subtitle')}</p>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
+      <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
         {(
           [
-            { id: 'weights', label: '1. Scoring & Assignment Weights' },
-            { id: 'users', label: '2. Users, Roles & Rep Capacity' },
-            { id: 'catalogue', label: '3. Territories, Products & Therapies' },
-            { id: 'audit', label: '4. Notifications & Audit Search' },
+            { id: 'weights', get label() { return tx('auto.z84ug8'); } },
+            { id: 'users', get label() { return tx('auto.ri95fd'); } },
+            { id: 'catalogue', get label() { return tx('auto.17kbta1'); } },
+            { id: 'audit', get label() { return tx('auto.1vfkyyl'); } },
           ] as const
         ).map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`px-4 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors ${
+            className={`px-3.5 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap transition-colors ${
               tab === t.id
                 ? 'border-teal-600 text-teal-700 dark:text-teal-400'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             {t.label}
@@ -146,8 +141,8 @@ export const AdministrationPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-teal-600" />
                 <div>
-                  <h2 className="text-sm font-bold">Lead Qualification Scoring Weights</h2>
-                  <p className="text-xs text-slate-500">Illustrative heuristics — must total 100 points</p>
+                  <h2 className="text-sm font-bold">{tx('auto.1uu9ywu')}</h2>
+                  <p className="text-xs text-slate-500">{tx('auto.9dmj47')}</p>
                 </div>
               </div>
               <span
@@ -155,7 +150,7 @@ export const AdministrationPage: React.FC = () => {
                   scoringSum === 100 ? 'bg-teal-50 text-teal-700' : 'bg-rose-50 text-rose-700'
                 }`}
               >
-                Total: {scoringSum} / 100
+                {tx('auto.1rhbm4j', { v0: scoringSum })}
               </span>
             </div>
 
@@ -171,7 +166,7 @@ export const AdministrationPage: React.FC = () => {
               ).map(([key, label]) => (
                 <div key={key} className="space-y-1">
                   <div className="flex justify-between font-medium">
-                    <span>{label}</span>
+                    <span>{tx(`status.weight.${key}`, { defaultValue: label })}</span>
                     <span className="font-mono">{sWeights[key]} pts</span>
                   </div>
                   <input
@@ -188,7 +183,7 @@ export const AdministrationPage: React.FC = () => {
 
             {scoringSum !== 100 && (
               <p className="text-xs text-rose-600">
-                Validation error: Category weights must sum to exactly 100 before saving (currently {scoringSum}).
+                {tx('auto.wy3kij', { v0: scoringSum })}
               </p>
             )}
 
@@ -197,14 +192,14 @@ export const AdministrationPage: React.FC = () => {
                 onClick={() => setSWeights(scoringWeights)}
                 className="btn-secondary text-xs"
               >
-                Revert
+                {tx('auto.19x7uzn')}
               </button>
               <button
                 disabled={scoringSum !== 100}
                 onClick={() => setConfirmDialog('scoring')}
                 className="btn-teal text-xs"
               >
-                Review & Save Scoring Weights
+                {tx('auto.x1xlpk')}
               </button>
             </div>
           </div>
@@ -215,8 +210,8 @@ export const AdministrationPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-indigo-600" />
                 <div>
-                  <h2 className="text-sm font-bold">Smart Assignment Ranking Weights</h2>
-                  <p className="text-xs text-slate-500">Controls specialist ranking in Assignment Center</p>
+                  <h2 className="text-sm font-bold">{tx('auto.1glk0g8')}</h2>
+                  <p className="text-xs text-slate-500">{tx('auto.fr3cd3')}</p>
                 </div>
               </div>
               <span
@@ -224,7 +219,7 @@ export const AdministrationPage: React.FC = () => {
                   assignmentSum === 100 ? 'bg-teal-50 text-teal-700' : 'bg-rose-50 text-rose-700'
                 }`}
               >
-                Total: {assignmentSum}% / 100%
+                {tx('auto.yqbj2l', { v0: assignmentSum })}
               </span>
             </div>
 
@@ -240,7 +235,7 @@ export const AdministrationPage: React.FC = () => {
               ).map(([key, label]) => (
                 <div key={key} className="space-y-1">
                   <div className="flex justify-between font-medium">
-                    <span>{label}</span>
+                    <span>{tx(`status.weight.${key}`, { defaultValue: label })}</span>
                     <span className="font-mono">{aWeights[key]}%</span>
                   </div>
                   <input
@@ -257,7 +252,7 @@ export const AdministrationPage: React.FC = () => {
 
             {assignmentSum !== 100 && (
               <p className="text-xs text-rose-600">
-                Validation error: Assignment weights must equal 100% before applying (currently {assignmentSum}%).
+                {tx('auto.1bf5x5q', { v0: assignmentSum })}
               </p>
             )}
 
@@ -266,14 +261,14 @@ export const AdministrationPage: React.FC = () => {
                 onClick={() => setAWeights(assignmentWeights)}
                 className="btn-secondary text-xs"
               >
-                Revert
+                {tx('auto.19x7uzn')}
               </button>
               <button
                 disabled={assignmentSum !== 100}
                 onClick={() => setConfirmDialog('assignment')}
                 className="btn-ai text-xs"
               >
-                Review & Save Assignment Weights
+                {tx('auto.lemgoc')}
               </button>
             </div>
           </div>
@@ -287,9 +282,9 @@ export const AdministrationPage: React.FC = () => {
           <div className="enterprise-card p-5 space-y-3">
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-teal-600" />
-              <h2 className="text-sm font-bold">Role Management & Live Experience Previews</h2>
+              <h2 className="text-sm font-bold">{tx('auto.1w9z39r')}</h2>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
               {ROLE_PREVIEWS.map((rp) => {
                 const active = currentRole === rp.role;
                 return (
@@ -321,7 +316,7 @@ export const AdministrationPage: React.FC = () => {
                       onClick={() => setCurrentRole(rp.role)}
                       className={active ? 'btn-teal text-xs w-full' : 'btn-secondary text-xs w-full'}
                     >
-                      {active ? 'Currently Previewing' : `Preview ${rp.role}`}
+                      {active ? tx('auto.8falyz') : tx('auto.178vtrr', { v0: rp.role })}
                     </button>
                   </div>
                 );
@@ -333,17 +328,17 @@ export const AdministrationPage: React.FC = () => {
           <div className="enterprise-card overflow-hidden">
             <div className="p-4 border-b flex items-center gap-2">
               <Users className="w-4 h-4 text-indigo-600" />
-              <h2 className="text-sm font-bold">User & Field Representative Capacity Configuration</h2>
+              <h2 className="text-sm font-bold">{tx('auto.sjd7d9')}</h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] uppercase text-slate-500 border-b">
                   <tr>
-                    <th className="py-3 px-4">Name & Email</th>
-                    <th className="py-3 px-3">Territory & Specialty</th>
-                    <th className="py-3 px-3">Current Active</th>
-                    <th className="py-3 px-3">Max Lead Capacity</th>
-                    <th className="py-3 px-4">Availability Status</th>
+                    <th className="py-3 px-4">{tx('auto.1j0650s')}</th>
+                    <th className="py-3 px-3">{tx('auto.hdkw2n')}</th>
+                    <th className="py-3 px-3">{tx('auto.4ir0i0')}</th>
+                    <th className="py-3 px-3">{tx('auto.1i25vmz')}</th>
+                    <th className="py-3 px-4">{tx('auto.acrvos')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -366,7 +361,7 @@ export const AdministrationPage: React.FC = () => {
                           onChange={(e) =>
                             updateRepCapacity(r.id, Number(e.target.value), r.availability)
                           }
-                          aria-label={`Max capacity for ${r.name}`}
+                          aria-label={tx('auto.1ojok8e', { v0: r.name })}
                           className="input-field text-xs py-1 w-20 font-mono"
                         />
                       </td>
@@ -380,13 +375,13 @@ export const AdministrationPage: React.FC = () => {
                               e.target.value as Representative['availability']
                             )
                           }
-                          aria-label={`Availability for ${r.name}`}
+                          aria-label={tx('auto.1n28hl5', { v0: r.name })}
                           className="input-field text-xs py-1 w-40"
                         >
-                          <option value="Available">Available</option>
-                          <option value="Near Capacity">Near Capacity</option>
-                          <option value="At Capacity">At Capacity</option>
-                          <option value="On Leave">On Leave</option>
+                          <option value="Available">{tx('auto.vp7tiw')}</option>
+                          <option value="Near Capacity">{tx('auto.33y3kx')}</option>
+                          <option value="At Capacity">{tx('auto.1hiz4gs')}</option>
+                          <option value="On Leave">{tx('auto.rzsd4f')}</option>
                         </select>
                       </td>
                     </tr>
@@ -405,21 +400,21 @@ export const AdministrationPage: React.FC = () => {
             <div className="p-4 border-b flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Package className="w-4 h-4 text-teal-600" />
-                <h2 className="text-sm font-bold">Commercial Product & IVD Assay Catalogue</h2>
+                <h2 className="text-sm font-bold">{tx('auto.1ckzos9')}</h2>
               </div>
               <span className="text-xs text-slate-500">
-                Active Therapeutic Areas: Oncology, Cardiology, Diagnostics, Vaccines, Neurology
+                {tx('auto.ipayj8')}
               </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] uppercase text-slate-500 border-b">
                   <tr>
-                    <th className="py-3 px-4">SKU Code</th>
-                    <th className="py-3 px-3">Product Line</th>
-                    <th className="py-3 px-3">Therapeutic Area</th>
-                    <th className="py-3 px-3">Regulatory Class</th>
-                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">{tx('auto.jnjzyr')}</th>
+                    <th className="py-3 px-3">{tx('auto.7rbxxy')}</th>
+                    <th className="py-3 px-3">{tx('auto.1dvb4ms')}</th>
+                    <th className="py-3 px-3">{tx('auto.9b5ylv')}</th>
+                    <th className="py-3 px-4">{tx('auto.3pd73')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -438,7 +433,7 @@ export const AdministrationPage: React.FC = () => {
                               : 'bg-slate-100 text-slate-500 border-slate-200'
                           }`}
                         >
-                          {p.active ? 'Active in Capture' : 'Archived'}
+                          {p.active ? tx('auto.anqtsg') : tx('auto.1cnmmj7')}
                         </button>
                       </td>
                     </tr>
@@ -449,13 +444,13 @@ export const AdministrationPage: React.FC = () => {
           </div>
 
           <div className="enterprise-card p-5 space-y-3">
-            <h2 className="text-sm font-bold">Configured Territory Clusters ({territories.length})</h2>
+            <h2 className="text-sm font-bold">{tx('auto.1dornfj', { v0: territories.length })}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
               {territories.map((t) => (
                 <div key={t.id} className="p-3 rounded border border-slate-200 dark:border-slate-800">
                   <span className="font-mono text-[10px] text-teal-600">{t.id}</span>
                   <p className="font-semibold mt-0.5">{t.name}</p>
-                  <p className="text-slate-500 mt-0.5">Cities: {t.cities.join(', ')}</p>
+                  <p className="text-slate-500 mt-0.5">{tx('auto.18oe6ym', { v0: t.cities.join(', ') })}</p>
                 </div>
               ))}
             </div>
@@ -468,7 +463,7 @@ export const AdministrationPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-4 enterprise-card p-5 space-y-3 h-fit text-xs">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Bell className="w-4 h-4 text-teal-600" /> System Alert & SLA Notifications
+              <Bell className="w-4 h-4 text-teal-600" /> {tx('auto.i33iia')}
             </h2>
             {(
               [
@@ -484,24 +479,24 @@ export const AdministrationPage: React.FC = () => {
                   checked={notifPrefs[k]}
                   onChange={() => {
                     setNotifPrefs((prev) => ({ ...prev, [k]: !prev[k] }));
-                    pushToast('Notification Preference Saved', `Updated "${label}" policy.`);
+                    pushToast(tx('auto.270hl4'), tx('auto.1091q26', { v0: tx(`status.notif.${k}`, { defaultValue: label }) }));
                   }}
                   className="mt-0.5 rounded border-slate-300 text-teal-600"
                 />
-                <span>{label}</span>
+                <span>{tx(`status.notif.${k}`, { defaultValue: label })}</span>
               </label>
             ))}
           </div>
 
           <div className="lg:col-span-8 enterprise-card p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <h2 className="text-sm font-bold">Enterprise Audit Log Search</h2>
+              <h2 className="text-sm font-bold">{tx('auto.1376hg5')}</h2>
               <div className="relative sm:w-72">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
                 <input
                   value={auditQuery}
                   onChange={(e) => setAuditQuery(e.target.value)}
-                  placeholder="Search actor, module, LEAD-1001..."
+                  placeholder={tx('auto.3pt6f')}
                   className="input-field pl-8 text-xs py-1.5"
                 />
               </div>
@@ -511,10 +506,10 @@ export const AdministrationPage: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] uppercase text-slate-500 border-b">
                   <tr>
-                    <th className="py-2 px-3">Timestamp</th>
-                    <th className="py-2 px-3">Actor</th>
-                    <th className="py-2 px-3">Action</th>
-                    <th className="py-2 px-3">Details</th>
+                    <th className="py-2 px-3">{tx('auto.bkblj7')}</th>
+                    <th className="py-2 px-3">{tx('auto.1e0unve')}</th>
+                    <th className="py-2 px-3">{tx('auto.2wk0tb')}</th>
+                    <th className="py-2 px-3">{tx('auto.43f6md')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -548,7 +543,7 @@ export const AdministrationPage: React.FC = () => {
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
-                <h3 className="text-sm font-bold">Confirm Governance Weight Update</h3>
+                <h3 className="text-sm font-bold">{tx('auto.10qwcss')}</h3>
               </div>
               <button onClick={() => setConfirmDialog(null)} className="text-slate-400">
                 <X className="w-4 h-4" />
@@ -556,12 +551,12 @@ export const AdministrationPage: React.FC = () => {
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               {confirmDialog === 'scoring'
-                ? 'Applying new Lead Qualification Scoring Weights will recalculate explainable scores on newly captured & imported leads and record an entry in the Administration audit log.'
-                : 'Applying new Smart Assignment Ranking Weights will immediately re-rank territory candidates in the Intelligent Assignment Center and log this configuration change.'}
+                ? tx('auto.1w19tnc')
+                : tx('auto.19ie1xk')}
             </p>
             <div className="flex justify-end gap-2">
               <button onClick={() => setConfirmDialog(null)} className="btn-secondary text-xs">
-                Cancel
+                {tx('auto.ew9em3')}
               </button>
               <button
                 onClick={() => {
@@ -571,7 +566,7 @@ export const AdministrationPage: React.FC = () => {
                 }}
                 className="btn-teal text-xs"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" /> Confirm & Log Change
+                <CheckCircle2 className="w-3.5 h-3.5" /> {tx('auto.1psox9l')}
               </button>
             </div>
           </div>

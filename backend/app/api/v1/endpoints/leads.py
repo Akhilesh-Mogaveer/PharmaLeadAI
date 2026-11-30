@@ -25,8 +25,21 @@ from app.schemas.crm import (
     SubmissionApproveRequest,
 )
 from app.services.audit_service import record_audit_event
+from app.services.duplicate_service import evaluate_duplicate_candidates
 from app.services.qualification_service import record_or_compute_qualification
 from app.utils.responses import api_response
+from pydantic import BaseModel
+
+
+class DuplicateCheckRequest(BaseModel):
+    organization_name: str
+    registration_number: Optional[str] = None
+    contact_name: Optional[str] = None
+    contact_email: Optional[str] = None
+    contact_phone: Optional[str] = None
+    city: Optional[str] = None
+    address: Optional[str] = None
+    exclude_lead_id: Optional[str] = None
 
 router = APIRouter()
 
@@ -428,3 +441,46 @@ def archive_lead(
     )
     db.commit()
     return api_response({"id": lead.id, "is_archived": True}, message="Lead archived (soft deleted).")
+
+
+@router.post("/duplicates/check")
+def check_lead_duplicates(
+    payload: DuplicateCheckRequest,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    matches = evaluate_duplicate_candidates(
+        db=db,
+        organization_name=payload.organization_name,
+        registration_number=payload.registration_number,
+        contact_name=payload.contact_name,
+        contact_email=payload.contact_email,
+        contact_phone=payload.contact_phone,
+        city=payload.city,
+        address=payload.address,
+        exclude_lead_id=payload.exclude_lead_id,
+    )
+    return api_response(
+        {"matches": matches, "auto_merged": False},
+        meta={"total_matches": len(matches)},
+    )
+
+
+@router.get("/{lead_id}/provenance")
+def list_lead_field_provenance(
+    lead_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    lead = db.query(Lead).filter(Lead.id == lead_id).first()
+    if not lead:
+        raise AppException("Lead not found.", status_code=404, code="LEAD_NOT_FOUND")
+    enforce_lead_access(current_user, lead)
+    entries = (
+        db.query(LeadFieldProvenance)
+        .filter(LeadFieldProvenance.lead_id == lead_id)
+        .order_by(LeadFieldProvenance.created_at.desc())
+        .all()
+    )
+    return api_response(entries, meta={"total": len(entries)})
+

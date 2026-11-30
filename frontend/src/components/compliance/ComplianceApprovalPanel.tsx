@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import {
   DraftApprovalStatus,
   AuthorizedReviewerInfo,
@@ -60,12 +61,12 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Governance Gate Status:
+              {tx('auto.irijg')}
             </span>
             <DraftApprovalBadge status={status} />
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Human-in-the-loop regulatory sign-off required before external transmission.
+            {tx('auto.194f2d7')}
           </p>
         </div>
 
@@ -75,7 +76,7 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
           className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 self-start sm:self-auto"
         >
           <History className="w-3.5 h-3.5 text-slate-500" />
-          Review History & Audit Trail
+          {tx('auto.1ldpdw8')}
         </button>
       </div>
 
@@ -85,49 +86,41 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
           <div className="flex items-center justify-between">
             <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
               <UserCheck className="w-4 h-4 text-teal-600" />
-              Authorized Regulatory Reviewer
+              {tx('auto.1vfcasx')}
             </span>
             {isApproved && (
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold">
-                ✓ Cryptographically Signed
+                {tx('auto.z8u6z3')}
               </span>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-300">
             <div>
-              <span className="text-slate-400 block text-[10px]">Reviewer:</span>
+              <span className="text-slate-400 block text-[10px]">{tx('auto.1dusjk0')}</span>
               <span className="font-semibold">{reviewerInfo.reviewerName}</span>
             </div>
             <div>
-              <span className="text-slate-400 block text-[10px]">Statutory Role:</span>
+              <span className="text-slate-400 block text-[10px]">{tx('auto.1uknw20')}</span>
               <span>{reviewerInfo.reviewerRole}</span>
             </div>
             <div>
-              <span className="text-slate-400 block text-[10px]">Delegated Authority:</span>
+              <span className="text-slate-400 block text-[10px]">{tx('auto.q1unhb')}</span>
               <span>{reviewerInfo.delegatedAuthority}</span>
             </div>
             {reviewerInfo.approvedAt && (
               <div>
-                <span className="text-slate-400 block text-[10px]">Approval Timestamp:</span>
+                <span className="text-slate-400 block text-[10px]">{tx('auto.h8np68')}</span>
                 <span className="font-mono">{reviewerInfo.approvedAt}</span>
               </div>
             )}
           </div>
 
-          {reviewerInfo.digitalSignatureHash && (
-            <div className="pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60 text-[10px]">
-              <span className="text-slate-400 block">Digital Verification Hash:</span>
-              <span className="font-mono text-slate-500 break-all">
-                {reviewerInfo.digitalSignatureHash}
-              </span>
-            </div>
-          )}
 
           {reviewerNotes && (
             <div className="p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-300">
               <span className="font-semibold block text-[10px] text-slate-400 uppercase">
-                Reviewer Governance Note:
+                {tx('auto.riy0pg')}
               </span>
               {reviewerNotes}
             </div>
@@ -145,7 +138,7 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
             className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5"
           >
             <Save className="w-3.5 h-3.5" />
-            {saving ? 'Saving...' : 'Save Draft'}
+            {saving ? tx('auto.8kfkb3') : tx('auto.1mxlpez')}
           </button>
         </div>
 
@@ -163,12 +156,12 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
               }`}
               title={
                 !canSubmitForApproval
-                  ? `Cannot submit: Resolve ${unresolvedCriticalCount} critical policy blockers first.`
-                  : 'Submit draft for formal regulatory review'
+                  ? tx('auto.120agry', { v0: unresolvedCriticalCount })
+                  : tx('auto.1xdm63e')
               }
             >
               <Send className="w-3.5 h-3.5" />
-              Submit for Approval
+              {tx('auto.jub85')}
             </button>
           )}
 
@@ -182,14 +175,14 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
               className="btn-teal text-xs py-1.5 px-3.5 flex items-center gap-1.5"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Approve & Certify Transmission
+              {tx('auto.h3u2jc')}
             </button>
           )}
 
           {isApproved && (
             <div className="text-xs text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              Certified Ready for Outbound Dispatch
+              {tx('auto.19p2298')}
             </div>
           )}
         </div>
@@ -199,7 +192,7 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
       <div className="p-3 rounded-lg bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
         <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
         <p className="leading-relaxed text-[11px]">
-          <strong>Statutory Dispatch Policy:</strong> PharmaLead AI operates as a compliance drafting studio. Outbound communications are <em>never automatically transmitted</em> by automated agents. An authorized regulatory officer must provide documented approval prior to dispatch.
+          <strong>{tx('auto.1bc6ap8')}</strong> {tx('auto.1ijr2qf')} <em>{tx('auto.1soes9')}</em> {tx('auto.ry8n46')}
         </p>
       </div>
 
@@ -214,20 +207,20 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
             className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in zoom-in-95"
           >
             <h4 className="text-base font-bold text-slate-900 dark:text-white">
-              Submit Draft for Compliance Sign-off
+              {tx('auto.jpprdx')}
             </h4>
             <p className="text-xs text-slate-500">
-              This will lock the draft and queue it for the Institutional Regulatory Affairs Committee.
+              {tx('auto.1r5sxrf')}
             </p>
 
             <div>
               <label className="text-xs font-semibold block mb-1">
-                Author Submission Note (Optional)
+                {tx('auto.18dz7kl')}
               </label>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Applied recommended UCPMP §4.2 fix; verified gene count aligns with package insert."
+                placeholder={tx('auto.1komraw')}
                 rows={3}
                 className="input-field text-xs"
               />
@@ -239,7 +232,7 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
                 onClick={() => setSubmissionModalOpen(false)}
                 className="btn-secondary text-xs"
               >
-                Cancel
+                {tx('auto.ew9em3')}
               </button>
               <button
                 type="button"
@@ -249,7 +242,7 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
                 }}
                 className="btn-primary text-xs"
               >
-                Confirm Submission
+                {tx('auto.1sa3575')}
               </button>
             </div>
           </div>
@@ -268,15 +261,15 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
           >
             <h4 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
               <ShieldCheck className="w-5 h-5 text-teal-600" />
-              Authorize & Sign Promotional Communication
+              {tx('auto.wbtyvb')}
             </h4>
             <p className="text-xs text-slate-500">
-              You are certifying that this communication satisfies all statutory UCPMP fair balance requirements and product label disclosures.
+              {tx('auto.5eh97r')}
             </p>
 
             <div>
               <label className="text-xs font-semibold block mb-1">
-                Governance Officer Audit Note
+                {tx('auto.4f3o5g')}
               </label>
               <textarea
                 value={notes}
@@ -292,7 +285,7 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
                 onClick={() => setApprovalModalOpen(false)}
                 className="btn-secondary text-xs"
               >
-                Cancel
+                {tx('auto.ew9em3')}
               </button>
               <button
                 type="button"
@@ -302,7 +295,7 @@ export const ComplianceApprovalPanel: React.FC<ComplianceApprovalPanelProps> = (
                 }}
                 className="btn-teal text-xs"
               >
-                Sign & Authorize Transmission
+                {tx('auto.1futw03')}
               </button>
             </div>
           </div>

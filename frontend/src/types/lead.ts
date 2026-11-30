@@ -41,6 +41,32 @@ export type LeadSource =
 
 export type ConsentStatus = 'Granted' | 'Pending Verification' | 'Restricted' | 'Withdrawn';
 
+export type ProvenanceVerificationStatus =
+  | 'Verified'
+  | 'Pending Verification'
+  | 'Needs Human Review';
+
+export interface FieldProvenanceEntry {
+  fieldName: string;
+  extractedValue: string;
+  originalSource: string;
+  extractionMethod: string;
+  confidence: number; // 0.0 - 1.0
+  verificationStatus: ProvenanceVerificationStatus;
+  reviewTimestamp?: string | null;
+}
+
+export interface ScoreHistoryEntry {
+  version: string;
+  score: number;
+  priority: PriorityLevel;
+  confidencePct: number;
+  engineLabel: string;
+  note: string;
+  timestamp: string;
+  actor: string;
+}
+
 export interface ScoreFactorBreakdown {
   category: 'Organization Fit' | 'Purchase Intent' | 'Engagement' | 'Business Potential' | 'Source & History';
   score: number;
@@ -53,7 +79,8 @@ export interface ScoreFactorBreakdown {
 
 export interface ExplainableScore {
   totalScore: number; // 0-100
-  dataCompleteness: number; // 0-100%
+  dataCompleteness: number; // 0-100% (Data & Evidence Confidence — separate from score)
+  engineLabel?: string;
   summaryExplanation: string;
   factors: ScoreFactorBreakdown[];
   positiveSignals: string[];
@@ -94,4 +121,6 @@ export interface Lead {
   notes: string;
   bedCapacityOrScale?: string;
   procurementCycle?: string;
+  provenance?: FieldProvenanceEntry[];
+  scoreHistory?: ScoreHistoryEntry[];
 }

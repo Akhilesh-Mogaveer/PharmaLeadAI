@@ -1,4 +1,5 @@
 import React from 'react';
+import { tx } from '@/i18n';
 import { SignalCategory, SignalUrgency, SignalVerificationStatus } from '@/types/intentRadar';
 import {
   Building2,
@@ -17,42 +18,42 @@ export const signalCategoryMeta: Record<
   { label: string; icon: React.FC<{ className?: string }>; color: string; border: string; bg: string }
 > = {
   'Hospital expansion': {
-    label: 'Hospital Expansion',
+    get label() { return tx('auto.weq0v2'); },
     icon: Hospital,
     color: 'text-teal-700 dark:text-teal-300',
     border: 'border-teal-300 dark:border-teal-700',
     bg: 'bg-teal-50 dark:bg-teal-950/70',
   },
   'Diagnostic laboratory expansion': {
-    label: 'Lab Expansion',
+    get label() { return tx('auto.y28gvt'); },
     icon: FlaskConical,
     color: 'text-indigo-700 dark:text-indigo-300',
     border: 'border-indigo-300 dark:border-indigo-700',
     bg: 'bg-indigo-50 dark:bg-indigo-950/70',
   },
   'Procurement announcements': {
-    label: 'Procurement Notice',
+    get label() { return tx('auto.9e6jb'); },
     icon: ShoppingBag,
     color: 'text-blue-700 dark:text-blue-300',
     border: 'border-blue-300 dark:border-blue-700',
     bg: 'bg-blue-50 dark:bg-blue-950/70',
   },
   'Public tenders': {
-    label: 'Public Tender / GeM',
+    get label() { return tx('auto.9joyps'); },
     icon: FileText,
     color: 'text-amber-700 dark:text-amber-300',
     border: 'border-amber-300 dark:border-amber-700',
     bg: 'bg-amber-50 dark:bg-amber-950/70',
   },
   'New facility announcements': {
-    label: 'New Facility / Center',
+    get label() { return tx('auto.1csxuos'); },
     icon: Building2,
     color: 'text-purple-700 dark:text-purple-300',
     border: 'border-purple-300 dark:border-purple-700',
     bg: 'bg-purple-50 dark:bg-purple-950/70',
   },
   'Product requirements': {
-    label: 'Product Requirement / RFI',
+    get label() { return tx('auto.1oin08x'); },
     icon: Dna,
     color: 'text-cyan-700 dark:text-cyan-300',
     border: 'border-cyan-300 dark:border-cyan-700',
@@ -112,20 +113,20 @@ export const SignalVerificationBadge: React.FC<{ status: SignalVerificationStatu
   if (status === 'Verified') {
     return (
       <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-        <ShieldCheck className="w-3 h-3 text-emerald-600" /> Verified Signal
+        <ShieldCheck className="w-3 h-3 text-emerald-600" /> {tx('auto.rklrrr')}
       </span>
     );
   }
   if (status === 'Corroborated') {
     return (
       <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
-        ● Corroborated
+        {tx('auto.mutgjs')}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
-      <AlertCircle className="w-3 h-3 text-slate-400" /> Unverified
+      <AlertCircle className="w-3 h-3 text-slate-400" /> {tx('auto.61jsrm')}
     </span>
   );
 };

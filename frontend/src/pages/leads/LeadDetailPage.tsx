@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Bar,
@@ -46,6 +47,7 @@ import { EvidenceMetricsSummary } from '@/components/evidence/EvidenceMetricsSum
 import { ConflictingEvidenceSection } from '@/components/evidence/ConflictingEvidenceSection';
 import { getLeadEvidenceGraph, verifyEvidenceNode } from '@/services/evidenceGraphService';
 import { EvidenceGraphResponse, EvidenceNode, EvidenceFilterState } from '@/types/evidenceGraph';
+import { LeadGovernancePanels, LeadLifecycleStrip } from '@/components/leads/LeadWorkspacePanels';
 
 type DetailTab = 'overview' | 'intelligence' | 'timeline' | 'opportunities' | 'governance' | 'evidence';
 
@@ -85,7 +87,7 @@ export const LeadDetailPage: React.FC = () => {
   );
 
   const chartFactors = lead.scoreDetails.factors.map((f) => ({
-    name: f.category,
+    name: tx(`status.factor.${f.category}`, { defaultValue: f.category }),
     earned: f.score,
     remaining: Math.max(0, f.maxScore - f.score),
     max: f.maxScore,
@@ -135,7 +137,7 @@ export const LeadDetailPage: React.FC = () => {
           className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Lead Intelligence
+          {tx('auto.1uiq0um')}
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -150,14 +152,14 @@ export const LeadDetailPage: React.FC = () => {
             className="btn-secondary text-xs"
           >
             <Edit3 className="w-3.5 h-3.5" />
-            Edit Record
+            {tx('auto.1asuoky')}
           </button>
           <button
             onClick={() => navigate(`/assignment?leadId=${lead.id}`)}
             className="btn-secondary text-xs"
           >
             <UserCheck className="w-3.5 h-3.5 text-teal-600" />
-            {lead.assignedRepId ? 'Inspect Assignment' : 'Assign Representative'}
+            {lead.assignedRepId ? tx('auto.13tinog') : tx('auto.1rxrq39')}
           </button>
           <button
             onClick={() => {
@@ -167,21 +169,21 @@ export const LeadDetailPage: React.FC = () => {
             className="btn-teal text-xs"
           >
             <Kanban className="w-3.5 h-3.5" />
-            {linkedOpps.length > 0 ? 'Open in Pipeline' : 'Convert to Opportunity'}
+            {linkedOpps.length > 0 ? tx('auto.14rgvc6') : tx('auto.j4qy38')}
           </button>
           <button
             onClick={() => navigate(`/leads/${lead.id}/evidence`)}
             className="btn-secondary text-xs"
           >
             <Share2 className="w-3.5 h-3.5 text-teal-600" />
-            Evidence Graph
+            {tx('auto.cefdts')}
           </button>
           <button
             onClick={() => navigate(`/copilot?leadId=${lead.id}`)}
             className="btn-ai text-xs"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            AI Meeting Brief
+            {tx('auto.12jroqu')}
           </button>
         </div>
       </div>
@@ -193,10 +195,10 @@ export const LeadDetailPage: React.FC = () => {
             <GitMerge className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
             <div>
               <p className="font-semibold text-amber-900 dark:text-amber-200">
-                Potential Duplicate Detected ({duplicateAlert.similarityPct}% Similarity)
+                {tx('auto.rp91h1', { v0: duplicateAlert.similarityPct })}
               </p>
               <p className="text-amber-800/90 dark:text-amber-300 mt-0.5">
-                {duplicateAlert.detectedReason} Human confirmation is required before merging.
+                {tx('auto.1ifk1ok', { v0: duplicateAlert.detectedReason })}
               </p>
             </div>
           </div>
@@ -204,7 +206,7 @@ export const LeadDetailPage: React.FC = () => {
             onClick={() => navigate('/duplicates')}
             className="btn-secondary text-xs shrink-0 border-amber-300 text-amber-900"
           >
-            Review Duplicate Pair
+            {tx('auto.1e0m05s')}
           </button>
         </div>
       )}
@@ -233,12 +235,12 @@ export const LeadDetailPage: React.FC = () => {
               </span>
               <span>•</span>
               <span className="font-medium text-slate-700 dark:text-slate-200">
-                Therapeutic Area: {lead.therapeuticArea}
+                {tx('auto.iwn4ug', { v0: lead.therapeuticArea })}
               </span>
               {lead.registrationId && (
                 <>
                   <span>•</span>
-                  <span className="font-mono">Reg: {lead.registrationId}</span>
+                  <span className="font-mono">{tx('auto.19wjalx', { v0: lead.registrationId })}</span>
                 </>
               )}
             </div>
@@ -248,12 +250,12 @@ export const LeadDetailPage: React.FC = () => {
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-3.5">
             <div className="pr-4 border-r border-slate-200 dark:border-slate-700">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                <span>Qualification Score</span>
+                <span>{tx('auto.1s1h2bg')}</span>
                 <button
                   onClick={() => setWhyScoreModalOpen(true)}
                   className="text-teal-600 hover:underline inline-flex items-center gap-0.5 font-semibold"
                 >
-                  <HelpCircle className="w-3 h-3" /> Why?
+                  <HelpCircle className="w-3 h-3" /> {tx('auto.mfl4pe')}
                 </button>
               </div>
               <div className="mt-1 flex items-baseline gap-1.5">
@@ -263,32 +265,32 @@ export const LeadDetailPage: React.FC = () => {
                 <span className="text-xs text-slate-400 font-mono">/ 100</span>
               </div>
               <p className="text-[10px] text-slate-500 mt-0.5">
-                Completeness: {lead.scoreDetails.dataCompleteness}%
+                {tx('auto.1kp7djw', { v0: lead.scoreDetails.dataCompleteness })}
               </p>
             </div>
 
             <div>
-              <p className="text-[11px] font-medium text-slate-500">Assigned Representative</p>
+              <p className="text-[11px] font-medium text-slate-500">{tx('auto.uzdyfe')}</p>
               <p className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
-                {lead.assignedRepName || 'Unassigned'}
+                {lead.assignedRepName || tx('auto.f745fm')}
               </p>
               <p className="text-[11px] text-slate-500">
-                Illustrative Value: <strong>{formatINR(lead.estimatedPotentialINR)}</strong>
+                {tx('auto.kyrml0')} <strong>{formatINR(lead.estimatedPotentialINR)}</strong>
               </p>
             </div>
           </div>
         </div>
 
-        {/* 5 Workspace Tabs */}
+        {/* Workspace Tabs */}
         <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 mt-5 overflow-x-auto">
           {(
             [
-              { id: 'overview', label: '1. Overview' },
-              { id: 'intelligence', label: '2. Explainable Intelligence' },
-              { id: 'evidence', label: '3. Evidence Graph' },
-              { id: 'timeline', label: `4. Activity Timeline (${linkedActivities.length})` },
-              { id: 'opportunities', label: `5. Opportunities (${linkedOpps.length})` },
-              { id: 'governance', label: '6. Consent & Governance' },
+              { id: 'overview', get label() { return tx('auto.thnxru'); } },
+              { id: 'intelligence', get label() { return tx('auto.1cb84wy'); } },
+              { id: 'evidence', get label() { return tx('auto.cefdts'); } },
+              { id: 'timeline', get label() { return tx('auto.1lrxc0j', { v0: linkedActivities.length }); } },
+              { id: 'opportunities', get label() { return tx('auto.zj3pp3', { v0: linkedOpps.length }); } },
+              { id: 'governance', get label() { return tx('auto.1yfs0gt'); } },
             ] as const
           ).map((t) => (
             <button
@@ -306,27 +308,29 @@ export const LeadDetailPage: React.FC = () => {
         </div>
       </div>
 
+      <LeadLifecycleStrip lead={lead} />
+
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="enterprise-card p-5 lg:col-span-2 space-y-4">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Institutional & Commercial Dossier
+              {tx('auto.f2rz71')}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <p className="text-slate-400">Primary Stakeholder</p>
+                <p className="text-slate-400">{tx('auto.f6jbkd')}</p>
                 <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
                   {lead.contactName}
                 </p>
                 <p className="text-slate-500">{lead.contactTitle}</p>
               </div>
               <div>
-                <p className="text-slate-400">Department</p>
+                <p className="text-slate-400">{tx('auto.1430r53')}</p>
                 <p className="font-semibold text-slate-900 dark:text-white mt-0.5">{lead.department}</p>
               </div>
               <div>
-                <p className="text-slate-400">Verified Contact Channels</p>
+                <p className="text-slate-400">{tx('auto.1p885lv')}</p>
                 <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 flex items-center gap-1.5">
                   <Mail className="w-3.5 h-3.5 text-slate-400" /> {lead.contactEmail}
                 </p>
@@ -335,28 +339,28 @@ export const LeadDetailPage: React.FC = () => {
                 </p>
               </div>
               <div>
-                <p className="text-slate-400">Evaluated Product / Portfolio</p>
+                <p className="text-slate-400">{tx('auto.1jevh34')}</p>
                 <p className="font-semibold text-teal-700 dark:text-teal-400 mt-0.5">
                   {lead.productInterest}
                 </p>
-                <p className="text-slate-500">Purchase Intent: {lead.purchaseIntent}</p>
+                <p className="text-slate-500">{tx('auto.dkf0pk', { v0: lead.purchaseIntent })}</p>
               </div>
               <div>
-                <p className="text-slate-400">Scale & Accreditation</p>
+                <p className="text-slate-400">{tx('auto.1ko3x3l')}</p>
                 <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">
-                  {lead.bedCapacityOrScale || 'Information not available in this record.'}
+                  {lead.bedCapacityOrScale || tx('auto.132281f')}
                 </p>
               </div>
               <div>
-                <p className="text-slate-400">Procurement Cycle Window</p>
+                <p className="text-slate-400">{tx('auto.sw9rb9')}</p>
                 <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">
-                  {lead.procurementCycle || 'Information not available in this record.'}
+                  {lead.procurementCycle || tx('auto.132281f')}
                 </p>
               </div>
             </div>
 
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-              <p className="text-xs text-slate-400 mb-1">Field & Qualification Notes</p>
+              <p className="text-xs text-slate-400 mb-1">{tx('auto.ynr0y1')}</p>
               <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-3 rounded-md">
                 {lead.notes}
               </p>
@@ -365,25 +369,25 @@ export const LeadDetailPage: React.FC = () => {
 
           <div className="enterprise-card p-5 space-y-3 text-xs">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Source & Attribution Metadata
+              {tx('auto.eja4ew')}
             </h3>
             <div className="space-y-2.5">
               <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500">Acquisition Channel</span>
+                <span className="text-slate-500">{tx('auto.14hyglr')}</span>
                 <span className="font-medium text-slate-900 dark:text-white">{lead.leadSource}</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500">Territory Mapping</span>
+                <span className="text-slate-500">{tx('auto.16658lr')}</span>
                 <span className="font-medium text-slate-900 dark:text-white">{lead.territory}</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500">Illustrative Annual Potential</span>
+                <span className="text-slate-500">{tx('auto.1gxge2k')}</span>
                 <span className="font-mono font-semibold text-teal-700 dark:text-teal-400">
                   {formatINR(lead.estimatedPotentialINR)}
                 </span>
               </div>
               <div className="flex justify-between py-1.5">
-                <span className="text-slate-500">Address</span>
+                <span className="text-slate-500">{tx('auto.v2y2ur')}</span>
                 <span className="font-medium text-right max-w-[180px] text-slate-700 dark:text-slate-300">
                   {lead.address}
                 </span>
@@ -402,10 +406,10 @@ export const LeadDetailPage: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
-                    Explainable Business Qualification Summary
+                    {tx('auto.3ymubf')}
                   </span>
                   <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                    Illustrative Rule Weights — Transparent Auditability
+                    {tx('auto.93i3n6')}
                   </span>
                 </div>
                 <p className="text-sm font-medium text-slate-900 dark:text-white mt-1.5 leading-relaxed">
@@ -417,27 +421,27 @@ export const LeadDetailPage: React.FC = () => {
                 className="btn-teal text-xs shrink-0"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
-                Why this score? (Inspect Inputs)
+                {tx('auto.1yyxd4i')}
               </button>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Score Contribution Chart */}
-            <div className="enterprise-card p-5 lg:col-span-6">
+            <div className="enterprise-card p-5 lg:col-span-7">
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Feature Score Contribution Breakdown (0–100)
+                    {tx('auto.mk5byh')}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Earned points vs illustrative category ceiling
+                    {tx('auto.18rszt1')}
                   </p>
                 </div>
                 <ScorePill score={lead.qualificationScore} />
               </div>
 
-              <div className="h-64">
+              <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={chartFactors}
@@ -461,124 +465,54 @@ export const LeadDetailPage: React.FC = () => {
                     <Bar
                       dataKey="remaining"
                       stackId="a"
-                      name="Unclaimed Ceiling"
+                      name="Remaining Ceiling"
                       fill="#E2E8F0"
                       radius={[0, 4, 4, 0]}
                     />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <p className="text-[11px] text-slate-400 mt-2">
-                Note: Category ceilings (30 / 30 / 15 / 15 / 10) represent illustrative initial commercial heuristics configurable in Administration, not validated industry standards.
-              </p>
             </div>
 
-            {/* Factor-by-Factor Underlying Input Table */}
-            <div className="enterprise-card p-5 lg:col-span-6">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
-                Underlying Record Inputs & Factor Weights
-              </h2>
-              <div className="space-y-3">
-                {lead.scoreDetails.factors.map((f) => (
-                  <div
-                    key={f.category}
-                    className="p-3 rounded-md bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                        {f.category}
-                      </span>
-                      <span className="font-mono text-xs font-bold text-teal-700 dark:text-teal-400">
-                        +{f.score} / {f.maxScore} pts
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
-                      <span className="text-slate-400">{f.rawInputLabel}:</span>{' '}
-                      <strong className="font-medium">{f.rawInputValue}</strong>
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Positive Factors, Negative Factors & Missing Data Completeness */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="enterprise-card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400 flex items-center gap-1.5 mb-2.5">
-                <CheckCircle2 className="w-4 h-4" /> Positive Qualification Signals
-              </h3>
-              <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
-                {lead.scoreDetails.positiveSignals.map((s, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500 mt-1.5 shrink-0" />
-                    <span>{s}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="enterprise-card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5 mb-2.5">
-                <AlertCircle className="w-4 h-4" /> Friction & Risk Factors
-              </h3>
-              {lead.scoreDetails.negativeSignals.length === 0 ? (
-                <p className="text-xs text-slate-500">No negative risk signals recorded on this lead.</p>
-              ) : (
+            {/* Positive & Risk Signals */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="enterprise-card p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400 flex items-center gap-1.5 mb-2.5">
+                  <CheckCircle2 className="w-4 h-4" /> {tx('auto.1wmnpn3')}
+                </h3>
                 <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
-                  {lead.scoreDetails.negativeSignals.map((s, i) => (
+                  {lead.scoreDetails.positiveSignals.slice(0, 3).map((s, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-teal-500 mt-1.5 shrink-0" />
                       <span>{s}</span>
                     </li>
                   ))}
                 </ul>
-              )}
-            </div>
-
-            <div className="enterprise-card p-4">
-              <div className="flex items-center justify-between mb-2.5">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                  <FileQuestion className="w-4 h-4 text-indigo-500" /> Missing Information
-                </h3>
-                <span className="font-mono text-xs font-semibold text-indigo-600">
-                  {lead.scoreDetails.dataCompleteness}% Complete
-                </span>
               </div>
-              {lead.scoreDetails.missingInformation.length === 0 ? (
-                <p className="text-xs text-teal-700">100% of required commercial discovery fields populated.</p>
-              ) : (
-                <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+
+              <div className="enterprise-card p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5 mb-2">
+                  <AlertCircle className="w-4 h-4" /> {tx('auto.1lkv2il')}
+                </h3>
+                <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                  {lead.scoreDetails.negativeSignals.map((s, i) => (
+                    <li key={`n-${i}`} className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
+                      <span>{s}</span>
+                    </li>
+                  ))}
                   {lead.scoreDetails.missingInformation.map((m, i) => (
-                    <li key={i} className="p-2 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                      Capture during next call: <strong>{m}</strong>
+                    <li key={`m-${i}`} className="flex items-start gap-2 text-slate-500">
+                      <FileQuestion className="w-3.5 h-3.5 text-indigo-500 mt-0.5 shrink-0" />
+                      <span>{tx('auto.19po56x', { v0: m })}</span>
                     </li>
                   ))}
                 </ul>
-              )}
+              </div>
             </div>
           </div>
 
-          {/* Evidence Graph Spotlight Card inside Tab 2 */}
-          <div className="p-4 rounded-xl bg-gradient-to-r from-navy-900 to-teal-950 border border-teal-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-teal-400" />
-                <span className="font-semibold text-xs tracking-wide uppercase text-teal-300">
-                  Advanced Qualification Provenance
-                </span>
-              </div>
-              <p className="text-xs text-slate-300">
-                Explore the interactive node-link graph connecting hospital accreditation, active clinical trials, RFP tenders, and stakeholder consent.
-              </p>
-            </div>
-            <button
-              onClick={() => setActiveTab('evidence')}
-              className="btn-teal text-xs py-1.5 shrink-0"
-            >
-              Open Evidence Graph View
-            </button>
-          </div>
+          <LeadGovernancePanels lead={lead} />
         </div>
       )}
 
@@ -589,17 +523,17 @@ export const LeadDetailPage: React.FC = () => {
             <div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <Share2 className="w-4 h-4 text-teal-600" />
-                Lead Intelligence & Evidence Graph
+                {tx('auto.1tsd1fp')}
               </h2>
               <p className="text-xs text-slate-500">
-                Multi-signal provenance tracing how {lead.organizationName} was qualified through public registries, clinical trials, and procurement signals.
+                {tx('auto.3jpmje', { v0: lead.organizationName })}
               </p>
             </div>
             <button
               onClick={() => navigate(`/leads/${lead.id}/evidence`)}
               className="btn-secondary text-xs flex items-center gap-1.5"
             >
-              Full-Screen Workspace <ExternalLink className="w-3.5 h-3.5 text-teal-600" />
+              {tx('auto.1psibhq')} <ExternalLink className="w-3.5 h-3.5 text-teal-600" />
             </button>
           </div>
 
@@ -658,7 +592,7 @@ export const LeadDetailPage: React.FC = () => {
       {activeTab === 'timeline' && (
         <div className="enterprise-card p-5 space-y-4">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-            End-to-End Audit & Commercial Timeline
+            {tx('auto.181u9g0')}
           </h2>
           <div className="space-y-4 border-l-2 border-slate-200 dark:border-slate-700 ml-2 pl-4">
             {linkedActivities.map((act) => (
@@ -673,7 +607,7 @@ export const LeadDetailPage: React.FC = () => {
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{act.description}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Actor: {act.actor}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">{tx('auto.1wy9ody', { v0: act.actor })}</p>
               </div>
             ))}
           </div>
@@ -686,10 +620,10 @@ export const LeadDetailPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Linked Commercial Opportunities
+                {tx('auto.v6jd7j')}
               </h2>
               <p className="text-xs text-slate-500">
-                Values shown are illustrative pre-contract pipeline estimates.
+                {tx('auto.1x3hfs1')}
               </p>
             </div>
             <button
@@ -698,13 +632,13 @@ export const LeadDetailPage: React.FC = () => {
               }}
               className="btn-teal text-xs"
             >
-              + Create / Sync Opportunity
+              {tx('auto.ucobf')}
             </button>
           </div>
 
           {linkedOpps.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-500">
-              No active opportunity created for this lead yet. Click “Create / Sync Opportunity” above to initialize pipeline tracking.
+              {tx('auto.d261bf')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -717,18 +651,17 @@ export const LeadDetailPage: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-semibold text-indigo-600">{opp.id}</span>
                     <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-800 text-xs font-semibold">
-                      Stage: {opp.stage}
+                      {tx('auto.1n591gd', { v0: opp.stage })}
                     </span>
                   </div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-white mt-2">
                     {opp.productInterest}
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Illustrative Value: <strong>{formatINR(opp.estimatedValueLakhs)}</strong> • Owner:{' '}
-                    {opp.assignedRepName}
+                    {tx('auto.kyrml0')} <strong>{formatINR(opp.estimatedValueLakhs)}</strong>{' '}{tx('auto.18mnnk6', { v0: opp.assignedRepName })}
                   </p>
                   <p className="text-xs text-slate-700 dark:text-slate-300 mt-2 bg-slate-50 dark:bg-slate-800 p-2 rounded">
-                    Next Step: {opp.nextActionSummary}
+                    {tx('auto.10tll4m', { v0: opp.nextActionSummary })}
                   </p>
                   <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                     <button
@@ -740,10 +673,10 @@ export const LeadDetailPage: React.FC = () => {
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold text-xs transition-colors"
                     >
                       <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                      Inspect Buying Committee
+                      {tx('auto.3yfvws')}
                     </button>
                     <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1">
-                      View Pipeline <ExternalLink className="w-3 h-3" />
+                      {tx('auto.iysnvq')} <ExternalLink className="w-3 h-3" />
                     </span>
                   </div>
                 </div>
@@ -761,33 +694,33 @@ export const LeadDetailPage: React.FC = () => {
               <ShieldCheck className="w-5 h-5 text-teal-600" />
               <div>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Communication Consent & UCPMP Governance Record
+                  {tx('auto.94236b')}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Controls eligibility for AI Copilot email generation and promotional outreach.
+                  {tx('auto.1nhi0m7')}
                 </p>
               </div>
             </div>
             <button onClick={() => navigate('/compliance')} className="btn-secondary text-xs">
-              Open Compliance Center
+              {tx('auto.1566a1d')}
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div className="p-3.5 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-              <p className="text-slate-400">Current Consent Status</p>
+              <p className="text-slate-400">{tx('auto.17brv3m')}</p>
               <div className="mt-1.5">
                 <ConsentBadge status={lead.consentStatus} />
               </div>
             </div>
             <div className="p-3.5 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-              <p className="text-slate-400">Permitted Channel</p>
+              <p className="text-slate-400">{tx('auto.jkysec')}</p>
               <p className="font-semibold text-slate-900 dark:text-white mt-1.5">
-                {linkedConsent?.channel || 'Email & Portal'}
+                {linkedConsent?.channel || tx('auto.8krdnt')}
               </p>
             </div>
             <div className="p-3.5 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-              <p className="text-slate-400">Capture Mechanism</p>
+              <p className="text-slate-400">{tx('auto.o6edwk')}</p>
               <p className="font-semibold text-slate-900 dark:text-white mt-1.5">
                 {linkedConsent?.sourceMethod || lead.leadSource}
               </p>
@@ -805,17 +738,17 @@ export const LeadDetailPage: React.FC = () => {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Score Audit Inspector"
+            aria-label={tx('auto.bczljf')}
             onClick={(e) => e.stopPropagation()}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl max-w-xl w-full p-5 shadow-elevated space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Why did {lead.organizationName} score {lead.qualificationScore}/100?
+                  {tx('auto.13ej2dy', { v0: lead.organizationName, v1: lead.qualificationScore })}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Exact deterministic factor audit — API contract: GET /api/leads/{lead.id}/score
+                  {tx('auto.g7493t', { v0: lead.id })}
                 </p>
               </div>
               <button onClick={() => setWhyScoreModalOpen(false)} className="p-1 text-slate-400 hover:text-slate-700">
@@ -828,7 +761,7 @@ export const LeadDetailPage: React.FC = () => {
                 <div key={f.category} className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
                   <div className="flex items-center justify-between font-semibold">
                     <span>
-                      {f.category} (Weight: {f.weightPct}%)
+                      {tx('auto.ern2om', { v0: tx(`status.factor.${f.category}`, { defaultValue: f.category }), v1: f.weightPct })}
                     </span>
                     <span className="font-mono text-teal-700 dark:text-teal-400">
                       {f.score} / {f.maxScore} pts
@@ -836,7 +769,7 @@ export const LeadDetailPage: React.FC = () => {
                   </div>
                   <p className="text-slate-500 mt-1">{f.rationale}</p>
                   <div className="mt-2 px-2.5 py-1.5 rounded bg-slate-50 dark:bg-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-200">
-                    Input [{f.rawInputLabel}] = "{f.rawInputValue}"
+                    {tx('auto.i5i3xz', { v0: f.rawInputLabel, v1: f.rawInputValue })}
                   </div>
                 </div>
               ))}
@@ -844,7 +777,7 @@ export const LeadDetailPage: React.FC = () => {
 
             <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
               <button onClick={() => setWhyScoreModalOpen(false)} className="btn-primary text-xs">
-                Close Audit Inspector
+                {tx('auto.me9aj9')}
               </button>
             </div>
           </div>
@@ -864,7 +797,7 @@ export const LeadDetailPage: React.FC = () => {
           >
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Edit Institutional Lead ({lead.id})
+                {tx('auto.170sjzl', { v0: lead.id })}
               </h3>
               <button type="button" onClick={() => setEditModalOpen(false)} className="text-slate-400">
                 <X className="w-4 h-4" />
@@ -872,7 +805,7 @@ export const LeadDetailPage: React.FC = () => {
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">Primary Contact Person</label>
+                <label className="block font-medium mb-1">{tx('auto.2dghwq')}</label>
                 <input
                   required
                   value={editContact}
@@ -881,7 +814,7 @@ export const LeadDetailPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Department</label>
+                <label className="block font-medium mb-1">{tx('auto.1430r53')}</label>
                 <input
                   required
                   value={editDepartment}
@@ -890,7 +823,7 @@ export const LeadDetailPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Estimated Potential (INR Lakhs)</label>
+                <label className="block font-medium mb-1">{tx('auto.sbi2xe')}</label>
                 <input
                   type="number"
                   min={1}
@@ -901,7 +834,7 @@ export const LeadDetailPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Notes</label>
+                <label className="block font-medium mb-1">{tx('auto.4f76ga')}</label>
                 <textarea
                   rows={3}
                   value={editNotes}
@@ -912,10 +845,10 @@ export const LeadDetailPage: React.FC = () => {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditModalOpen(false)} className="btn-secondary text-xs">
-                Cancel
+                {tx('auto.ew9em3')}
               </button>
               <button type="submit" className="btn-teal text-xs">
-                Save Changes
+                {tx('auto.6gmm1l')}
               </button>
             </div>
           </form>

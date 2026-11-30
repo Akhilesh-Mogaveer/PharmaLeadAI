@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import { ComplianceFinding } from '@/types/complianceGuard';
 import {
   Eye,
@@ -107,7 +108,7 @@ export const ComplianceTextEditor: React.FC<ComplianceTextEditorProps> = ({
                   ? 'bg-amber-300 dark:bg-amber-800 text-amber-950 dark:text-amber-100 ring-2 ring-amber-500 shadow-sm'
                   : 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border-b-2 border-amber-500 hover:bg-amber-200'
               }`}
-              title={`Click to inspect finding: ${seg.finding.category} (${seg.finding.regulatoryCode})`}
+              title={tx('auto.1huynf7', { v0: seg.finding.category, v1: seg.finding.regulatoryCode })}
             >
               <span className="text-[10px] uppercase font-mono mr-1 opacity-70">
                 [{isCritical ? 'CRITICAL' : 'VIOLATION'}]
@@ -127,7 +128,7 @@ export const ComplianceTextEditor: React.FC<ComplianceTextEditorProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
             <Mail className="w-4 h-4 text-teal-600" />
-            Outbound HCP/HCO Communication Editor
+            {tx('auto.s3em2g')}
           </span>
 
           {/* Toggle between interactive highlighted view and editable textarea */}
@@ -142,7 +143,7 @@ export const ComplianceTextEditor: React.FC<ComplianceTextEditorProps> = ({
               }`}
             >
               <Eye className="w-3.5 h-3.5" />
-              Interactive Findings ({activeFindingsWithText.length})
+              {tx('auto.1gumnbk', { v0: activeFindingsWithText.length })}
             </button>
             <button
               type="button"
@@ -154,7 +155,7 @@ export const ComplianceTextEditor: React.FC<ComplianceTextEditorProps> = ({
               }`}
             >
               <Edit3 className="w-3.5 h-3.5" />
-              Edit Text
+              {tx('auto.1r2phxg')}
             </button>
           </div>
         </div>
@@ -167,20 +168,20 @@ export const ComplianceTextEditor: React.FC<ComplianceTextEditorProps> = ({
             value={recipient}
             onChange={(e) => onRecipientChange(e.target.value)}
             disabled={disabled}
-            placeholder="e.g. Dr. Arvind Deshmukh <a.deshmukh@abchospitals.org>"
-            className="input-field py-1 text-xs flex-1 font-mono"
+            placeholder={tx('auto.1tc2ryb')}
+            className="input-field py-1 text-xs flex-1 min-w-0 font-mono"
           />
         </div>
 
         {/* Subject Input */}
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-slate-400 w-16 font-semibold shrink-0">Subject:</span>
+          <span className="text-slate-400 w-16 font-semibold shrink-0">{tx('auto.w3rivj')}</span>
           <input
             type="text"
             value={subject}
             onChange={(e) => onSubjectChange(e.target.value)}
             disabled={disabled}
-            placeholder="Email subject line..."
+            placeholder={tx('auto.3x3f9n')}
             className="input-field py-1 text-xs flex-1 font-semibold text-slate-900 dark:text-white"
           />
         </div>
@@ -194,10 +195,10 @@ export const ComplianceTextEditor: React.FC<ComplianceTextEditorProps> = ({
               <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <AlertOctagon className="w-3.5 h-3.5 text-rose-600" />
-                  Highlighted phrases represent potential policy violations. Click any highlighted phrase to inspect regulatory details.
+                  {tx('auto.1sr7nuh')}
                 </span>
                 <span className="text-[11px] font-mono font-bold">
-                  {activeFindingsWithText.length} Flags Highlighted
+                  {tx('auto.y9zwvh', { v0: activeFindingsWithText.length })}
                 </span>
               </div>
             )}
@@ -210,7 +211,7 @@ export const ComplianceTextEditor: React.FC<ComplianceTextEditorProps> = ({
             disabled={disabled}
             rows={14}
             className="w-full h-full p-3 font-sans text-sm leading-relaxed border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-transparent text-slate-900 dark:text-white resize-y"
-            placeholder="Draft your clinical or commercial email message here..."
+            placeholder={tx('auto.1cvsuh6')}
           />
         )}
       </div>
@@ -218,16 +219,16 @@ export const ComplianceTextEditor: React.FC<ComplianceTextEditorProps> = ({
       {/* Bottom Status / Word count footer */}
       <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 flex items-center justify-between">
         <span>
-          {body.trim().split(/\s+/).filter(Boolean).length} words • {body.length} characters
+          {tx('auto.ubxsir', { v0: body.trim().split(/\s+/).filter(Boolean).length, v1: body.length })}
         </span>
         <span className="font-mono">
           {findings.length === 0 ? (
             <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-              ✓ Clean Draft
+              {tx('auto.11fgzyo')}
             </span>
           ) : (
             <span className="text-rose-600 dark:text-rose-400 font-semibold">
-              {findings.filter((f) => f.status === 'Unresolved').length} Unresolved Issues
+              {findings.filter((f) => f.status === 'Unresolved').length} {tx('auto.1rqinxu')}
             </span>
           )}
         </span>

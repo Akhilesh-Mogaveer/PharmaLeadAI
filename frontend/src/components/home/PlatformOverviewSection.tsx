@@ -31,10 +31,10 @@ export const PlatformOverviewSection: React.FC = () => {
       id: 'intent',
       icon: Radio,
       title: 'Pharmaceutical Buying Intent Radar',
-      subtitle: 'Real-Time Procurement & Tender Signals',
+      subtitle: 'Procurement & Tender Signals',
       description:
         'Continuous surveillance of public tender bulletins, private hospital bed additions, oncology center expansions, and automated lab procurement notices. Strictly separates verified observed facts from heuristic commercial intent scores.',
-      badge: 'Real-Time Surveillance',
+      badge: 'Signal Intelligence',
       badgeColor: 'bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
       actionLink: '/intent-radar',
       actionLabel: 'Explore Intent Radar',

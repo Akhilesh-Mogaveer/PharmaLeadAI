@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import { IntentSignal } from '@/types/intentRadar';
 import { Lead } from '@/types/lead';
 import { X, Link as LinkIcon, Search, Building2, PlusCircle, Check } from 'lucide-react';
@@ -61,10 +62,10 @@ export const LinkLeadModal: React.FC<LinkLeadModalProps> = ({
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <LinkIcon className="w-4 h-4 text-teal-600" />
-              Link Buying Signal to CRM Lead
+              {tx('auto.1tng34k')}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Connect <strong>{signal.organizationName}</strong> signal to a tracked institutional account.
+              {tx('auto.1owwfx5')} <strong>{signal.organizationName}</strong> {tx('auto.1q78gon')}
             </p>
           </div>
           <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700">
@@ -74,15 +75,15 @@ export const LinkLeadModal: React.FC<LinkLeadModalProps> = ({
 
         {/* Signal Summary Pill */}
         <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800 text-xs space-y-1">
-          <span className="text-[10px] uppercase font-mono font-bold text-slate-400">Target Signal</span>
+          <span className="text-[10px] uppercase font-mono font-bold text-slate-400">{tx('auto.15bdam4')}</span>
           <p className="font-bold text-slate-900 dark:text-white">{signal.headline}</p>
-          <p className="text-slate-500">{signal.city}, {signal.state} • Score: {signal.inferred.intentScore}/100</p>
+          <p className="text-slate-500">{tx('auto.12kwxr0', { v0: signal.city, v1: signal.state, v2: signal.inferred.intentScore })}</p>
         </div>
 
         <form onSubmit={handleExecuteLink} className="space-y-3.5">
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Select Existing Lead from Intelligence Database:
+              {tx('auto.q5vd4i')}
             </label>
 
             <div className="relative mb-2">
@@ -90,7 +91,7 @@ export const LinkLeadModal: React.FC<LinkLeadModalProps> = ({
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search leads by name, city, therapeutic area..."
+                placeholder={tx('auto.a5n0cm')}
                 className="input-field pl-8 text-xs py-1.5"
               />
             </div>
@@ -128,19 +129,19 @@ export const LinkLeadModal: React.FC<LinkLeadModalProps> = ({
               }}
               className="text-xs text-teal-700 dark:text-teal-400 hover:underline flex items-center gap-1 font-medium"
             >
-              <PlusCircle className="w-3.5 h-3.5" /> Or Intake as New Lead
+              <PlusCircle className="w-3.5 h-3.5" /> {tx('auto.6sz3mw')}
             </button>
 
             <div className="flex gap-2">
               <button type="button" onClick={onClose} className="btn-secondary text-xs py-1.5">
-                Cancel
+                {tx('auto.ew9em3')}
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || !selectedLeadId}
                 className="btn-teal text-xs py-1.5"
               >
-                {isSubmitting ? 'Linking...' : 'Confirm Association'}
+                {isSubmitting ? tx('auto.1w0ne7n') : tx('auto.vdj4wk')}
               </button>
             </div>
           </div>

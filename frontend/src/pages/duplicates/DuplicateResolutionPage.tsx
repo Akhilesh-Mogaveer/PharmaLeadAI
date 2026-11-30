@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   GitMerge,
@@ -14,6 +16,7 @@ import { usePharmaLead } from '@/context/PharmaLeadContext';
 import { DuplicateCandidateGroup } from '@/types';
 
 export const DuplicateResolutionPage: React.FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { duplicates, leads, resolveDuplicateGroup } = usePharmaLead();
 
@@ -31,30 +34,29 @@ export const DuplicateResolutionPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Duplicate Resolution & Entity Stewardship
-          </h1>
-          <p className="text-sm text-slate-500">
-            Human-in-the-loop comparison before consolidating hospital, lab, or distributor inquiries. Records are never auto-merged.
-          </p>
+          <p className="eyebrow mb-1.5">{t('nav.groups.intelligence')}</p>
+          <h1 className="page-title">{t('pages.duplicates.title')}</h1>
+          <p className="page-subtitle">{t('pages.duplicates.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2 text-xs">
-          <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
-            {pendingGroups.length} Pending Human Review
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-medium">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+            {tx('auto.qzwr5o', { v0: pendingGroups.length })}
           </span>
-          <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
-            {resolvedGroups.length} Resolved
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+            {tx('auto.14x1pvp', { v0: resolvedGroups.length })}
           </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left List of Duplicate Groups */}
-        <div className="lg:col-span-4 space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Candidate List */}
+        <div className="lg:col-span-4 space-y-2.5">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Candidate Duplicate Groups
+            {tx('auto.ownhg4', { v0: duplicates.length })}
           </p>
           {duplicates.map((grp) => {
             const pLead = leads.find((l) => l.id === grp.primaryLeadId);
@@ -63,128 +65,126 @@ export const DuplicateResolutionPage: React.FC = () => {
               <button
                 key={grp.id}
                 onClick={() => setSelectedId(grp.id)}
-                className={`w-full text-left enterprise-card p-4 transition-all ${
-                  isSelected ? 'ring-2 ring-teal-600 border-teal-600' : 'hover:border-slate-300'
+                className={`w-full text-left enterprise-card p-3.5 transition-all ${
+                  isSelected
+                    ? 'border-teal-600 ring-1 ring-teal-600'
+                    : 'hover:border-slate-300 dark:hover:border-slate-700'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-semibold text-slate-500">{grp.id}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] text-slate-400">{grp.id}</span>
                   <span
-                    className={`font-mono text-xs px-2 py-0.5 rounded font-bold ${
+                    className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${
                       grp.status === 'Pending Review'
-                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                        : 'bg-teal-50 text-teal-700 border border-teal-200'
+                        ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                     }`}
                   >
-                    {grp.similarityPct}% Match • {grp.status}
+                    {grp.similarityPct}% · {grp.status === 'Pending Review' ? tx('auto.e8nfto') : tx(`status.dup.${grp.status}`, { defaultValue: grp.status })}
                   </span>
                 </div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white mt-2">
+                <p className="text-[13px] font-semibold text-slate-900 dark:text-white mt-1.5 truncate">
                   {pLead?.organizationName || grp.conflictingFields[0]?.primaryValue}
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 truncate mt-0.5">
                   vs. {grp.conflictingFields[0]?.candidateValue}
                 </p>
-                <p className="text-[11px] text-slate-400 mt-2 line-clamp-2">{grp.detectedReason}</p>
               </button>
             );
           })}
         </div>
 
-        {/* Right Comparison Workspace */}
+        {/* Right Comparison Panel */}
         {activeGroup && (
           <div className="lg:col-span-8 enterprise-card p-5 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <GitMerge className="w-4 h-4 text-amber-600" />
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                    Side-by-Side Entity Comparison ({activeGroup.similarityPct}% Similarity)
+                  <h2 className="section-title">
+                    {tx('auto.l33l73')}
                   </h2>
+                  <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-semibold">
+                    {tx('auto.11svo0j', { v0: activeGroup.similarityPct })}
+                  </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">{activeGroup.detectedReason}</p>
+                <p className="text-xs text-slate-500 mt-1">{activeGroup.detectedReason}</p>
               </div>
               {primaryLead && (
                 <button
                   onClick={() => navigate(`/leads/${primaryLead.id}`)}
-                  className="btn-secondary text-xs shrink-0"
+                  className="btn-secondary text-xs shrink-0 py-1.5"
                 >
-                  Open Golden Record <ExternalLink className="w-3 h-3" />
+                  {tx('auto.162dedb')} <ExternalLink className="w-3 h-3" />
                 </button>
               )}
             </div>
 
-            {/* Matching Signals */}
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400 mb-2">
-                Exact & Fuzzy Matching Signals
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {activeGroup.matchingFields.map((mf) => (
-                  <span
-                    key={mf}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-medium"
-                  >
-                    <CheckCircle2 className="w-3 h-3" /> {mf}
-                  </span>
-                ))}
-              </div>
+            {/* Subtle Matching Signal Pills */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-slate-500 mr-1">{tx('auto.1pq4nm6')}</span>
+              {activeGroup.matchingFields.map((mf) => (
+                <span
+                  key={mf}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 text-[11px] font-medium"
+                >
+                  <CheckCircle2 className="w-3 h-3" /> {mf}
+                </span>
+              ))}
             </div>
 
-            {/* Record Headers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-teal-500/40">
+            {/* Golden vs Candidate Summary */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-teal-700 dark:text-teal-400 uppercase tracking-wider text-[10px]">
-                    Original Golden Record
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                    {tx('auto.mu5ikp')}
                   </span>
-                  <span className="font-mono font-semibold">{activeGroup.primaryLeadId}</span>
+                  <span className="font-mono text-[11px] text-slate-500">{activeGroup.primaryLeadId}</span>
                 </div>
-                <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
                   {primaryLead?.organizationName || activeGroup.conflictingFields[0]?.primaryValue}
                 </p>
-                <p className="text-slate-500 mt-0.5">
-                  Score: {primaryLead?.qualificationScore ?? 92}/100 • Rep:{' '}
-                  {primaryLead?.assignedRepName || 'Assigned'}
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {tx('auto.eqzzb4', { v0: primaryLead?.qualificationScore ?? 92 })}{' '}{primaryLead?.assignedRepName || tx('auto.c1fxel')}
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-amber-50/50 dark:bg-amber-950/20 border border-amber-300/70">
+              <div className="p-3.5 rounded-lg bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wider text-[10px]">
-                    Quarantined Candidate Duplicate
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                    {tx('auto.nwrdhe')}
                   </span>
-                  <span className="font-mono font-semibold">{activeGroup.candidateLeadId}</span>
+                  <span className="font-mono text-[11px] text-slate-500">{activeGroup.candidateLeadId}</span>
                 </div>
-                <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
                   {candidateLead?.organizationName || activeGroup.conflictingFields[0]?.candidateValue}
                 </p>
-                <p className="text-slate-500 mt-0.5">
-                  Status: {candidateLead ? candidateLead.status : activeGroup.status}
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {tx('auto.16y6l0f', { v0: candidateLead ? tx(`status.lead.${candidateLead.status}`, { defaultValue: candidateLead.status }) : tx(`status.dup.${activeGroup.status}`, { defaultValue: activeGroup.status }) })}
                 </p>
               </div>
             </div>
 
-            {/* Conflicting Field Table */}
+            {/* Conflicting Fields Table */}
             <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] uppercase text-slate-500">
+                <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className="py-2.5 px-3">Conflicting Attribute</th>
-                    <th className="py-2.5 px-3">Original Record ({activeGroup.primaryLeadId})</th>
-                    <th className="py-2.5 px-3">Candidate Duplicate ({activeGroup.candidateLeadId})</th>
+                    <th className="py-2.5 px-3">{tx('auto.1nr081h')}</th>
+                    <th className="py-2.5 px-3">{tx('auto.15ylux', { v0: activeGroup.primaryLeadId })}</th>
+                    <th className="py-2.5 px-3">{tx('auto.9c5mhz', { v0: activeGroup.candidateLeadId })}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {activeGroup.conflictingFields.map((cf) => (
                     <tr key={cf.field}>
-                      <td className="py-2.5 px-3 font-semibold text-slate-700 dark:text-slate-300">
+                      <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-300">
                         {cf.field}
                       </td>
-                      <td className="py-2.5 px-3 text-teal-800 dark:text-teal-300 font-medium bg-teal-50/30 dark:bg-teal-950/20">
+                      <td className="py-2.5 px-3 text-slate-900 dark:text-white font-medium">
                         {cf.primaryValue}
                       </td>
-                      <td className="py-2.5 px-3 text-amber-900 dark:text-amber-200 bg-amber-50/30 dark:bg-amber-950/20">
+                      <td className="py-2.5 px-3 text-amber-900 dark:text-amber-200 bg-amber-50/40 dark:bg-amber-950/20">
                         {cf.candidateValue}
                       </td>
                     </tr>
@@ -193,44 +193,43 @@ export const DuplicateResolutionPage: React.FC = () => {
               </table>
             </div>
 
-            {/* Resolution Actions */}
+            {/* Resolution Footer */}
             {activeGroup.status === 'Pending Review' ? (
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+              <div className="pt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
                   <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Policy: Human confirmation step required before record consolidation.</span>
-                </div>
+                  {tx('auto.7qcpeb')}
+                </span>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => resolveDuplicateGroup(activeGroup.id, 'Deferred', false)}
-                    className="btn-secondary text-xs"
+                    className="btn-secondary text-xs py-1.5"
                   >
-                    <Clock className="w-3.5 h-3.5" /> Review Later
+                    <Clock className="w-3.5 h-3.5" /> {tx('auto.thk7d3')}
                   </button>
                   <button
                     onClick={() => resolveDuplicateGroup(activeGroup.id, 'False Positive', false)}
-                    className="btn-secondary text-xs"
+                    className="btn-secondary text-xs py-1.5"
                   >
-                    Mark False Positive
+                    {tx('auto.130a2mz')}
                   </button>
                   <button
                     onClick={() => resolveDuplicateGroup(activeGroup.id, 'Kept Separate', false)}
-                    className="btn-secondary text-xs"
+                    className="btn-secondary text-xs py-1.5"
                   >
-                    <Split className="w-3.5 h-3.5" /> Keep Separate
+                    <Split className="w-3.5 h-3.5" /> {tx('auto.pls91h')}
                   </button>
                   <button
                     onClick={() => setConfirmMergeGroup(activeGroup)}
-                    className="btn-teal text-xs"
+                    className="btn-teal text-xs py-1.5"
                   >
-                    <GitMerge className="w-3.5 h-3.5" /> Confirm & Merge Records
+                    <GitMerge className="w-3.5 h-3.5" /> {tx('auto.1ooij59')}
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="p-3.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-xs text-teal-900 dark:text-teal-200">
-                Resolution recorded: <strong>{activeGroup.status}</strong> by {activeGroup.resolvedBy} at{' '}
-                {activeGroup.resolvedAt}.
+              <div className="p-3 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200">
+                {tx('auto.1yr60qz')} <strong>{tx(`status.dup.${activeGroup.status}`, { defaultValue: activeGroup.status })}</strong> by {activeGroup.resolvedBy} ({activeGroup.resolvedAt}).
               </div>
             )}
           </div>
@@ -240,34 +239,34 @@ export const DuplicateResolutionPage: React.FC = () => {
       {/* Mandatory Human Merge Confirmation Modal */}
       {confirmMergeGroup && (
         <div
-          className="fixed inset-0 z-50 bg-navy-950/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => setConfirmMergeGroup(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Confirm Golden Record Consolidation"
+            aria-label={tx('auto.14xto5h')}
             onClick={(e) => e.stopPropagation()}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl max-w-md w-full p-5 shadow-elevated space-y-4"
           >
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-amber-600" />
-                <h3 className="text-sm font-bold">Confirm Golden Record Consolidation</h3>
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {tx('auto.1otbsrk')}
+                </h3>
               </div>
-              <button onClick={() => setConfirmMergeGroup(null)} className="text-slate-400">
+              <button onClick={() => setConfirmMergeGroup(null)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              You are confirming that <strong>{confirmMergeGroup.candidateLeadId}</strong> (
-              {confirmMergeGroup.conflictingFields[0]?.candidateValue}) is a duplicate of golden record{' '}
-              <strong>{confirmMergeGroup.primaryLeadId}</strong> (
-              {confirmMergeGroup.conflictingFields[0]?.primaryValue}). Secondary procurement notes will be preserved in the golden record audit log.
+              {tx('auto.z81a2a')} <strong>{confirmMergeGroup.candidateLeadId}</strong>{' '}{tx('auto.a5s72o', { v0: confirmMergeGroup.conflictingFields[0]?.candidateValue })}
+              <strong>{confirmMergeGroup.primaryLeadId}</strong>{' '}{tx('auto.1i6eogi', { v0: confirmMergeGroup.conflictingFields[0]?.primaryValue })}
             </p>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-1">
               <button onClick={() => setConfirmMergeGroup(null)} className="btn-secondary text-xs">
-                Cancel
+                {tx('auto.ew9em3')}
               </button>
               <button
                 onClick={() => {
@@ -276,7 +275,7 @@ export const DuplicateResolutionPage: React.FC = () => {
                 }}
                 className="btn-teal text-xs"
               >
-                Confirm Human Merge
+                {tx('auto.l6n63j')}
               </button>
             </div>
           </div>

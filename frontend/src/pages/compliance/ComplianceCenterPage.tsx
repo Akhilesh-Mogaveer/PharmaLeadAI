@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { tx } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import {
   ShieldAlert,
@@ -17,6 +19,7 @@ import { ConsentBadge } from '@/components/status/Badges';
 import { CommunicationReviewStudio } from '@/components/compliance/CommunicationReviewStudio';
 
 export const ComplianceCenterPage: React.FC = () => {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     consents,
@@ -77,45 +80,34 @@ export const ComplianceCenterPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Compliance, Consent & Promotional Governance Center
-        </h1>
-        <p className="text-sm text-slate-500">
-          HCP/HCO communication consent registry, flagged AI promotional draft review gate, and immutable audit trail.
-        </p>
-      </div>
-
-      {/* Explicit Legal Disclaimer Banner */}
-      <div className="p-3.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-start gap-2.5 text-xs">
-        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-        <p className="text-amber-900 dark:text-amber-200">
-          <strong>Governance Safeguard Notice:</strong> This module demonstrates configurable UCPMP / DPDP workflow gates, phrase highlighting, and human-in-the-loop sign-off. It is a product workflow demonstration, not a legal compliance certification.
-        </p>
+        <p className="eyebrow mb-1.5">{t('nav.groups.governance')}</p>
+        <h1 className="page-title">{t('pages.compliance.title')}</h1>
+        <p className="page-subtitle">{t('pages.compliance.subtitle')}</p>
       </div>
 
       {/* Section Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
         {(
           [
             {
               id: 'studio',
-              label: '1. Communication Review Studio',
+              get label() { return tx('auto.mv2v61'); },
             },
             {
               id: 'gate',
-              label: `2. Promotional Draft Gate (${flaggedDrafts.filter((f) => f.status === 'Blocked - Pending Review').length} Blocked)`,
+              get label() { return tx('auto.1s08heo', { v0: flaggedDrafts.filter((f) => f.status === 'Blocked - Pending Review').length }); },
             },
-            { id: 'consents', label: `3. Consent & Preference Registry (${consents.length})` },
-            { id: 'audit', label: `4. Audit Events & Access Logs (${auditLogs.length})` },
+            { id: 'consents', get label() { return tx('auto.1p0cu1x', { v0: consents.length }); } },
+            { id: 'audit', get label() { return tx('auto.wdjieg', { v0: auditLogs.length }); } },
           ] as const
         ).map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
+            className={`px-3.5 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
               tab === t.id
                 ? 'border-teal-600 text-teal-700 dark:text-teal-400'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             {t.label}
@@ -132,7 +124,7 @@ export const ComplianceCenterPage: React.FC = () => {
           {/* Queue */}
           <div className="lg:col-span-4 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Human Review Queue
+              {tx('auto.k8olcl')}
             </p>
             {flaggedDrafts.map((d) => (
               <button
@@ -168,12 +160,12 @@ export const ComplianceCenterPage: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
                 <div>
                   <span className="font-mono text-xs text-rose-600 font-semibold">
-                    {activeDraft.id} • {activeDraft.severity} Severity
+                    {tx('auto.o4t4cd', { v0: activeDraft.id, v1: activeDraft.severity })}
                   </span>
                   <h2 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
                     {activeDraft.subject}
                   </h2>
-                  <p className="text-xs text-slate-500">Recipient: {activeDraft.recipient}</p>
+                  <p className="text-xs text-slate-500">{tx('auto.vhe7pw', { v0: activeDraft.recipient })}</p>
                 </div>
                 <span className="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 text-xs font-medium">
                   {activeDraft.ruleReference}
@@ -184,7 +176,7 @@ export const ComplianceCenterPage: React.FC = () => {
               <div className="p-4 rounded-lg bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-2 text-xs">
                 <p className="font-bold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
                   <FileWarning className="w-4 h-4 text-rose-600" />
-                  Highlighted Policy Trigger: {activeDraft.violationCategory}
+                  {tx('auto.tbdm7g', { v0: activeDraft.violationCategory })}
                 </p>
                 <div className="p-3 rounded bg-white dark:bg-slate-900 border border-rose-100 dark:border-rose-900 whitespace-pre-wrap leading-relaxed text-slate-800 dark:text-slate-200">
                   {renderHighlightedText(activeDraft.draftBody, activeDraft.flaggedPhrase)}
@@ -195,7 +187,7 @@ export const ComplianceCenterPage: React.FC = () => {
                 <div className="space-y-3 text-xs">
                   <div className="flex items-center justify-between">
                     <label className="font-semibold">
-                      Remediate Draft Wording Before Approval
+                      {tx('auto.v3vgbq')}
                     </label>
                     <button
                       onClick={() =>
@@ -205,7 +197,7 @@ export const ComplianceCenterPage: React.FC = () => {
                       }
                       className="text-teal-700 font-semibold hover:underline"
                     >
-                      Auto-Strip Flagged Claim
+                      {tx('auto.1nbyi8j')}
                     </button>
                   </div>
 
@@ -217,7 +209,7 @@ export const ComplianceCenterPage: React.FC = () => {
                   />
 
                   <div>
-                    <label className="block font-medium mb-1">Reviewer Governance Decision Log Note</label>
+                    <label className="block font-medium mb-1">{tx('auto.1vur8hu')}</label>
                     <input
                       value={reviewNote}
                       onChange={(e) => setReviewNote(e.target.value)}
@@ -233,13 +225,13 @@ export const ComplianceCenterPage: React.FC = () => {
                       className="rounded border-slate-300 text-teal-600"
                     />
                     <span className="font-medium text-slate-700 dark:text-slate-300">
-                      I have reviewed the highlighted issue and confirm medical/commercial governance sign-off.
+                      {tx('auto.etul8s')}
                     </span>
                   </label>
 
                   {stillContainsFlaggedPhrase && (
                     <p className="text-[11px] text-rose-600 flex items-center gap-1">
-                      <Lock className="w-3 h-3" /> Approval remains blocked while the flagged phrase is still present in the text above. Click "Auto-Strip Flagged Claim" or edit the text, then check human sign-off.
+                      <Lock className="w-3 h-3" /> {tx('auto.7uh26d')}
                     </p>
                   )}
 
@@ -255,7 +247,7 @@ export const ComplianceCenterPage: React.FC = () => {
                       }
                       className="btn-secondary text-xs text-rose-700"
                     >
-                      Reject Draft Permanently
+                      {tx('auto.11iwhxg')}
                     </button>
                     <button
                       disabled={Boolean(stillContainsFlaggedPhrase) || !acknowledgedReview}
@@ -269,14 +261,13 @@ export const ComplianceCenterPage: React.FC = () => {
                       }
                       className="btn-teal text-xs"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Approve Remediated Draft
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {tx('auto.hnaf1x')}
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className="p-3.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200 text-xs text-teal-900 dark:text-teal-200">
-                  Decision logged: <strong>{activeDraft.status}</strong> by {activeDraft.reviewedBy} at{' '}
-                  {activeDraft.reviewedAt}. Note: {activeDraft.reviewNote}
+                  {tx('auto.1wb8mg7')} <strong>{activeDraft.status}</strong>{' '}{tx('auto.1qj4dx4', { v0: activeDraft.reviewedBy, v1: activeDraft.reviewedAt, v2: activeDraft.reviewNote })}
                 </div>
               )}
             </div>
@@ -289,19 +280,19 @@ export const ComplianceCenterPage: React.FC = () => {
         <div className="enterprise-card overflow-hidden">
           <div className="p-4 border-b flex items-center justify-between">
             <h2 className="text-sm font-semibold flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-teal-600" /> Contact Consent & Channel Preference Registry
+              <ShieldCheck className="w-4 h-4 text-teal-600" /> {tx('auto.y1go4')}
             </h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] uppercase text-slate-500 border-b">
                 <tr>
-                  <th className="py-3 px-4">Contact & Organization</th>
-                  <th className="py-3 px-3">Purpose</th>
-                  <th className="py-3 px-3">Permitted Channel</th>
-                  <th className="py-3 px-3">Consent Status</th>
-                  <th className="py-3 px-3">Captured / Withdrawal Timestamp</th>
-                  <th className="py-3 px-4">Governance Action</th>
+                  <th className="py-3 px-4">{tx('auto.bg8qso')}</th>
+                  <th className="py-3 px-3">{tx('auto.4cofj5')}</th>
+                  <th className="py-3 px-3">{tx('auto.jkysec')}</th>
+                  <th className="py-3 px-3">{tx('auto.mqiihd')}</th>
+                  <th className="py-3 px-3">{tx('auto.1s5f9pp')}</th>
+                  <th className="py-3 px-4">{tx('auto.kva0wp')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -319,10 +310,10 @@ export const ComplianceCenterPage: React.FC = () => {
                       <ConsentBadge status={c.status} />
                     </td>
                     <td className="py-3 px-3 font-mono text-[11px] text-slate-500">
-                      <div>Opt-in: {c.capturedAt.slice(0, 10)}</div>
+                      <div>{tx('auto.nq12qq', { v0: c.capturedAt.slice(0, 10) })}</div>
                       {c.withdrawalTimestamp && (
                         <div className="text-rose-600">
-                          Withdrawn: {c.withdrawalTimestamp.slice(0, 10)}
+                          {tx('auto.7co7vn', { v0: c.withdrawalTimestamp.slice(0, 10) })}
                         </div>
                       )}
                     </td>
@@ -330,13 +321,13 @@ export const ComplianceCenterPage: React.FC = () => {
                       <select
                         value={c.status}
                         onChange={(e) => updateConsentStatus(c.id, e.target.value as ConsentStatus)}
-                        aria-label={`Update consent for ${c.contactName}`}
+                        aria-label={tx('auto.zsbme1', { v0: c.contactName })}
                         className="input-field text-xs py-1 w-44"
                       >
-                        <option value="Granted">Granted</option>
-                        <option value="Pending Verification">Pending Verification</option>
-                        <option value="Restricted">Restricted</option>
-                        <option value="Withdrawn">Withdrawn</option>
+                        <option value="Granted">{tx('auto.179phw')}</option>
+                        <option value="Pending Verification">{tx('auto.7ony7z')}</option>
+                        <option value="Restricted">{tx('auto.1iznmrw')}</option>
+                        <option value="Withdrawn">{tx('auto.19wvgkb')}</option>
                       </select>
                     </td>
                   </tr>
@@ -352,20 +343,20 @@ export const ComplianceCenterPage: React.FC = () => {
         <div className="enterprise-card overflow-hidden">
           <div className="p-4 border-b flex items-center justify-between">
             <h2 className="text-sm font-semibold flex items-center gap-2">
-              <History className="w-4 h-4 text-indigo-600" /> System Audit Events & Access Logs
+              <History className="w-4 h-4 text-indigo-600" /> {tx('auto.ogx2f7')}
             </h2>
-            <span className="text-xs text-slate-500">Contract: GET /api/compliance/audit-logs</span>
+            <span className="text-xs text-slate-500">{tx('auto.164fcgk')}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] uppercase text-slate-500 border-b">
                 <tr>
-                  <th className="py-3 px-4">Timestamp</th>
-                  <th className="py-3 px-3">Actor & Role</th>
-                  <th className="py-3 px-3">Module</th>
-                  <th className="py-3 px-3">Action</th>
-                  <th className="py-3 px-3">Details</th>
-                  <th className="py-3 px-4">Masked IP</th>
+                  <th className="py-3 px-4">{tx('auto.bkblj7')}</th>
+                  <th className="py-3 px-3">{tx('auto.1535vq0')}</th>
+                  <th className="py-3 px-3">{tx('auto.1inmx8d')}</th>
+                  <th className="py-3 px-3">{tx('auto.2wk0tb')}</th>
+                  <th className="py-3 px-3">{tx('auto.43f6md')}</th>
+                  <th className="py-3 px-4">{tx('auto.oq9m1t')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

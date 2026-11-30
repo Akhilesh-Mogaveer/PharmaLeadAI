@@ -1,4 +1,5 @@
 import React from 'react';
+import { tx } from '@/i18n';
 import { Stakeholder } from '@/types/buyingCommittee';
 import {
   CommitteeRoleBadge,
@@ -75,7 +76,7 @@ export const StakeholderCard: React.FC<StakeholderCardProps> = ({
           <div className="flex items-center justify-between">
             <span className="font-semibold text-emerald-800 dark:text-emerald-300 text-[11px] uppercase tracking-wider flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              Confirmed Registry Facts
+              {tx('auto.kxygre')}
             </span>
             <span className="text-[10px] text-slate-400 font-mono">
               {stakeholder.confirmed.sourceRegistry.split(' ')[0]}
@@ -85,9 +86,7 @@ export const StakeholderCard: React.FC<StakeholderCardProps> = ({
           <div className="text-slate-600 dark:text-slate-300 space-y-1 text-[11px]">
             <p className="flex items-center gap-1.5">
               <Building2 className="w-3 h-3 text-slate-400 shrink-0" />
-              <span>
-                {stakeholder.confirmed.department} • {stakeholder.confirmed.organization}
-              </span>
+              <span>{stakeholder.confirmed.department}</span>
             </p>
             {stakeholder.confirmed.officialEmail && (
               <p className="flex items-center gap-1.5">
@@ -95,45 +94,24 @@ export const StakeholderCard: React.FC<StakeholderCardProps> = ({
                 <span className="font-mono">{stakeholder.confirmed.officialEmail}</span>
               </p>
             )}
-            {stakeholder.confirmed.contactNumber && (
-              <p className="flex items-center gap-1.5">
-                <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                <span className="font-mono">{stakeholder.confirmed.contactNumber}</span>
-              </p>
-            )}
-            <p className="text-[10px] text-slate-400 italic pt-0.5">
-              Citation: {stakeholder.confirmed.sourceRegistry}
-            </p>
           </div>
         </div>
 
         {/* SECTION 2: INFERRED COMMERCIAL INTELLIGENCE */}
-        <div className="space-y-1.5 p-2.5 rounded-lg bg-indigo-50/30 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40">
+        <div className="space-y-1 p-2.5 rounded-lg bg-indigo-50/30 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-indigo-800 dark:text-indigo-300 text-[11px] uppercase tracking-wider flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-              Inferred Decision Intelligence
+              {tx('auto.segyha')}
             </span>
             <span className="text-[10px] font-mono font-bold text-indigo-600 dark:text-indigo-400">
-              Power: {stakeholder.inferred.decisionPowerScore}/100
+              {stakeholder.inferred.decisionPowerScore}/100
             </span>
           </div>
 
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
             {stakeholder.inferred.stanceRationale}
           </p>
-
-          {/* Key concerns and priorities tags */}
-          <div className="flex flex-wrap gap-1 pt-1">
-            {stakeholder.inferred.keyConcerns.slice(0, 2).map((c, i) => (
-              <span
-                key={i}
-                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-              >
-                Concern: {c}
-              </span>
-            ))}
-          </div>
         </div>
       </div>
 
@@ -146,10 +124,10 @@ export const StakeholderCard: React.FC<StakeholderCardProps> = ({
               onRecordInteraction();
             }}
             className="p-1.5 text-slate-600 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded transition-colors flex items-center gap-1"
-            title="Log Touchpoint / Meeting"
+            title={tx('auto.1mw7zjo')}
           >
             <MessageSquare className="w-3.5 h-3.5" />
-            <span className="text-[11px] font-medium hidden sm:inline">Log Touchpoint</span>
+            <span className="text-[11px] font-medium hidden sm:inline">{tx('auto.7sktrw')}</span>
           </button>
 
           <button
@@ -158,10 +136,10 @@ export const StakeholderCard: React.FC<StakeholderCardProps> = ({
               onEdit();
             }}
             className="p-1.5 text-slate-600 hover:text-teal-600 dark:text-slate-400 dark:hover:text-teal-400 hover:bg-teal-50 dark:hover:bg-slate-800 rounded transition-colors flex items-center gap-1"
-            title="Edit Role & Profile"
+            title={tx('auto.p63yxw')}
           >
             <Edit2 className="w-3.5 h-3.5" />
-            <span className="text-[11px] font-medium hidden sm:inline">Edit</span>
+            <span className="text-[11px] font-medium hidden sm:inline">{tx('auto.1i1lcq9')}</span>
           </button>
 
           {!isVerified && (
@@ -171,10 +149,10 @@ export const StakeholderCard: React.FC<StakeholderCardProps> = ({
                 onVerify();
               }}
               className="p-1.5 text-amber-700 hover:text-emerald-700 dark:text-amber-400 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 rounded transition-colors flex items-center gap-1"
-              title="Verify Official Registry Source"
+              title={tx('auto.1qij0f1')}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span className="text-[11px] font-medium hidden sm:inline">Verify</span>
+              <span className="text-[11px] font-medium hidden sm:inline">{tx('auto.cl30w4')}</span>
             </button>
           )}
         </div>
@@ -186,7 +164,7 @@ export const StakeholderCard: React.FC<StakeholderCardProps> = ({
           }}
           className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5"
         >
-          Details <ChevronRight className="w-3.5 h-3.5" />
+          {tx('auto.43f6md')} <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>

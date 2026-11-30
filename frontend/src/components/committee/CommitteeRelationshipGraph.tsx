@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo } from 'react';
+import { tx } from '@/i18n';
 import {
   Stakeholder,
   StakeholderRelationship,
@@ -175,14 +176,14 @@ export const CommitteeRelationshipGraph: React.FC<CommitteeRelationshipGraphProp
         <button
           onClick={() => setZoom((z) => Math.min(z + 0.15, 2))}
           className="p-1.5 hover:bg-slate-700 rounded transition-colors"
-          title="Zoom In"
+          title={tx('auto.19epojd')}
         >
           <ZoomIn className="w-4 h-4" />
         </button>
         <button
           onClick={() => setZoom((z) => Math.max(z - 0.15, 0.5))}
           className="p-1.5 hover:bg-slate-700 rounded transition-colors"
-          title="Zoom Out"
+          title={tx('auto.9oltwa')}
         >
           <ZoomOut className="w-4 h-4" />
         </button>
@@ -190,7 +191,7 @@ export const CommitteeRelationshipGraph: React.FC<CommitteeRelationshipGraphProp
         <button
           onClick={handleResetZoom}
           className="p-1.5 hover:bg-slate-700 rounded transition-colors flex items-center gap-1"
-          title="Fit & Center View"
+          title={tx('auto.y3txs8')}
         >
           <Maximize2 className="w-3.5 h-3.5" />
           <span className="text-[11px] font-mono">{Math.round(zoom * 100)}%</span>
@@ -201,15 +202,15 @@ export const CommitteeRelationshipGraph: React.FC<CommitteeRelationshipGraphProp
       <div className="absolute bottom-3 left-3 z-10 hidden sm:flex items-center gap-3 p-2 rounded-lg bg-slate-800/90 backdrop-blur border border-slate-700 text-[11px] text-slate-300 shadow-md">
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-0.5 bg-teal-400" />
-          <span>Influences</span>
+          <span>{tx('auto.atwbqp')}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-0.5 bg-blue-400 border-t border-dashed" />
-          <span>Reports To</span>
+          <span>{tx('auto.1ff3vip')}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-0.5 bg-rose-500" />
-          <span>Blocks / Counterweighs</span>
+          <span>{tx('auto.c7dfhj')}</span>
         </div>
       </div>
 

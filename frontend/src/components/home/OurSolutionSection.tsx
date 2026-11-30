@@ -68,7 +68,7 @@ export const OurSolutionSection: React.FC = () => {
       description:
         'Audits every promotional email, product spec sheet, and outreach draft against approved pharmaceutical dossiers before dispatch, highlighting unapproved claims or missing mandatory disclaimers.',
       features: [
-        'Real-time regulatory claim verification',
+        'Pre-send promotional claim screening',
         'Inline severity highlighting (Critical, Warning, Advisory)',
         'Suggested compliant phrasing corrections',
         'Full compliance audit trail for medical affairs sign-off',
@@ -160,7 +160,7 @@ export const OurSolutionSection: React.FC = () => {
                       href="#platform-explorer"
                       className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 inline-flex items-center gap-1 group"
                     >
-                      Explore live console
+                      Explore the console
                       <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                     </a>
                   </div>

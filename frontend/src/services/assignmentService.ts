@@ -6,9 +6,11 @@ import {
 } from '@/types';
 
 /**
- * Simulated Frontend Assignment Recommendation Service
- * Future Backend Contract: POST /api/assignments/recommend
- * Uses configurable weights and hard eligibility constraints.
+ * Phase 7 — Constraint-Aware Intelligent Representative Assignment Engine
+ * Enforces 5 hard eligibility gates first (Territory coverage, Representative availability,
+ * Relevant specialization, Quarantine/restriction check, Capacity limit), then ranks
+ * eligible representatives using configurable weighted criteria and produces an explicit
+ * 'WHY THIS REPRESENTATIVE?' breakdown plus rejection reasons for ineligible candidates.
  */
 export function evaluateRepCandidatesForLead(
   lead: Lead,
@@ -27,43 +29,63 @@ export function evaluateRepCandidatesForLead(
       const constraintFailures: string[] = [];
       const matchReasons: string[] = [];
 
-      // Hard eligibility filter 1: Territory coverage
+      // Hard eligibility gate 1: Lead restriction check
+      if (lead.status === 'Duplicate Review') {
+        constraintFailures.push('Lead quarantined pending Duplicate Resolution');
+      }
+
+      // Hard eligibility gate 2: Territory coverage
       const territoryMatches =
         rep.territory === lead.territory ||
         rep.city.toLowerCase() === lead.city.toLowerCase();
       if (!territoryMatches) {
-        constraintFailures.push(`Outside assigned territory (${rep.territory})`);
+        constraintFailures.push(`Outside assigned territory (${rep.territory} vs ${lead.city})`);
       } else {
         matchReasons.push(`Territory match (${lead.city})`);
       }
 
-      // Hard eligibility filter 2: Representative availability & capacity limit
+      // Hard eligibility gate 3: Representative availability
       if (rep.availability === 'On Leave') {
         constraintFailures.push('Representative currently on leave');
       }
+
+      // Hard eligibility gate 4: Capacity limit
       if (rep.activeLeads >= rep.maxCapacity || rep.availability === 'At Capacity') {
-        constraintFailures.push(`Capacity limit reached (${rep.activeLeads}/${rep.maxCapacity} active leads)`);
+        constraintFailures.push(
+          `Capacity limit reached (${rep.activeLeads}/${rep.maxCapacity} active leads)`
+        );
       }
 
-      // Weighted dimension 1: Therapeutic specialization
+      // Hard eligibility gate 5: Relevant therapeutic specialization (primary or secondary)
+      const hasPrimarySpec = rep.primarySpecialty === lead.therapeuticArea;
+      const hasSecondarySpec = rep.secondarySpecialties.includes(lead.therapeuticArea);
+      if (!hasPrimarySpec && !hasSecondarySpec) {
+        constraintFailures.push(
+          `No ${lead.therapeuticArea} certification (${rep.primarySpecialty} specialist)`
+        );
+      }
+
+      // Weighted dimension 1: Therapeutic & product specialization
       let specRatio = 0.25;
-      if (rep.primarySpecialty === lead.therapeuticArea) {
+      let therapeuticText = `Unaligned (${rep.primarySpecialty})`;
+      if (hasPrimarySpec) {
         specRatio = 1.0;
+        therapeuticText = `Primary ${lead.therapeuticArea} specialist`;
         matchReasons.push(`Primary ${lead.therapeuticArea} specialization`);
-      } else if (rep.secondarySpecialties.includes(lead.therapeuticArea)) {
-        specRatio = 0.72;
+      } else if (hasSecondarySpec) {
+        specRatio = 0.74;
+        therapeuticText = `Secondary ${lead.therapeuticArea} coverage`;
         matchReasons.push(`Secondary ${lead.therapeuticArea} expertise`);
-      } else {
-        matchReasons.push(`Lower therapeutic relevance (${rep.primarySpecialty})`);
       }
 
       // Weighted dimension 2: Customer segment expertise
-      const segRatio = rep.segmentFocus.includes(lead.entityType) ? 1.0 : 0.45;
-      if (segRatio === 1.0) {
+      const hasSeg = rep.segmentFocus.includes(lead.entityType);
+      const segRatio = hasSeg ? 1.0 : 0.48;
+      if (hasSeg) {
         matchReasons.push(`${lead.entityType} segment experience`);
       }
 
-      // Weighted dimension 3: Spare capacity
+      // Weighted dimension 3: Available capacity / workload balance
       const freeSlots = Math.max(0, rep.maxCapacity - rep.activeLeads);
       const capRatio = Math.min(1, freeSlots / Math.max(1, rep.maxCapacity * 0.5));
       if (freeSlots >= 3) {
@@ -74,21 +96,30 @@ export function evaluateRepCandidatesForLead(
 
       // Weighted dimension 4: Previous account relationship
       const hasRel = rep.existingOrgIds.includes(lead.organizationId);
-      const relRatio = hasRel ? 1.0 : 0.2;
+      const relRatio = hasRel ? 1.0 : 0.22;
       if (hasRel) {
         matchReasons.push('Existing institutional customer relationship');
       }
 
-      // Weighted dimension 5: Recent conversion & response performance
+      // Weighted dimension 5: Historical conversion performance
       const perfRatio = Math.min(1, rep.conversionRatePct / 42);
 
-      const specPoints = Math.round((specRatio * weights.therapeuticSpecialization * 100) / totalWeight);
-      const segPoints = Math.round((segRatio * weights.customerSegmentExpertise * 100) / totalWeight);
+      const specPoints = Math.round(
+        (specRatio * weights.therapeuticSpecialization * 100) / totalWeight
+      );
+      const segPoints = Math.round(
+        (segRatio * weights.customerSegmentExpertise * 100) / totalWeight
+      );
       const capPoints = Math.round((capRatio * weights.spareCapacity * 100) / totalWeight);
-      const relPoints = Math.round((relRatio * weights.previousRelationship * 100) / totalWeight);
+      const relPoints = Math.round(
+        (relRatio * weights.previousRelationship * 100) / totalWeight
+      );
       const perfPoints = Math.round((perfRatio * weights.recentPerformance * 100) / totalWeight);
 
-      const rawTotal = Math.min(99, specPoints + segPoints + capPoints + relPoints + perfPoints);
+      const rawTotal = Math.min(
+        99,
+        specPoints + segPoints + capPoints + relPoints + perfPoints
+      );
       const eligible = constraintFailures.length === 0;
 
       return {
@@ -98,7 +129,26 @@ export function evaluateRepCandidatesForLead(
         territory: rep.territory,
         specialty: rep.primarySpecialty,
         eligible,
-        totalMatchScore: eligible ? rawTotal : Math.min(54, Math.round(rawTotal * 0.55)),
+        totalMatchScore: eligible ? rawTotal : Math.min(52, Math.round(rawTotal * 0.52)),
+        conversionRatePct: rep.conversionRatePct,
+        whyThisRepresentative: {
+          territoryMatch: territoryMatches
+            ? `Verified — covers ${lead.territory}`
+            : `Mismatch — assigned to ${rep.territory}`,
+          therapeuticExpertise: therapeuticText,
+          segmentExpertise: hasSeg
+            ? `Direct ${lead.entityType} portfolio experience`
+            : `General institutional B2B`,
+          productExpertise: hasPrimarySpec
+            ? `Certified on ${lead.productInterest}`
+            : hasSecondarySpec
+            ? `Cross-trained on ${lead.therapeuticArea} assays`
+            : `Requires clinical specialist co-travel`,
+          availableCapacity: `${freeSlots} open of ${rep.maxCapacity} max (${rep.activeLeads} active)`,
+          relationshipHistory: hasRel
+            ? `Prior account history with ${lead.organizationName}`
+            : `Net-new institutional account outreach`,
+        },
         breakdown: {
           therapeuticSpecialization: specPoints,
           customerSegmentExpertise: segPoints,

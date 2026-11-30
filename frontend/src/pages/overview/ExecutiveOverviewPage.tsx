@@ -1,56 +1,90 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  Legend,
-} from 'recharts';
-import {
-  ArrowUpRight,
-  HelpCircle,
-  Sparkles,
   AlertTriangle,
-  CheckCircle2,
-  Clock,
   ArrowRight,
-  UserCheck,
   Building2,
-  Filter,
+  CalendarClock,
+  CheckCircle2,
+  Database,
+  GitMerge,
+  Kanban,
+  Lightbulb,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  UserCheck,
+  Activity as ActivityIcon,
+  Flame,
+  Wallet,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
-import {
-  computeFunnelMetrics,
-  computeRepWorkloadData,
-  getAcquisitionTrendSeries,
-} from '@/services/analyticsService';
+import { computeFunnelMetrics, computeOpportunityRiskIntelligence } from '@/services/analyticsService';
 import { PriorityBadge, ScorePill } from '@/components/status/Badges';
-import { formatINR } from '@/utils/formatters';
+import {
+  Card,
+  CardHeader,
+  CardLink,
+  DataSourceNote,
+  EmptyState,
+  KpiStrip,
+  KpiTile,
+  PageHeader,
+  ProgressBar,
+  SegmentedControl,
+} from '@/components/ui/primitives';
+import { cn, formatINR } from '@/utils/formatters';
+import { OpportunityStage, TherapeuticArea } from '@/types';
+
+/** The application's existing opportunity workflow, in order. */
+const PIPELINE_STAGES: OpportunityStage[] = [
+  'New',
+  'Qualified',
+  'Assigned',
+  'Contacted',
+  'Meeting Scheduled',
+  'Negotiation',
+  'Won',
+  'Lost',
+];
+
+const AREAS: ('All' | TherapeuticArea)[] = ['All', 'Oncology', 'Diagnostics', 'Cardiology', 'Vaccines', 'Neurology'];
+const QUALIFIED_THRESHOLD = 65;
+const STALL_DAYS = 14;
+
+const activityTone: Record<string, string> = {
+  Capture: 'bg-slate-400',
+  Enrichment: 'bg-sky-500',
+  Scoring: 'bg-intel-500',
+  Duplicate: 'bg-amber-500',
+  Assignment: 'bg-intel-600',
+  Opportunity: 'bg-navy-700',
+  Compliance: 'bg-rose-500',
+  Copilot: 'bg-ai-500',
+};
 
 export const ExecutiveOverviewPage: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const ts = (group: string, v: string) => t(`status.${group}.${v}`, { defaultValue: v });
   const {
     currentRole,
     leads,
     opportunities,
-    representatives,
     tasks,
+    representatives,
+    territories,
+    duplicates,
+    flaggedDrafts,
     activities,
-    assignmentLogs,
   } = usePharmaLead();
 
-  const [dateRange, setDateRange] = useState<'7d' | '30d' | '90d'>('30d');
-  const [areaFilter, setAreaFilter] = useState<string>('All');
+  const [areaFilter, setAreaFilter] = useState<(typeof AREAS)[number]>('All');
+  const [priorityTab, setPriorityTab] = useState<'top' | 'pending' | 'stalled'>('top');
 
-  // Role-adapted scoped subset when viewing as Sales Representative or BD Manager
+  /* ---------- Role + therapeutic scoping (unchanged business rules) ---------- */
   const scopedLeads = useMemo(() => {
     let base = leads;
     if (currentRole === 'Sales Representative') {
@@ -63,730 +97,649 @@ export const ExecutiveOverviewPage: React.FC = () => {
           l.entityType === 'Research Institution'
       );
     }
-    if (areaFilter !== 'All') {
-      base = base.filter((l) => l.therapeuticArea === areaFilter);
-    }
+    if (areaFilter !== 'All') base = base.filter((l) => l.therapeuticArea === areaFilter);
     return base;
   }, [leads, currentRole, areaFilter]);
 
-  const totalLeads = scopedLeads.length;
-  const qualifiedLeads = scopedLeads.filter((l) => l.qualificationScore >= 65 && l.status !== 'Duplicate Review').length;
-  const hotLeads = scopedLeads.filter((l) => l.priority === 'Hot').length;
-  const pendingAssignments = scopedLeads.filter((l) => !l.assignedRepId && l.status === 'Qualified').length;
-  const activeOpps = opportunities.filter((o) => o.stage !== 'Won' && o.stage !== 'Lost');
-  const conversionRate = totalLeads > 0 ? ((opportunities.filter((o) => o.stage !== 'Lost').length / totalLeads) * 100).toFixed(1) : '0.0';
+  const scopedLeadIds = useMemo(() => new Set(scopedLeads.map((l) => l.id)), [scopedLeads]);
 
-  const trendData = useMemo(() => getAcquisitionTrendSeries(dateRange), [dateRange]);
-  const funnelData = useMemo(() => computeFunnelMetrics(scopedLeads, opportunities), [scopedLeads, opportunities]);
-  const repWorkloadData = useMemo(() => computeRepWorkloadData(representatives), [representatives]);
-
-  const territoryChartData = useMemo(() => {
-    const cities = ['Bengaluru', 'Mumbai', 'Hyderabad', 'Chennai', 'Mangaluru', 'Mysuru', 'Delhi', 'Shivamogga'];
-    return cities.map((city) => {
-      const cityLeads = leads.filter((l) => l.city === city);
-      return {
-        city,
-        leads: cityLeads.length,
-        hot: cityLeads.filter((l) => l.priority === 'Hot').length,
-      };
-    });
-  }, [leads]);
-
-  const sourceChartData = useMemo(() => {
-    const counts: Record<string, { source: string; short: string; total: number; avgScore: number }> = {};
-    scopedLeads.forEach((l) => {
-      const short = l.leadSource.split(' (')[0].replace('Website Technical Inquiry', 'Web Tech').replace('Product Demo Request', 'Demo Req').replace('Institutional Tender Portal', 'Tender Portal');
-      if (!counts[l.leadSource]) {
-        counts[l.leadSource] = { source: l.leadSource, short, total: 0, avgScore: 0 };
-      }
-      counts[l.leadSource].total += 1;
-      counts[l.leadSource].avgScore += l.qualificationScore;
-    });
-    return Object.values(counts).map((c) => ({
-      ...c,
-      avgScore: Math.round(c.avgScore / Math.max(1, c.total)),
-    }));
-  }, [scopedLeads]);
-
-  const therapeuticConversionData = useMemo(() => {
-    const areas = ['Oncology', 'Diagnostics', 'Cardiology', 'Vaccines', 'Neurology'];
-    return areas.map((area) => {
-      const areaLeads = leads.filter((l) => l.therapeuticArea === area);
-      const areaOpps = opportunities.filter((o) => o.therapeuticArea === area && o.stage !== 'Lost');
-      return {
-        area,
-        leads: areaLeads.length,
-        opportunities: areaOpps.length,
-        valueLakhs: areaOpps.reduce((s, o) => s + o.estimatedValueLakhs, 0),
-      };
-    });
-  }, [leads, opportunities]);
-
-  const stalledOpportunities = opportunities.filter(
-    (o) => o.daysInStage >= 14 && o.stage !== 'Won' && o.stage !== 'Lost'
+  const scopedOpportunities = useMemo(
+    () =>
+      opportunities.filter((o) => {
+        if (areaFilter !== 'All' && o.therapeuticArea !== areaFilter) return false;
+        if (currentRole === 'Sales Representative') return o.assignedRepId === 'REP-01' || scopedLeadIds.has(o.leadId);
+        if (currentRole === 'Business Development Manager') return scopedLeadIds.has(o.leadId);
+        return true;
+      }),
+    [opportunities, currentRole, areaFilter, scopedLeadIds]
   );
 
-  const kpis = [
-    {
-      label: 'Total Commercial Leads',
-      value: totalLeads,
-      delta: '+14.2% vs prior 30d',
-      tooltip: 'Total B2B healthcare institutional & distributor inquiries in current view.',
-      spark: [42, 48, 51, 59, 64, 72],
-      onClick: () => navigate('/leads'),
-    },
-    {
-      label: 'Qualified Leads (≥65)',
-      value: qualifiedLeads,
-      delta: '+18.5% qualification lift',
-      tooltip: 'Leads passing organization fit, purchase intent, and consent checks.',
-      spark: [28, 31, 35, 39, 44, 52],
-      onClick: () => navigate('/leads?status=Qualified'),
-    },
-    {
-      label: 'High-Priority (Hot)',
-      value: hotLeads,
-      delta: '+3 urgent demos',
-      tooltip: 'Leads scoring ≥ 80/100 requiring <4h territory specialist response.',
-      spark: [15, 18, 17, 22, 25, 29],
-      onClick: () => navigate('/leads?priority=Hot'),
-    },
-    {
-      label: 'Pending Assignments',
-      value: pendingAssignments,
-      delta: pendingAssignments > 0 ? 'Action required' : 'Queue clear',
-      tooltip: 'Qualified leads awaiting human approval in Intelligent Assignment Center.',
-      spark: [8, 7, 9, 6, 5, pendingAssignments],
-      highlightAmber: pendingAssignments > 0,
-      onClick: () => navigate('/assignment'),
-    },
-    {
-      label: 'Active Opportunities',
-      value: activeOpps.length,
-      delta: `${formatINR(activeOpps.reduce((s, o) => s + o.estimatedValueLakhs, 0))} pipeline`,
-      tooltip: 'Open commercial deals across Qualified through Negotiation stages (illustrative value).',
-      spark: [30, 34, 38, 41, 45, 49],
-      onClick: () => navigate('/opportunities'),
-    },
-    {
-      label: 'Lead-to-Pipeline Rate',
-      value: `${conversionRate}%`,
-      delta: '+4.1 pts vs Q3',
-      tooltip: 'Share of captured leads progressing to active commercial opportunities.',
-      spark: [52, 54, 57, 58, 61, 63],
-      onClick: () => navigate('/analytics'),
-    },
-  ];
+  const scopedTasks = useMemo(
+    () => tasks.filter((t) => scopedLeadIds.has(t.leadId) || scopedOpportunities.some((o) => o.leadId === t.leadId)),
+    [tasks, scopedLeadIds, scopedOpportunities]
+  );
+
+  /* ---------- KPIs ---------- */
+  const totalLeads = scopedLeads.length;
+  const qualifiedLeads = scopedLeads.filter(
+    (l) => l.qualificationScore >= QUALIFIED_THRESHOLD && l.status !== 'Duplicate Review'
+  ).length;
+  const hotLeads = scopedLeads.filter((l) => l.priority === 'Hot').length;
+  const pendingAssignment = scopedLeads.filter((l) => !l.assignedRepId && l.status === 'Qualified');
+  const activeOpps = scopedOpportunities.filter((o) => o.stage !== 'Won' && o.stage !== 'Lost');
+  const pipelineLakhs = activeOpps.reduce((s, o) => s + o.estimatedValueLakhs, 0);
+  const wonLakhs = scopedOpportunities.filter((o) => o.stage === 'Won').reduce((s, o) => s + o.estimatedValueLakhs, 0);
+  const stalled = activeOpps.filter((o) => o.daysInStage >= STALL_DAYS);
+  const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
+
+  /* ---------- Funnel (computed from current records) ---------- */
+  const funnel = useMemo(() => computeFunnelMetrics(scopedLeads, scopedOpportunities), [scopedLeads, scopedOpportunities]);
+  const funnelMax = Math.max(1, ...funnel.map((f) => f.count));
+
+  /* ---------- Pipeline by stage ---------- */
+  const stageSummary = useMemo(
+    () =>
+      PIPELINE_STAGES.map((stage) => {
+        const items = scopedOpportunities.filter((o) => o.stage === stage);
+        return { stage, count: items.length, valueLakhs: items.reduce((s, o) => s + o.estimatedValueLakhs, 0) };
+      }),
+    [scopedOpportunities]
+  );
+  const stageMaxValue = Math.max(1, ...stageSummary.map((s) => s.valueLakhs));
+
+  /* ---------- Risk (rule-based) ---------- */
+  const risks = useMemo(
+    () =>
+      computeOpportunityRiskIntelligence(scopedOpportunities, leads, tasks).sort((a, b) => {
+        const rank = { High: 0, Medium: 1, Low: 2 } as const;
+        return rank[a.riskLevel] - rank[b.riskLevel] || b.valueLakhs - a.valueLakhs;
+      }),
+    [scopedOpportunities, leads, tasks]
+  );
+
+  /* ---------- Territory performance (derived live, not from static seed totals) ---------- */
+  const territoryRows = useMemo(
+    () =>
+      territories.map((terr) => {
+        const tLeads = scopedLeads.filter((l) => l.territory === terr.name);
+        const tLeadIds = new Set(tLeads.map((l) => l.id));
+        const tOpps = scopedOpportunities.filter(
+          (o) => (tLeadIds.has(o.leadId) || terr.assignedRepIds.includes(o.assignedRepId)) && o.stage !== 'Won' && o.stage !== 'Lost'
+        );
+        const reps = representatives.filter((r) => terr.assignedRepIds.includes(r.id));
+        const load = reps.reduce((s, r) => s + r.activeLeads, 0);
+        const cap = reps.reduce((s, r) => s + r.maxCapacity, 0);
+        return {
+          id: terr.id,
+          name: terr.name,
+          region: terr.region,
+          reps: reps.map((r) => r.name).join(', ') || t('overview.territory.unstaffed'),
+          leads: tLeads.length,
+          qualified: tLeads.filter((l) => l.qualificationScore >= QUALIFIED_THRESHOLD).length,
+          openOpps: tOpps.length,
+          valueLakhs: tOpps.reduce((s, o) => s + o.estimatedValueLakhs, 0),
+          utilization: pct(load, cap),
+        };
+      }),
+    [territories, scopedLeads, scopedOpportunities, representatives, t]
+  );
+
+  /* ---------- Derived insights: every statement is traceable to a record count ---------- */
+  const insights = useMemo(() => {
+    const out: { icon: React.ElementType; text: React.ReactNode; path: string; tone: 'teal' | 'amber' | 'ai' | 'rose' }[] = [];
+    const byArea = new Map<string, number>();
+    activeOpps.forEach((o) => byArea.set(o.therapeuticArea, (byArea.get(o.therapeuticArea) || 0) + o.estimatedValueLakhs));
+    const topArea = [...byArea.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (topArea && pipelineLakhs > 0) {
+      out.push({
+        icon: Target,
+        tone: 'teal',
+        path: '/opportunities',
+        text: t('overview.insights.topArea', { area: ts('area', topArea[0]), pct: pct(topArea[1], pipelineLakhs), value: formatINR(topArea[1]) }),
+      });
+    }
+    const busiest = [...territoryRows].sort((a, b) => b.utilization - a.utilization)[0];
+    if (busiest && busiest.utilization >= 80) {
+      out.push({
+        icon: MapPin,
+        tone: 'amber',
+        path: '/territories',
+        text: t('overview.insights.busyTerritory', { name: busiest.name, pct: busiest.utilization }),
+      });
+    }
+    const pendingDup = duplicates.filter((d) => d.status === 'Pending Review').length;
+    if (pendingDup > 0) {
+      out.push({
+        icon: GitMerge,
+        tone: 'amber',
+        path: '/duplicates',
+        text: t('overview.insights.duplicates', { count: pendingDup }),
+      });
+    }
+    const consentGated = scopedLeads.filter((l) => l.consentStatus !== 'Granted').length;
+    if (consentGated > 0) {
+      out.push({
+        icon: ShieldCheck,
+        tone: 'rose',
+        path: '/compliance',
+        text: t('overview.insights.consent', { count: consentGated }),
+      });
+    }
+    const holds = flaggedDrafts.filter((f) => f.status === 'Blocked - Pending Review').length;
+    if (holds > 0) {
+      out.push({
+        icon: ShieldCheck,
+        tone: 'rose',
+        path: '/compliance',
+        text: t('overview.insights.holds', { count: holds }),
+      });
+    }
+    if (pendingAssignment.length > 0) {
+      out.push({
+        icon: UserCheck,
+        tone: 'ai',
+        path: '/assignment',
+        text: t('overview.insights.assign', { count: pendingAssignment.length }),
+      });
+    }
+    return out.slice(0, 5);
+  }, [activeOpps, pipelineLakhs, territoryRows, duplicates, scopedLeads, flaggedDrafts, pendingAssignment.length, t]);
+
+  const topLeads = useMemo(
+    () =>
+      [...scopedLeads]
+        .filter((l) => l.status !== 'Duplicate Review')
+        .sort((a, b) => b.qualificationScore - a.qualificationScore)
+        .slice(0, 5),
+    [scopedLeads]
+  );
+
+  const upcomingTasks = useMemo(
+    () =>
+      [...scopedTasks]
+        .filter((t) => t.status !== 'Completed')
+        .sort((a, b) => (a.status === 'Overdue' ? -1 : 0) - (b.status === 'Overdue' ? -1 : 0) || a.dueDate.localeCompare(b.dueDate))
+        .slice(0, 4),
+    [scopedTasks]
+  );
+
+  const scopeLabel =
+    currentRole === 'Sales Representative' || currentRole === 'Business Development Manager'
+      ? t(`overview.scope.${currentRole}`)
+      : t('overview.scope.default');
+
+  const insightTone = {
+    teal: 'bg-intel-50 text-intel-600 dark:bg-teal-950/50 dark:text-teal-300',
+    amber: 'bg-warning-soft text-warning-ink dark:bg-amber-950/50 dark:text-amber-300',
+    ai: 'bg-ai-50 text-ai-600 dark:bg-indigo-950/50 dark:text-indigo-300',
+    rose: 'bg-danger-soft text-danger-ink dark:bg-rose-950/50 dark:text-rose-300',
+  };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: 'easeOut' }}
-      className="w-full relative min-h-[calc(100vh-4rem)] text-slate-900 dark:text-slate-100"
-      style={{
-        backgroundImage: `linear-gradient(to right, rgba(11, 22, 44, 0.65) 0%, rgba(11, 22, 44, 0.45) 55%, rgba(11, 22, 44, 0.20) 100%), url('/bg_image.jpg')`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'right center',
-        backgroundRepeat: 'no-repeat',
-        backgroundAttachment: 'fixed',
-      }}
-    >
-      <div className="max-w-[1600px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        {/* Executive Commercial Overview Header Card */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-card">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Executive Commercial Overview
-              </h1>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
-                {currentRole} View
-              </span>
-            </div>
-            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-              {currentRole === 'Sales Representative'
-                ? 'Focused on Bengaluru Oncology & assigned institutional accounts (Ananya Rao).'
-                : currentRole === 'Business Development Manager'
-                ? 'Focused on institutional hospital networks, cold-chain distributors, and strategic partnerships.'
-                : 'Pan-India B2B pharmaceutical lead qualification, territory capacity, and commercial pipeline velocity.'}
-            </p>
-          </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow={t('nav.overview')}
+        title={t('overview.title')}
+        meta={<span className="badge-teal">{t(`roles.${currentRole}`)}</span>}
+        subtitle={
+          <>
+            {scopeLabel}. <DataSourceNote className="align-middle" />
+          </>
+        }
+        actions={
+          <>
+            <label htmlFor="overview-area" className="sr-only">
+              {t('overview.areaFilter')}
+            </label>
+            <select
+              id="overview-area"
+              value={areaFilter}
+              onChange={(e) => setAreaFilter(e.target.value as (typeof AREAS)[number])}
+              className="input-field w-auto min-w-[190px]"
+            >
+              {AREAS.map((a) => (
+                <option key={a} value={a}>
+                  {a === 'All' ? t('overview.allAreas') : ts('area', a)}
+                </option>
+              ))}
+            </select>
+            <button type="button" onClick={() => navigate('/copilot')} className="btn-ai">
+              <Sparkles className="w-3.5 h-3.5" /> {t('overview.askCopilot')}
+            </button>
+          </>
+        }
+      />
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 shadow-xs">
-              <Filter className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-              <select
-                value={areaFilter}
-                onChange={(e) => setAreaFilter(e.target.value)}
-                aria-label="Filter by therapeutic area"
-                className="text-xs font-semibold bg-transparent text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
-              >
-                <option value="All" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">All Therapeutic Areas</option>
-                <option value="Oncology" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Oncology</option>
-                <option value="Diagnostics" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Diagnostics</option>
-                <option value="Cardiology" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Cardiology</option>
-                <option value="Vaccines" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Vaccines</option>
-                <option value="Neurology" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Neurology</option>
-              </select>
-            </div>
+      {/* KPIs — single strip, each tile drills into its records */}
+      <KpiStrip>
+        <KpiTile
+          icon={Database}
+          label={t('overview.kpi.leads')}
+          value={totalLeads}
+          context={t('overview.kpi.leadsCtx', { pct: pct(funnel[4]?.count ?? 0, totalLeads) })}
+          onClick={() => navigate('/leads')}
+        />
+        <KpiTile
+          icon={CheckCircle2}
+          label={t('overview.kpi.qualified')}
+          value={qualifiedLeads}
+          context={totalLeads ? t('overview.kpi.qualifiedCtx', { pct: pct(qualifiedLeads, totalLeads), min: QUALIFIED_THRESHOLD }) : t('overview.kpi.noLeads')}
+          onClick={() => navigate('/leads?status=Qualified')}
+        />
+        <KpiTile
+          icon={Flame}
+          label={t('overview.kpi.hot')}
+          value={hotLeads}
+          context={t('overview.kpi.hotCtx')}
+          onClick={() => navigate('/leads?priority=Hot')}
+        />
+        <KpiTile
+          icon={UserCheck}
+          label={t('overview.kpi.pending')}
+          value={pendingAssignment.length}
+          tone={pendingAssignment.length ? 'attention' : 'positive'}
+          context={pendingAssignment.length ? t('overview.kpi.pendingCtx') : t('overview.kpi.queueClear')}
+          onClick={() => navigate('/assignment')}
+        />
+        <KpiTile
+          icon={Kanban}
+          label={t('overview.kpi.active')}
+          value={activeOpps.length}
+          tone={stalled.length ? 'attention' : 'default'}
+          context={stalled.length ? t('overview.kpi.stalledCtx', { count: stalled.length, days: STALL_DAYS }) : t('overview.kpi.noneStalled')}
+          onClick={() => navigate('/opportunities')}
+        />
+        <KpiTile
+          icon={Wallet}
+          label={t('overview.kpi.pipeline')}
+          value={formatINR(pipelineLakhs)}
+          context={wonLakhs > 0 ? t('overview.kpi.wonCtx', { value: formatINR(wonLakhs) }) : t('common.illustrative')}
+          onClick={() => navigate('/opportunities')}
+        />
+      </KpiStrip>
 
-            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 shadow-xs">
-              {(['7d', '30d', '90d'] as const).map((r) => (
+      {/* Funnel + pipeline */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <Card className="xl:col-span-7">
+          <CardHeader
+            title={t('overview.funnel.title')}
+            description={t('overview.funnel.desc')}
+            action={<CardLink onClick={() => navigate('/analytics')}>{t('overview.linkAnalytics')}</CardLink>}
+          />
+          <ol className="px-5 pb-5 space-y-2.5">
+            {funnel.map((row, i) => {
+              const prev = i > 0 ? funnel[i - 1].count : null;
+              const conv = prev ? pct(row.count, prev) : null;
+              return (
+                <li key={row.stage} className="grid grid-cols-[minmax(0,9.5rem)_1fr_auto] sm:grid-cols-[11rem_1fr_4.5rem] items-center gap-3">
+                  <span className="text-label text-ink truncate">{t(`analytics.funnelStage.${row.stage}`, { defaultValue: row.stage })}</span>
+                  <span className="relative h-7 rounded-md bg-surface-subtle overflow-hidden">
+                    <span
+                      className="absolute inset-y-0 left-0 rounded-md transition-[width] duration-500 ease-out"
+                      style={{ width: `${row.count === 0 ? 0 : Math.max(4, (row.count / funnelMax) * 100)}%`, backgroundColor: row.fill }}
+                    />
+                    <span
+                      className={cn(
+                        'absolute inset-y-0 left-2.5 flex items-center text-[12px] font-semibold tabular-nums',
+                        row.count / funnelMax > 0.18 ? 'text-white' : 'text-ink'
+                      )}
+                    >
+                      {row.count}
+                    </span>
+                  </span>
+                  <span className="text-meta tabular-nums text-right text-ink-secondary">
+                    {conv === null ? '—' : `${conv}%`}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+
+        <Card className="xl:col-span-5 flex flex-col">
+          <CardHeader
+            title={t('overview.pipelineCard.title')}
+            description={t('overview.pipelineCard.desc', { count: activeOpps.length, value: formatINR(pipelineLakhs) })}
+            action={<CardLink onClick={() => navigate('/opportunities')}>{t('overview.linkPipeline')}</CardLink>}
+          />
+          <ul className="px-5 pb-4 space-y-1 flex-1">
+            {stageSummary.map((row) => (
+              <li key={row.stage}>
                 <button
-                  key={r}
-                  onClick={() => setDateRange(r)}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
-                    dateRange === r
-                      ? 'bg-teal-600 text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700'
-                  }`}
+                  type="button"
+                  onClick={() => navigate('/opportunities')}
+                  className={cn(
+                    'w-full grid grid-cols-[8.5rem_1fr_auto] items-center gap-3 py-1.5 px-1.5 -mx-1.5 rounded-md text-left hover:bg-surface-muted transition-colors',
+                    row.count === 0 && 'opacity-55'
+                  )}
                 >
-                  {r === '7d' ? 'Last 7D' : r === '30d' ? 'Last 30D' : 'Quarter (90D)'}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Synthetic Demonstration Data Strip */}
-        <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-card text-xs text-slate-600 dark:text-slate-300">
-          <div className="w-2 h-2 rounded-full bg-teal-500 animate-pulse shrink-0" />
-          <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-          <span className="leading-relaxed">
-            <strong className="font-semibold text-slate-900 dark:text-white">Synthetic Demonstration Data:</strong> All KPIs, trend curves, and commercial values represent seeded Indian B2B pharmaceutical scenarios. Click any KPI or chart bar to drill into filtered records.
-          </span>
-        </div>
-
-        {/* 6 Solid White KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3.5">
-          {kpis.map((kpi) => (
-            <button
-              key={kpi.label}
-              onClick={kpi.onClick}
-              title={kpi.tooltip}
-              className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 text-left hover:border-teal-500/80 hover:shadow-lg transition-all group flex flex-col justify-between shadow-card"
-            >
-              <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-snug">
-                {kpi.label}
-              </span>
-              <span title={kpi.tooltip} className="text-slate-400 group-hover:text-teal-600">
-                <HelpCircle className="w-3.5 h-3.5" />
-              </span>
-            </div>
-
-            <div className="mt-3 flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                {kpi.value}
-              </span>
-              {/* Mini trend bars */}
-              <div className="flex items-end gap-0.5 h-6">
-                {kpi.spark.map((v, idx) => (
-                  <span
-                    key={idx}
-                    style={{ height: `${Math.max(25, Math.min(100, v + 25))}%` }}
-                    className={`w-1 rounded-sm ${
-                      idx === kpi.spark.length - 1
-                        ? kpi.highlightAmber
-                          ? 'bg-amber-500'
-                          : 'bg-teal-600'
-                        : 'bg-slate-200 dark:bg-slate-700'
-                    }`}
+                  <span className="text-label text-ink truncate">{ts('stage', row.stage)}</span>
+                  <ProgressBar
+                    value={row.valueLakhs}
+                    max={stageMaxValue}
+                    tone={row.stage === 'Won' ? 'success' : row.stage === 'Lost' ? 'danger' : 'teal'}
+                    label={`${row.stage} value`}
                   />
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-2.5 flex items-center justify-between text-[11px]">
-              <span
-                className={
-                  kpi.highlightAmber
-                    ? 'text-amber-700 dark:text-amber-400 font-medium'
-                    : 'text-teal-700 dark:text-teal-400 font-medium'
-                }
-              >
-                {kpi.delta}
-              </span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-600 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-            </div>
-          </button>
-        ))}
+                  <span className="text-meta tabular-nums text-ink-secondary w-[5.5rem] text-right">
+                    <strong className="text-ink font-semibold">{row.count}</strong> · {row.count ? formatINR(row.valueLakhs) : '—'}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
       </div>
 
-      {/* Primary Charts Row: 1. Lead Acquisition Trend & 2. Lead Funnel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="enterprise-card p-5 lg:col-span-7">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Lead Acquisition & Qualification Velocity
-              </h2>
-              <p className="text-xs text-slate-500">
-                Captured vs qualified vs rep-assigned trajectory ({dateRange.toUpperCase()} synthetic window)
-              </p>
-            </div>
-            <button
-              onClick={() => navigate('/leads')}
-              className="text-xs text-teal-700 dark:text-teal-400 font-medium hover:underline flex items-center gap-1"
-            >
-              View Leads <ArrowRight className="w-3 h-3" />
-            </button>
-          </div>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="gradCaptured" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#1E3A6A" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#1E3A6A" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="gradQualified" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0D9488" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#0D9488" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{ borderRadius: 8, borderColor: '#CBD5E1', fontSize: 12 }}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Area
-                  type="monotone"
-                  dataKey="captured"
-                  name="Captured"
-                  stroke="#1E3A6A"
-                  strokeWidth={2}
-                  fill="url(#gradCaptured)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="qualified"
-                  name="Qualified"
-                  stroke="#0D9488"
-                  strokeWidth={2}
-                  fill="url(#gradQualified)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="assigned"
-                  name="Assigned"
-                  stroke="#4F46E5"
-                  strokeWidth={2}
-                  fillOpacity={0}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="enterprise-card p-5 lg:col-span-5">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Commercial Lead Funnel
-              </h2>
-              <p className="text-xs text-slate-500">Click any stage bar to inspect records</p>
-            </div>
-          </div>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={funnelData}
-                layout="vertical"
-                margin={{ top: 4, right: 20, left: 24, bottom: 0 }}
-                onClick={(state) => {
-                  if (state?.activeLabel) {
-                    if (String(state.activeLabel).includes('Pipeline') || String(state.activeLabel).includes('Won')) {
-                      navigate('/opportunities');
-                    } else {
-                      navigate('/leads');
-                    }
-                  }
-                }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis
-                  dataKey="stage"
-                  type="category"
-                  width={118}
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                <Bar dataKey="count" name="Records" radius={[0, 4, 4, 0]} className="cursor-pointer">
-                  {funnelData.map((entry, idx) => (
-                    <Cell key={idx} fill={entry.fill} />
+      {/* Priority actions + risk */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <Card className="xl:col-span-7">
+          <CardHeader
+            title={t('overview.actions.title')}
+            action={
+              <SegmentedControl
+                ariaLabel={t('overview.actions.title')}
+                value={priorityTab}
+                onChange={setPriorityTab}
+                options={[
+                  { value: 'top', label: t('overview.actions.tabTop') },
+                  { value: 'pending', label: t('overview.actions.tabUnassigned', { count: pendingAssignment.length }) },
+                  { value: 'stalled', label: t('overview.actions.tabStalled', { count: stalled.length }) },
+                ]}
+              />
+            }
+            className="flex-col sm:flex-row"
+          />
+          <div className="px-2 pb-2">
+            {priorityTab === 'top' &&
+              (topLeads.length === 0 ? (
+                <EmptyState compact title={t('overview.actions.emptyLeads')} description={t('overview.actions.emptyLeadsDesc')} />
+              ) : (
+                <ul>
+                  {topLeads.map((lead) => (
+                    <li key={lead.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/leads/${lead.id}`)}
+                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md hover:bg-surface-muted text-left transition-colors"
+                      >
+                        <span className="min-w-0 flex items-center gap-3">
+                          <span className="w-8 h-8 rounded-md bg-surface-subtle border border-line flex items-center justify-center shrink-0">
+                            <Building2 className="w-4 h-4 text-ink-tertiary" aria-hidden />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="flex items-center gap-2">
+                              <span className="text-[13px] font-medium text-ink truncate">{lead.organizationName}</span>
+                              <span className="font-mono text-meta text-ink-tertiary shrink-0 hidden sm:inline">{lead.id}</span>
+                            </span>
+                            <span className="block text-meta text-ink-secondary truncate mt-0.5">
+                              {lead.city} · {ts('area', lead.therapeuticArea)} · {lead.assignedRepName || t('common.unassigned')}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="flex items-center gap-2.5 shrink-0">
+                          <ScorePill score={lead.qualificationScore} />
+                          <PriorityBadge priority={lead.priority} />
+                        </span>
+                      </button>
+                    </li>
                   ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+                </ul>
+              ))}
+
+            {priorityTab === 'pending' &&
+              (pendingAssignment.length === 0 ? (
+                <EmptyState compact icon={CheckCircle2} title={t('overview.actions.queueClear')} description={t('overview.actions.queueClearDesc')} />
+              ) : (
+                <ul>
+                  {pendingAssignment.slice(0, 5).map((lead) => (
+                    <li key={lead.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/assignment?leadId=${lead.id}`)}
+                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md hover:bg-surface-muted text-left transition-colors"
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-[13px] font-medium text-ink truncate">{lead.organizationName}</span>
+                          <span className="block text-meta text-ink-secondary truncate mt-0.5">
+                            {lead.city} · {ts('area', lead.therapeuticArea)} · {t('overview.actions.potential', { value: formatINR(lead.estimatedPotentialINR) })}
+                          </span>
+                        </span>
+                        <span className="link-action shrink-0">
+                          {t('overview.actions.review')} <ArrowRight className="w-3 h-3" />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+
+            {priorityTab === 'stalled' &&
+              (stalled.length === 0 ? (
+                <EmptyState compact icon={CheckCircle2} title={t('overview.actions.nothingStalled')} description={t('overview.actions.nothingStalledDesc', { days: STALL_DAYS })} />
+              ) : (
+                <ul>
+                  {stalled.map((opp) => (
+                    <li key={opp.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/opportunities?oppId=${opp.id}`)}
+                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md hover:bg-surface-muted text-left transition-colors"
+                      >
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 text-warning shrink-0" aria-hidden />
+                            <span className="text-[13px] font-medium text-ink truncate">{opp.organizationName}</span>
+                          </span>
+                          <span className="block text-meta text-ink-secondary truncate mt-0.5">
+                            {ts('stage', opp.stage)} · {formatINR(opp.estimatedValueLakhs)} · {opp.assignedRepName}
+                          </span>
+                        </span>
+                        <span className="badge-warning shrink-0">{t('overview.actions.daysInStage', { days: opp.daysInStage })}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ))}
           </div>
-        </div>
-      </div>
+        </Card>
 
-      {/* Secondary Charts Row: 3. Therapeutic Conversion, 4. Territory Distribution, 5. Rep Workload, 6. Source Effectiveness */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* 3. Conversion Performance by Therapeutic Area */}
-        <div className="enterprise-card p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            3. Conversion by Therapeutic Area
-          </h3>
-          <p className="text-xs text-slate-400 mt-0.5 mb-3">Click bar to filter Lead Intelligence</p>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={therapeuticConversionData}
-                margin={{ top: 4, right: 6, left: -22, bottom: 0 }}
-                onClick={(s) => {
-                  if (s?.activeLabel) navigate(`/leads?area=${encodeURIComponent(String(s.activeLabel))}`);
-                }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="area" tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-                <Bar dataKey="leads" name="Leads" fill="#1E3A6A" radius={[3, 3, 0, 0]} className="cursor-pointer" />
-                <Bar dataKey="opportunities" name="Opportunities" fill="#0D9488" radius={[3, 3, 0, 0]} className="cursor-pointer" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* 4. Territory-wise Lead Distribution */}
-        <div className="enterprise-card p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            4. Territory City Distribution
-          </h3>
-          <p className="text-xs text-slate-400 mt-0.5 mb-3">Click city to filter regional records</p>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={territoryChartData}
-                margin={{ top: 4, right: 6, left: -24, bottom: 0 }}
-                onClick={(s) => {
-                  if (s?.activeLabel) navigate(`/leads?city=${encodeURIComponent(String(s.activeLabel))}`);
-                }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="city" tick={{ fontSize: 9, fill: '#64748B' }} interval={0} angle={-22} textAnchor="end" height={36} />
-                <YAxis tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-                <Bar dataKey="leads" name="Total Leads" fill="#2A4E8C" radius={[3, 3, 0, 0]} className="cursor-pointer" />
-                <Bar dataKey="hot" name="Hot Leads" fill="#0D9488" radius={[3, 3, 0, 0]} className="cursor-pointer" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* 5. Representative Workload Distribution */}
-        <div className="enterprise-card p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            5. Rep Workload & Capacity
-          </h3>
-          <p className="text-xs text-slate-400 mt-0.5 mb-3">Active assignments vs spare capacity</p>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={repWorkloadData}
-                margin={{ top: 4, right: 6, left: -24, bottom: 0 }}
-                onClick={() => navigate('/territories')}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 9, fill: '#64748B' }} interval={0} angle={-20} textAnchor="end" height={36} />
-                <YAxis tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-                <Bar dataKey="activeLeads" stackId="cap" name="Active" fill="#4F46E5" className="cursor-pointer" />
-                <Bar dataKey="spareCapacity" stackId="cap" name="Open Slots" fill="#CBD5E1" radius={[3, 3, 0, 0]} className="cursor-pointer" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* 6. Lead Source Effectiveness */}
-        <div className="enterprise-card p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            6. Lead Source Avg Score
-          </h3>
-          <p className="text-xs text-slate-400 mt-0.5 mb-3">Mean qualification score by channel</p>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={sourceChartData}
-                margin={{ top: 4, right: 6, left: -20, bottom: 0 }}
-                onClick={(s) => {
-                  const found = sourceChartData.find((item) => item.short === s?.activeLabel);
-                  if (found) navigate(`/leads?source=${encodeURIComponent(found.source)}`);
-                }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="short" tick={{ fontSize: 9, fill: '#64748B' }} interval={0} angle={-20} textAnchor="end" height={36} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-                <Bar dataKey="avgScore" name="Avg Score" fill="#0F766E" radius={[3, 3, 0, 0]} className="cursor-pointer" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* Actionable Operational Panels: AI Business Insights, High-Priority Leads, Stalled Opportunities */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* AI-Generated Grounded Commercial Insights */}
-        <div className="enterprise-card p-5 lg:col-span-4 border-t-2 border-t-indigo-600">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Grounded Commercial Briefings
-                </h2>
-                <p className="text-[11px] text-slate-500">Rule-based synthesis from live CRM state</p>
-              </div>
-            </div>
-            <button
-              onClick={() => navigate('/copilot')}
-              className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
-            >
-              Open Copilot
-            </button>
-          </div>
-
-          <div className="space-y-3 text-xs">
-            <div className="p-3 rounded-md bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/60">
-              <p className="font-semibold text-slate-900 dark:text-white">
-                Bengaluru Oncology Momentum (2 Hot Leads)
-              </p>
-              <p className="text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                <strong>ABC Multispecialty Hospital (92/100)</strong> has its tumour board demo scheduled Dec 2, while{' '}
-                <strong>Vidhana Oncology (88/100)</strong> is ready for Ananya Rao in Assignment Center.
-              </p>
-              <button
-                onClick={() => navigate('/leads/LEAD-1001')}
-                className="mt-2 text-indigo-700 dark:text-indigo-300 font-medium inline-flex items-center gap-1 hover:underline"
-              >
-                Inspect ABC Hospital Dossier <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            <div className="p-3 rounded-md bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60">
-              <p className="font-semibold text-slate-900 dark:text-white">
-                Capacity Bottleneck — Mumbai & Delhi
-              </p>
-              <p className="text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                Vikram Malhotra (100% capacity) and Arjun Mehta (91% capacity) hold {stalledOpportunities.length} opportunities stalled ≥14 days totalling ₹2.23 Cr illustrative value.
-              </p>
-              <button
-                onClick={() => navigate('/assignment')}
-                className="mt-2 text-amber-800 dark:text-amber-300 font-medium inline-flex items-center gap-1 hover:underline"
-              >
-                Rebalance in Assignment Center <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* High-Priority Leads */}
-        <div className="enterprise-card p-5 lg:col-span-5">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                High-Priority Institutional Leads
-              </h2>
-              <p className="text-xs text-slate-500">Top explainable qualification scores</p>
-            </div>
-            <button
-              onClick={() => navigate('/leads?priority=Hot')}
-              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
-            >
-              See all Hot
-            </button>
-          </div>
-
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {scopedLeads
-              .filter((l) => l.status !== 'Duplicate Review')
-              .sort((a, b) => b.qualificationScore - a.qualificationScore)
-              .slice(0, 5)
-              .map((lead) => (
-                <div
-                  key={lead.id}
-                  onClick={() => navigate(`/leads/${lead.id}`)}
-                  className="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 px-2 -mx-2 rounded cursor-pointer transition-colors"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                        {lead.organizationName}
-                      </span>
-                      <span className="font-mono text-[10px] text-slate-400">{lead.id}</span>
+        <Card className="xl:col-span-5">
+          <CardHeader
+            title={t('overview.risk.title')}
+            description={<DataSourceNote kind="rule-based" />}
+            action={<CardLink onClick={() => navigate('/analytics')}>{t('overview.linkDetails')}</CardLink>}
+          />
+          {risks.length === 0 ? (
+            <EmptyState compact icon={CheckCircle2} title={t('overview.risk.empty')} />
+          ) : (
+            <ul className="px-5 pb-4 space-y-3">
+              {risks.slice(0, 3).map((r) => (
+                <li key={r.opportunityId} className="rounded-md border border-line p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-ink truncate">{r.organizationName}</p>
+                      <p className="text-meta text-ink-secondary mt-0.5">
+                        <span className="font-mono">{r.opportunityId}</span> · {ts('stage', r.stage)} · {formatINR(r.valueLakhs)}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {lead.city} • {lead.therapeuticArea} • {lead.assignedRepName || 'Unassigned'}
-                    </p>
+                    <span
+                      className={
+                        r.riskLevel === 'High' ? 'badge-danger' : r.riskLevel === 'Medium' ? 'badge-warning' : 'badge-success'
+                      }
+                    >
+                      {ts('risk', r.riskLevel)}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <ScorePill score={lead.qualificationScore} />
-                    <PriorityBadge priority={lead.priority} />
-                  </div>
-                </div>
+                  <ul className="mt-2 space-y-0.5">
+                    {r.supportingSignals.slice(0, 2).map((s) => (
+                      <li key={s} className="text-meta text-ink-secondary flex gap-1.5">
+                        <span className="mt-[5px] w-1 h-1 rounded-full bg-ink-tertiary shrink-0" aria-hidden />
+                        {s}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
               ))}
-          </div>
-        </div>
-
-        {/* Stalled Opportunities */}
-        <div className="enterprise-card p-5 lg:col-span-3">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Stalled Opportunities
-              </h2>
-            </div>
-            <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-              ≥14d idle
-            </span>
-          </div>
-
-          <div className="space-y-2.5">
-            {stalledOpportunities.map((opp) => (
-              <div
-                key={opp.id}
-                onClick={() => navigate('/opportunities')}
-                className="p-3 rounded-md border border-slate-200 dark:border-slate-800 hover:border-amber-400 cursor-pointer transition-colors"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                    {opp.organizationName}
-                  </span>
-                  <span className="font-mono text-[11px] font-semibold text-amber-700">
-                    {opp.daysInStage}d
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  {opp.stage} • {formatINR(opp.estimatedValueLakhs)} • {opp.assignedRepName}
-                </p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1.5 line-clamp-2">
-                  {opp.nextActionSummary}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
+            </ul>
+          )}
+        </Card>
       </div>
 
-      {/* Bottom Operational Row: Recent Assignments, Upcoming Follow-ups, Recent System Activity */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Recent Assignments */}
-        <div className="enterprise-card p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-teal-600" />
-              Recent Assignments
-            </h3>
-            <button
-              onClick={() => navigate('/assignment')}
-              className="text-xs text-teal-700 dark:text-teal-400 hover:underline"
-            >
-              Center
-            </button>
+      {/* Territory performance + insights */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <Card className="xl:col-span-7 overflow-hidden">
+          <CardHeader
+            title={t('overview.territory.title')}
+            description={t('overview.territory.desc')}
+            action={<CardLink onClick={() => navigate('/territories')}>{t('overview.linkTerritories')}</CardLink>}
+          />
+          <div className="overflow-x-auto">
+            <table className="data-table min-w-[560px]">
+              <thead>
+                <tr>
+                  <th scope="col" className="pl-5">{t('overview.territory.colTerritory')}</th>
+                  <th scope="col" className="text-right">{t('overview.territory.colLeads')}</th>
+                  <th scope="col" className="text-right">{t('overview.territory.colQualified')}</th>
+                  <th scope="col" className="text-right">{t('overview.territory.colPipeline')}</th>
+                  <th scope="col" className="pr-5 w-40">{t('overview.territory.colCapacity')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {territoryRows.map((row) => (
+                  <tr key={row.id} className="cursor-pointer" onClick={() => navigate('/territories')}>
+                    <td className="pl-5">
+                      <p className="font-medium text-ink">{row.name}</p>
+                      <p className="text-meta text-ink-secondary">{ts('region', row.region)} · {row.reps}</p>
+                    </td>
+                    <td className="text-right">{row.leads}</td>
+                    <td className="text-right">{row.qualified}</td>
+                    <td className="text-right">
+                      {row.openOpps ? (
+                        <>
+                          {formatINR(row.valueLakhs)} <span className="text-meta text-ink-tertiary">· {row.openOpps}</span>
+                        </>
+                      ) : (
+                        <span className="text-ink-tertiary">—</span>
+                      )}
+                    </td>
+                    <td className="pr-5">
+                      <div className="flex items-center gap-2">
+                        <ProgressBar
+                          value={row.utilization}
+                          tone={row.utilization >= 85 ? 'warning' : 'teal'}
+                          label={`${row.name} · ${t('overview.territory.colCapacity')}`}
+                        />
+                        <span className="text-meta tabular-nums text-ink-secondary w-9 text-right">{row.utilization}%</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="space-y-3">
-            {assignmentLogs.slice(0, 3).map((log) => (
-              <div key={log.id} className="text-xs border-l-2 border-teal-500 pl-3 py-0.5">
-                <p className="font-semibold text-slate-900 dark:text-white">
-                  {log.organizationName} → {log.finalRepName}
-                </p>
-                <p className="text-slate-500 mt-0.5 line-clamp-2">{log.reason}</p>
-                <p className="text-[10px] font-mono text-slate-400 mt-1">{log.timestamp}</p>
-              </div>
-            ))}
-          </div>
-        </div>
+        </Card>
 
-        {/* Upcoming Follow-ups */}
-        <div className="enterprise-card p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <Clock className="w-4 h-4 text-indigo-600" />
-              Upcoming & Overdue Follow-ups
-            </h3>
-            <button
-              onClick={() => navigate('/tasks')}
-              className="text-xs text-teal-700 dark:text-teal-400 hover:underline"
-            >
-              All Tasks
-            </button>
-          </div>
-          <div className="space-y-2.5">
-            {tasks
-              .filter((t) => t.status !== 'Completed')
-              .slice(0, 4)
-              .map((task) => (
-                <div
-                  key={task.id}
-                  onClick={() => navigate('/tasks')}
-                  className="flex items-start justify-between gap-2 text-xs p-2 rounded hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium text-slate-900 dark:text-white truncate">{task.title}</p>
-                    <p className="text-[11px] text-slate-500">
-                      {task.organizationName} • {task.assignedRepName}
-                    </p>
-                  </div>
-                  <span
-                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
-                      task.status === 'Overdue'
-                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
+        <Card className="xl:col-span-5">
+          <CardHeader
+            icon={Lightbulb}
+            title={t('overview.insights.title')}
+            description={t('overview.insights.desc')}
+          />
+          {insights.length === 0 ? (
+            <EmptyState compact title={t('overview.insights.empty')} />
+          ) : (
+            <ul className="px-3 pb-3">
+              {insights.map((ins, i) => {
+                const Icon = ins.icon;
+                return (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(ins.path)}
+                      className="w-full flex items-start gap-3 px-2 py-2 rounded-md hover:bg-surface-muted text-left transition-colors"
+                    >
+                      <span className={cn('w-7 h-7 rounded-md flex items-center justify-center shrink-0', insightTone[ins.tone])}>
+                        <Icon className="w-3.5 h-3.5" aria-hidden />
+                      </span>
+                      <span className="text-[12.5px] leading-relaxed text-ink-secondary pt-0.5">
+                        {ins.text}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      {/* Activity + follow-ups */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <Card className="xl:col-span-7">
+          <CardHeader icon={ActivityIcon} title={t('overview.activity.title')} />
+          <ol className="px-5 pb-5 relative">
+            {activities.slice(0, 6).map((act, i, arr) => (
+              <li key={act.id} className="relative pl-6 pb-4 last:pb-0">
+                {i < arr.length - 1 && <span className="absolute left-[5px] top-3 bottom-0 w-px bg-line" aria-hidden />}
+                <span
+                  className={cn('absolute left-0 top-1.5 w-[11px] h-[11px] rounded-full ring-[3px] ring-surface', activityTone[act.category] || 'bg-slate-400')}
+                  aria-hidden
+                />
+                <div className="flex items-baseline justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => act.leadId && navigate(`/leads/${act.leadId}`)}
+                    className="text-[13px] font-medium text-ink hover:text-intel-600 text-left truncate"
                   >
-                    {task.dueDate}
-                  </span>
-                </div>
-              ))}
-          </div>
-        </div>
-
-        {/* Recent System Activity */}
-        <div className="enterprise-card p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-teal-600" />
-              Recent System Activity
-            </h3>
-            <button
-              onClick={() => navigate('/compliance')}
-              className="text-xs text-teal-700 dark:text-teal-400 hover:underline"
-            >
-              Audit Logs
-            </button>
-          </div>
-          <div className="space-y-2.5">
-            {activities.slice(0, 4).map((act) => (
-              <div key={act.id} className="text-xs flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-medium text-slate-800 dark:text-slate-100 truncate">
                     {act.title}
-                  </p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    {act.organizationName} • {act.actor}
-                  </p>
+                  </button>
+                  <span className="text-meta text-ink-tertiary shrink-0">{act.timestamp}</span>
                 </div>
-                <span className="text-[10px] text-slate-400 shrink-0">{act.timestamp}</span>
-              </div>
+                <p className="text-meta text-ink-secondary mt-0.5 line-clamp-2">
+                  <span className="text-ink">{act.organizationName}</span> · {act.description}
+                </p>
+                <p className="text-meta text-ink-tertiary mt-0.5">
+                  {ts('activity', act.category)} · {act.actor}
+                </p>
+              </li>
             ))}
-          </div>
-        </div>
+          </ol>
+        </Card>
+
+        <Card className="xl:col-span-5">
+          <CardHeader
+            icon={CalendarClock}
+            title={t('overview.followups.title')}
+            action={<CardLink onClick={() => navigate('/tasks')}>{t('overview.followups.allTasks')}</CardLink>}
+          />
+          {upcomingTasks.length === 0 ? (
+            <EmptyState compact icon={CheckCircle2} title={t('overview.followups.empty')} />
+          ) : (
+            <ul className="px-2 pb-2">
+              {upcomingTasks.map((task) => (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/tasks')}
+                    className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md hover:bg-surface-muted text-left transition-colors"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-medium text-ink truncate">{task.title}</span>
+                      <span className="block text-meta text-ink-secondary truncate mt-0.5">
+                        {task.organizationName} · {task.assignedRepName}
+                      </span>
+                    </span>
+                    <span className={cn('shrink-0 font-mono', task.status === 'Overdue' ? 'badge-danger' : 'badge-neutral')}>
+                      {task.status === 'Overdue' ? `${ts('task', 'Overdue')} · ` : ''}
+                      {task.dueDate}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       </div>
     </div>
-  </motion.div>
   );
 };

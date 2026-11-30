@@ -63,7 +63,7 @@ export const BusinessBenefitsSection: React.FC = () => {
       icon: CheckCircle,
     },
     {
-      title: 'Precision Timing via Real-Time Intent Signals',
+      title: 'Better Timing from Buying-Intent Signals',
       description:
         'Instead of cold outreach, sales reps receive instant alerts when a target hospital files for an oncology radiation bunker permit or publishes a diagnostic reagent procurement tender.',
       comparison: {

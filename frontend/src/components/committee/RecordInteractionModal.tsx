@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { tx } from '@/i18n';
 import {
   Stakeholder,
   InteractionType,
@@ -103,13 +104,13 @@ export const RecordInteractionModal: React.FC<RecordInteractionModalProps> = ({
         <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Stakeholder Touchpoint
+              {tx('auto.1szrir6')}
             </span>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-              Log Committee Interaction
+              {tx('auto.v574lc')}
             </h3>
             <p className="text-xs text-slate-500">
-              Record touchpoints, responses, objections, and next commercial actions.
+              {tx('auto.5ddj4v')}
             </p>
           </div>
           <button
@@ -130,7 +131,7 @@ export const RecordInteractionModal: React.FC<RecordInteractionModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div>
             <label className="font-semibold block mb-1">
-              Select Stakeholder <span className="text-rose-500">*</span>
+              {tx('auto.g7l8k1')} <span className="text-rose-500">*</span>
             </label>
             <select
               value={stakeholderId}
@@ -148,7 +149,7 @@ export const RecordInteractionModal: React.FC<RecordInteractionModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-semibold block mb-1">Interaction Type</label>
+              <label className="font-semibold block mb-1">{tx('auto.1xsoknt')}</label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as InteractionType)}
@@ -163,7 +164,7 @@ export const RecordInteractionModal: React.FC<RecordInteractionModalProps> = ({
             </div>
 
             <div>
-              <label className="font-semibold block mb-1">Date</label>
+              <label className="font-semibold block mb-1">{tx('auto.ggjuyh')}</label>
               <input
                 type="date"
                 value={date}
@@ -176,12 +177,12 @@ export const RecordInteractionModal: React.FC<RecordInteractionModalProps> = ({
 
           <div>
             <label className="font-semibold block mb-1">
-              Interaction Notes & Key Discussion Points <span className="text-rose-500">*</span>
+              {tx('auto.1kpfbv8')} <span className="text-rose-500">*</span>
             </label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Reviewed 500-gene assay turnaround time. Addressed validation protocol questions..."
+              placeholder={tx('auto.1g9p134')}
               rows={3}
               className="input-field"
               required
@@ -190,7 +191,7 @@ export const RecordInteractionModal: React.FC<RecordInteractionModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-semibold block mb-1">Evaluation Outcome</label>
+              <label className="font-semibold block mb-1">{tx('auto.1kafph7')}</label>
               <select
                 value={outcome}
                 onChange={(e) => setOutcome(e.target.value as InteractionOutcome)}
@@ -205,12 +206,12 @@ export const RecordInteractionModal: React.FC<RecordInteractionModalProps> = ({
             </div>
 
             <div>
-              <label className="font-semibold block mb-1">Agreed Next Step</label>
+              <label className="font-semibold block mb-1">{tx('auto.vaiptk')}</label>
               <input
                 type="text"
                 value={nextStep}
                 onChange={(e) => setNextStep(e.target.value)}
-                placeholder="e.g. Deliver sample VCF file by Dec 1"
+                placeholder={tx('auto.1i6s8hb')}
                 className="input-field"
               />
             </div>
@@ -218,10 +219,10 @@ export const RecordInteractionModal: React.FC<RecordInteractionModalProps> = ({
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
             <button type="button" onClick={onClose} className="btn-secondary">
-              Cancel
+              {tx('auto.ew9em3')}
             </button>
             <button type="submit" disabled={submitting} className="btn-primary">
-              {submitting ? 'Recording...' : 'Save Interaction'}
+              {submitting ? tx('auto.wur8ma') : tx('auto.1tttqf4')}
             </button>
           </div>
         </form>

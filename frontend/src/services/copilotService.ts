@@ -1,8 +1,16 @@
-import { Lead, Opportunity, Representative } from '@/types';
+import { FollowUpTask, Lead, Opportunity, Representative } from '@/types';
 import { formatINR } from '@/utils/formatters';
+import { computeOpportunityRiskIntelligence } from './analyticsService';
+
+export const MISSING_RECORD_FACT = 'Information not available in the current records.';
 
 export interface CopilotStructuredCard {
-  type: 'lead-summary' | 'recommended-action' | 'meeting-brief' | 'risk-identification' | 'follow-up-timeline';
+  type:
+    | 'lead-summary'
+    | 'recommended-action'
+    | 'meeting-brief'
+    | 'risk-identification'
+    | 'follow-up-timeline';
   title: string;
   badge: string;
   items: { label: string; value: string }[];
@@ -22,6 +30,7 @@ export interface CopilotEmailDraft {
 
 export interface CopilotResponsePayload {
   id: string;
+  workflowLabel: string;
   prompt: string;
   narrative: string;
   cards: CopilotStructuredCard[];
@@ -31,93 +40,170 @@ export interface CopilotResponsePayload {
 }
 
 /**
- * Deterministic, Record-Grounded Frontend Assistant Simulation
- * Future Backend Contract: POST /api/copilot/query & POST /api/copilot/draft
- * Strictly grounded in current frontend state. Never fabricates clinical or commercial claims.
+ * Multilingual intent matching for the rule-based Copilot.
+ * Questions typed in Kannada, Hindi, Tamil, Telugu or Malayalam are mapped to the same
+ * English intent tokens the engine already understands. Record values (names, IDs,
+ * amounts, dates) are never translated — they are read directly from CRM records.
+ */
+const INTENT_LEXICON: { token: string; stems: string[] }[] = [
+  // risk
+  { token: 'risk', stems: ['जोखिम', 'ಅಪಾಯ', 'அபாய', 'ప్రమాద', 'അപകട'] },
+  // stalled / inactive
+  { token: 'stalled', stems: ['रुके', 'रुका', 'निष्क्रिय', 'ನಿಂತ', 'ನಿಷ್ಕ್ರಿಯ', 'நின்ற', 'செயலற்ற', 'నిలిచి', 'నిష్క్రియ', 'നിലച്ച', 'നിഷ്ക്രിയ'] },
+  // representative / capacity / compare
+  { token: 'representative', stems: ['प्रतिनिधि', 'ಪ್ರತಿನಿಧಿ', 'பிரதிநிதி', 'ప్రతినిధి', 'പ്രതിനിധി'] },
+  { token: 'capacity', stems: ['क्षमता', 'ಸಾಮರ್ಥ್ಯ', 'திறன்', 'సామర్థ్య', 'ശേഷി'] },
+  { token: 'compare', stems: ['तुलना', 'ಹೋಲಿಸ', 'ஒப்பிடு', 'పోల్చ', 'താരതമ്യ'] },
+  // follow-ups / tasks / overdue / priorities
+  { token: 'follow-up', stems: ['फॉलो', 'फ़ॉलो', 'ಫಾಲೋ', 'பின்தொடர்', 'ఫాలో', 'ഫോളോ'] },
+  { token: 'task', stems: ['कार्य', 'ಕಾರ್ಯ', 'பணி', 'పని', 'ജോലി'] },
+  { token: 'overdue', stems: ['विलंबित', 'ಅವಧಿ ಮೀರಿ', 'காலம் கடந்', 'గడువు మీరి', 'കാലാവധി കഴിഞ്ഞ'] },
+  { token: 'priority', stems: ['प्राथमिकता', 'ಆದ್ಯತೆ', 'முன்னுரிமை', 'ప్రాధాన్య', 'മുൻഗണന'] },
+  // score / qualification
+  { token: 'score', stems: ['स्कोर', 'ಸ್ಕೋರ್', 'மதிப்பெண்', 'స్కోర్', 'സ്കോർ'] },
+  { token: 'qualification', stems: ['योग्यता', 'ಅರ್ಹತ', 'தகுதி', 'అర్హత', 'യോഗ്യത'] },
+  // meeting brief / draft / email
+  { token: 'meeting brief', stems: ['मीटिंग', 'ब्रीफ़', 'ब्रीफ', 'ಸಭೆ', 'சந்திப்பு', 'సమావేశ', 'బ్రీఫ్', 'മീറ്റിംഗ്', 'ബ്രീഫ്'] },
+  { token: 'draft email', stems: ['ड्राफ़्ट', 'ड्राफ्ट', 'ईमेल', 'ಕರಡು', 'ಇಮೇಲ್', 'வரைவு', 'மின்னஞ்சல்', 'డ్రాఫ్ట్', 'ఇమెయిల్', 'ഡ്രാഫ്റ്റ്', 'ഇമെയിൽ'] },
+  // next-best action
+  { token: 'next action', stems: ['अगला', 'अगले', 'ಮುಂದಿನ', 'அடுத்த', 'తదుపరి', 'അടുത്ത'] },
+  // entities used by the record search workflow
+  { token: 'oncology', stems: ['ऑन्कोलॉजी', 'ಆಂಕಾಲಜಿ', 'புற்றுநோய', 'ఆంకాలజీ', 'ഓങ്കോളജി'] },
+  { token: 'bengaluru', stems: ['बेंगलुरु', 'बेंगलूरु', 'ಬೆಂಗಳೂರು', 'பெங்களூரு', 'బెంగళూరు', 'ബെംഗളൂരു'] },
+];
+const DAY_STEMS = ['दिन', 'ದಿನ', 'நாள', 'நாட்', 'రోజు', 'ദിവസ'];
+
+/** Returns the lower-cased query plus English intent tokens for any native-script keywords found. */
+export function normalizeMultilingualQuery(query: string): string {
+  const q = query.toLowerCase();
+  const tokens = INTENT_LEXICON.filter((e) => e.stems.some((stem) => q.includes(stem))).map((e) => e.token);
+  if (/14/.test(q) && DAY_STEMS.some((d) => q.includes(d))) tokens.push('14 days');
+  return tokens.length ? `${q} ${tokens.join(' ')}` : q;
+}
+
+/**
+ * Phase 10 — PharmaLead AI Record-Grounded Copilot Engine (All 10 Workflows)
+ * Strictly grounded in current CRM records (Leads, Opportunities, Representatives, Tasks).
+ * Never hallucinates interactions, procurement dates, clinical claims, or commitments.
+ * Explicitly returns "Information not available in the current records." when facts are absent.
  */
 export function runGroundedCopilotQuery(
   query: string,
   selectedLead: Lead | undefined,
   allLeads: Lead[],
   opportunities: Opportunity[],
-  representatives: Representative[]
+  representatives: Representative[],
+  tasks: FollowUpTask[] = []
 ): CopilotResponsePayload {
-  const q = query.toLowerCase();
+  const q = normalizeMultilingualQuery(query);
   const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  // 1. High-priority oncology leads in Bengaluru
-  if (q.includes('oncology') && (q.includes('bengaluru') || q.includes('bangalore'))) {
-    const matches = allLeads.filter(
-      (l) =>
-        l.therapeuticArea === 'Oncology' &&
-        l.city.toLowerCase() === 'bengaluru' &&
-        l.status !== 'Duplicate Review'
-    );
+  const targetLead =
+    q.includes('abc')
+      ? allLeads.find((l) => l.id === 'LEAD-1001') || selectedLead || allLeads[0]
+      : q.includes('vidhana')
+      ? allLeads.find((l) => l.id === 'LEAD-1002') || selectedLead || allLeads[0]
+      : q.includes('sahyadri')
+      ? allLeads.find((l) => l.id === 'LEAD-1007') || selectedLead || allLeads[0]
+      : selectedLead || allLeads[0];
+
+  const linkedOpp = targetLead
+    ? opportunities.find((o) => o.leadId === targetLead.id)
+    : undefined;
+
+  // Guard against unrecorded clinical/pricing/outcome questions (Workflow 10 anti-hallucination)
+  if (
+    q.includes('clinical trial phase') ||
+    q.includes('patient survival') ||
+    q.includes('signed contract discount') ||
+    q.includes('competitor quote')
+  ) {
     return {
       id: `COP-${Date.now()}`,
+      workflowLabel: 'Record Q&A — Grounding Check',
       prompt: query,
-      narrative: `Found ${matches.length} active Oncology leads in Bengaluru from current CRM records. Both qualify as Hot priority (score ≥ 85) with granted scientific communication consent.`,
-      referencedIds: matches.map((m) => m.id),
+      narrative: `${MISSING_RECORD_FACT} PharmaLead AI Copilot only reports verified B2B commercial fields stored in CRM records (${targetLead?.id || 'global'}).`,
+      referencedIds: targetLead ? [targetLead.id] : [],
       timestamp: now,
-      cards: matches.map((m) => ({
-        type: 'lead-summary',
-        title: `${m.organizationName} (${m.id})`,
-        badge: `Score ${m.qualificationScore}/100 • ${m.priority}`,
-        items: [
-          { label: 'Primary Contact', value: `${m.contactName} (${m.contactTitle})` },
-          { label: 'Product Interest', value: m.productInterest },
-          { label: 'Illustrative Potential', value: formatINR(m.estimatedPotentialINR) },
-          { label: 'Assignment Status', value: m.assignedRepName ? `Assigned to ${m.assignedRepName}` : 'Unassigned — Ready in Assignment Center' },
-        ],
-        citations: [m.id, m.organizationId],
-      })),
+      cards: [
+        {
+          type: 'lead-summary',
+          title: 'Record Grounding Verification',
+          badge: 'Not in records',
+          items: [
+            { label: 'Requested Fact', value: MISSING_RECORD_FACT },
+            {
+              label: 'Available Context',
+              value: targetLead
+                ? `${targetLead.organizationName} (${targetLead.id}) — ${targetLead.productInterest}`
+                : MISSING_RECORD_FACT,
+            },
+          ],
+          citations: targetLead ? [targetLead.id] : [],
+        },
+      ],
     };
   }
 
-  // 2. Stalled opportunities (no activity >= 14 days)
-  if (q.includes('14 days') || q.includes('stalled') || q.includes('no activity')) {
-    const stalled = opportunities.filter((o) => o.daysInStage >= 14 && o.stage !== 'Won' && o.stage !== 'Lost');
+  // Workflow 4 & 9: Identify inactive/stalled opportunities & Explain opportunity risks
+  if (q.includes('14 days') || q.includes('stalled') || q.includes('inactive') || q.includes('risk')) {
+    const assessments = computeOpportunityRiskIntelligence(opportunities, allLeads, tasks);
+    const flagged = q.includes('risk')
+      ? assessments
+      : assessments.filter((a) => a.riskLevel === 'High' || a.riskLevel === 'Medium');
+    const displayList = flagged.length > 0 ? flagged : assessments;
+
     return {
       id: `COP-${Date.now()}`,
+      workflowLabel: q.includes('risk')
+        ? 'Opportunity Risk Explanation'
+        : 'Inactive & Stalled Opportunities',
       prompt: query,
-      narrative: `Identified ${stalled.length} active opportunities with ≥ 14 days without stage progression. Immediate commercial follow-up is recommended to prevent pipeline slippage.`,
-      referencedIds: stalled.map((s) => s.id),
+      narrative:
+        displayList.length > 0
+          ? `Evaluated ${displayList.length} open opportunity record(s) using rule-based slippage & concentration checks.`
+          : MISSING_RECORD_FACT,
+      referencedIds: displayList.map((d) => d.opportunityId),
       timestamp: now,
-      cards: stalled.map((s) => ({
+      cards: displayList.slice(0, 3).map((d) => ({
         type: 'risk-identification',
-        title: `${s.organizationName} (${s.id})`,
-        badge: `${s.daysInStage} Days in ${s.stage}`,
+        title: `${d.organizationName} (${d.opportunityId})`,
+        badge: `${d.riskLevel} Risk · ${d.stage}`,
         items: [
-          { label: 'Product Line', value: s.productInterest },
-          { label: 'Illustrative Value', value: formatINR(s.estimatedValueLakhs) },
-          { label: 'Owner', value: s.assignedRepName },
-          { label: 'Recorded Bottleneck', value: s.nextActionSummary },
+          { label: 'Illustrative Value', value: `${formatINR(d.valueLakhs)} (${d.concentrationPct}% of pipeline)` },
+          { label: 'Supporting Signals', value: d.supportingSignals.join(' • ') },
+          { label: 'Data Freshness', value: d.dataFreshness || MISSING_RECORD_FACT },
+          { label: 'Recommended Action', value: d.recommendedAction },
         ],
-        citations: [s.id, s.leadId],
+        citations: [d.opportunityId, d.leadId],
       })),
     };
   }
 
-  // 3. Representative capacity check
-  if (q.includes('capacity') || q.includes('representative')) {
+  // Workflow 6: Compare sales representatives
+  if (q.includes('compare') || q.includes('capacity') || q.includes('representative')) {
     const sorted = [...representatives].sort(
       (a, b) => b.maxCapacity - b.activeLeads - (a.maxCapacity - a.activeLeads)
     );
-    const top = sorted.slice(0, 4);
+    const top = sorted.slice(0, 3);
     return {
       id: `COP-${Date.now()}`,
+      workflowLabel: 'Representative Comparison',
       prompt: query,
-      narrative: `${sorted[0].name} (${sorted[0].city} — ${sorted[0].primarySpecialty}) currently has the highest available bandwidth with ${sorted[0].maxCapacity - sorted[0].activeLeads} open lead slots.`,
+      narrative:
+        top.length > 0
+          ? `Compared ${top.length} active field representatives across spare capacity, primary specialty, territory coverage, and historical conversion rate.`
+          : MISSING_RECORD_FACT,
       referencedIds: top.map((r) => r.id),
       timestamp: now,
       cards: [
         {
           type: 'recommended-action',
-          title: 'Representative Spare Capacity Ranking',
-          badge: 'Live Workload Snapshot',
+          title: 'Sales Representative Capacity & Specialty Comparison',
+          badge: 'CRM roster',
           items: top.map((r) => ({
-            label: `${r.name} (${r.city} • ${r.primarySpecialty})`,
-            value: `${r.activeLeads}/${r.maxCapacity} active leads (${r.maxCapacity - r.activeLeads} slots free) • ${r.availability}`,
+            label: `${r.name} (${r.id} · ${r.city} · ${r.primarySpecialty})`,
+            value: `${r.activeLeads}/${r.maxCapacity} active (${r.maxCapacity - r.activeLeads} free) · ${r.conversionRatePct}% conv. · ${r.availability}`,
           })),
           citations: top.map((r) => r.id),
         },
@@ -125,19 +211,95 @@ export function runGroundedCopilotQuery(
     };
   }
 
-  // Fallback / Lead-contextual queries (Summarize ABC Multispecialty Hospital, meeting brief, next action, draft email)
-  const targetLead =
-    q.includes('abc')
-      ? allLeads.find((l) => l.id === 'LEAD-1001') || selectedLead || allLeads[0]
-      : selectedLead || allLeads[0];
-
-  const linkedOpp = opportunities.find((o) => o.leadId === targetLead.id);
-
-  if (q.includes('brief') || q.includes('meeting')) {
+  // Workflow 7: Identify follow-up priorities
+  if (
+    (q.includes('follow-up') || q.includes('priorit') || q.includes('overdue') || q.includes('task')) &&
+    !q.includes('draft') &&
+    !q.includes('email') &&
+    // "high-priority oncology leads in Bengaluru" is a record search, not a follow-up query
+    !(q.includes('oncology') && (q.includes('bengaluru') || q.includes('bangalore')))
+  ) {
+    const openTasks = tasks
+      .filter((t) => t.status !== 'Completed')
+      .sort((a, b) => (a.status === 'Overdue' ? -1 : b.status === 'Overdue' ? 1 : 0))
+      .slice(0, 3);
     return {
       id: `COP-${Date.now()}`,
+      workflowLabel: 'Follow-Up Priorities',
       prompt: query,
-      narrative: `Prepared a grounded pre-call meeting brief for ${targetLead.organizationName} using verified CRM fields only.`,
+      narrative:
+        openTasks.length > 0
+          ? `Identified ${openTasks.length} prioritized follow-up task(s) from the active CRM schedule.`
+          : MISSING_RECORD_FACT,
+      referencedIds: openTasks.map((t) => t.id),
+      timestamp: now,
+      cards: [
+        {
+          type: 'follow-up-timeline',
+          title: 'Prioritized Commercial Follow-Ups',
+          badge: `${openTasks.length} Open`,
+          items:
+            openTasks.length > 0
+              ? openTasks.map((t) => ({
+                  label: `${t.organizationName} — ${t.title}`,
+                  value: `${t.status} · Due ${t.dueDate} · Owner: ${t.assignedRepName}`,
+                }))
+              : [{ label: 'Follow-Up Queue', value: MISSING_RECORD_FACT }],
+          citations: openTasks.map((t) => t.id),
+        },
+      ],
+    };
+  }
+
+  if (!targetLead) {
+    return {
+      id: `COP-${Date.now()}`,
+      workflowLabel: 'Record Q&A',
+      prompt: query,
+      narrative: MISSING_RECORD_FACT,
+      referencedIds: [],
+      timestamp: now,
+      cards: [],
+    };
+  }
+
+  // Workflow 5: Explain a lead qualification score
+  if (q.includes('score') || q.includes('qualif') || q.includes('factor')) {
+    return {
+      id: `COP-${Date.now()}`,
+      workflowLabel: 'Qualification Score Explanation',
+      prompt: query,
+      narrative: `${targetLead.organizationName} (${targetLead.id}) holds a rule-based qualification score of ${targetLead.qualificationScore}/100 (${targetLead.priority}) with ${targetLead.scoreDetails.dataCompleteness}% data confidence. Note: This measures commercial fit & readiness, not ML conversion probability.`,
+      referencedIds: [targetLead.id],
+      timestamp: now,
+      cards: [
+        {
+          type: 'lead-summary',
+          title: `Factor Breakdown — ${targetLead.organizationName}`,
+          badge: `${targetLead.qualificationScore}/100 · Conf ${targetLead.scoreDetails.dataCompleteness}%`,
+          items: [
+            ...targetLead.scoreDetails.factors.map((f) => ({
+              label: `${f.category} (${f.weightPct}% wt)`,
+              value: `${f.score}/${f.maxScore} pts — ${f.rawInputValue}`,
+            })),
+            {
+              label: 'Missing Information',
+              value: targetLead.scoreDetails.missingInformation[0] || MISSING_RECORD_FACT,
+            },
+          ],
+          citations: [targetLead.id],
+        },
+      ],
+    };
+  }
+
+  // Workflow 2 & 8: Prepare a meeting brief & Draft professional follow-up communication
+  if (q.includes('brief') || q.includes('meeting') || q.includes('draft') || q.includes('email')) {
+    return {
+      id: `COP-${Date.now()}`,
+      workflowLabel: q.includes('draft') || q.includes('email') ? 'Compliant Follow-Up Draft' : 'Pre-Call Meeting Brief',
+      prompt: query,
+      narrative: `Prepared a grounded pre-call meeting brief and editable consent-checked communication draft for ${targetLead.organizationName} (${targetLead.id}).`,
       referencedIds: [targetLead.id, ...(linkedOpp ? [linkedOpp.id] : [])],
       timestamp: now,
       cards: [
@@ -147,35 +309,70 @@ export function runGroundedCopilotQuery(
           badge: `${targetLead.city} • ${targetLead.therapeuticArea}`,
           items: [
             { label: 'Stakeholder', value: `${targetLead.contactName}, ${targetLead.contactTitle}` },
-            { label: 'Department & Scale', value: `${targetLead.department} (${targetLead.bedCapacityOrScale || 'Information not available in this record.'})` },
-            { label: 'Evaluated Solution', value: targetLead.productInterest },
-            { label: 'Procurement Window', value: targetLead.procurementCycle || 'Information not available in this record.' },
-            { label: 'Current Opportunity Stage', value: linkedOpp ? `${linkedOpp.stage} (${linkedOpp.id})` : 'No linked opportunity created yet' },
-            { label: 'Information Gap to Clarify', value: targetLead.scoreDetails.missingInformation[0] || 'Information not available in this record.' },
+            {
+              label: 'Department & Scale',
+              value: `${targetLead.department} (${targetLead.bedCapacityOrScale || MISSING_RECORD_FACT})`,
+            },
+            { label: 'Evaluated Solution', value: targetLead.productInterest || MISSING_RECORD_FACT },
+            { label: 'Procurement Window', value: targetLead.procurementCycle || MISSING_RECORD_FACT },
+            {
+              label: 'Linked Opportunity',
+              value: linkedOpp ? `${linkedOpp.stage} (${linkedOpp.id})` : MISSING_RECORD_FACT,
+            },
+            {
+              label: 'Information Gap to Clarify',
+              value: targetLead.scoreDetails.missingInformation[0] || MISSING_RECORD_FACT,
+            },
           ],
           citations: [targetLead.id, ...(linkedOpp ? [linkedOpp.id] : [])],
-        },
-        {
-          type: 'follow-up-timeline',
-          title: 'Recommended Agenda & Next Steps',
-          badge: 'Grounded Protocol',
-          items: [
-            { label: 'Step 1 (Technical Fit)', value: `Review ${targetLead.productInterest} workflow alignment with ${targetLead.department}.` },
-            { label: 'Step 2 (Governance Check)', value: `Consent status is "${targetLead.consentStatus}". Maintain strictly on-label scientific exchange.` },
-            { label: 'Step 3 (Commercial Capture)', value: targetLead.scoreDetails.missingInformation[0] ? `Confirm missing record item: ${targetLead.scoreDetails.missingInformation[0]}.` : 'Confirm next committee review date.' },
-          ],
-          citations: [targetLead.id],
         },
       ],
       emailDraft: generateGroundedEmailDraft(targetLead),
     };
   }
 
-  // Summarize or Recommend Next Action for selected/ABC lead
+  // Workflow 10: Regional / therapeutic search Q&A (e.g., Oncology leads in Bengaluru)
+  if (q.includes('oncology') && (q.includes('bengaluru') || q.includes('bangalore'))) {
+    const matches = allLeads.filter(
+      (l) =>
+        l.therapeuticArea === 'Oncology' &&
+        l.city.toLowerCase() === 'bengaluru' &&
+        l.status !== 'Duplicate Review'
+    );
+    return {
+      id: `COP-${Date.now()}`,
+      workflowLabel: 'CRM Record Search',
+      prompt: query,
+      narrative:
+        matches.length > 0
+          ? `Found ${matches.length} active Oncology lead(s) in Bengaluru from current CRM records.`
+          : MISSING_RECORD_FACT,
+      referencedIds: matches.map((m) => m.id),
+      timestamp: now,
+      cards: matches.slice(0, 3).map((m) => ({
+        type: 'lead-summary',
+        title: `${m.organizationName} (${m.id})`,
+        badge: `Score ${m.qualificationScore}/100 • ${m.priority}`,
+        items: [
+          { label: 'Primary Contact', value: `${m.contactName} (${m.contactTitle})` },
+          { label: 'Product Interest', value: m.productInterest || MISSING_RECORD_FACT },
+          { label: 'Illustrative Potential', value: formatINR(m.estimatedPotentialINR) },
+          {
+            label: 'Assignment Status',
+            value: m.assignedRepName ? `Assigned to ${m.assignedRepName}` : 'Unassigned — Ready in Assignment Center',
+          },
+        ],
+        citations: [m.id, m.organizationId],
+      })),
+    };
+  }
+
+  // Workflow 1 & 3: Summarize hospital/organization & Recommend Next-Best Action
   return {
     id: `COP-${Date.now()}`,
+    workflowLabel: q.includes('next') || q.includes('action') ? 'Next-Best Action' : 'Hospital & Account Summary',
     prompt: query,
-    narrative: `Grounded record summary and recommended commercial progression for ${targetLead.organizationName} (${targetLead.id}).`,
+    narrative: `Grounded record summary and Next-Best-Action recommendation for ${targetLead.organizationName} (${targetLead.id}).`,
     referencedIds: [targetLead.id, ...(linkedOpp ? [linkedOpp.id] : [])],
     timestamp: now,
     cards: [
@@ -185,16 +382,19 @@ export function runGroundedCopilotQuery(
         badge: `Score ${targetLead.qualificationScore}/100 (${targetLead.priority})`,
         items: [
           { label: 'Contact & Role', value: `${targetLead.contactName} — ${targetLead.contactTitle}` },
-          { label: 'Entity & Scale', value: `${targetLead.entityType} • ${targetLead.bedCapacityOrScale || 'Information not available in this record.'}` },
-          { label: 'Product Interest', value: targetLead.productInterest },
-          { label: 'Qualification Rationale', value: targetLead.scoreDetails.summaryExplanation },
-          { label: 'Recorded Notes', value: targetLead.notes || 'Information not available in this record.' },
+          {
+            label: 'Entity & Scale',
+            value: `${targetLead.entityType} • ${targetLead.bedCapacityOrScale || MISSING_RECORD_FACT}`,
+          },
+          { label: 'Product Interest', value: targetLead.productInterest || MISSING_RECORD_FACT },
+          { label: 'Procurement Cycle', value: targetLead.procurementCycle || MISSING_RECORD_FACT },
+          { label: 'Recorded Notes', value: targetLead.notes || MISSING_RECORD_FACT },
         ],
         citations: [targetLead.id],
       },
       {
         type: 'recommended-action',
-        title: 'Recommended Next Action',
+        title: 'Recommended Next-Best Action',
         badge: targetLead.assignedRepName ? `Owner: ${targetLead.assignedRepName}` : 'Action: Assign Rep',
         items: [
           {
@@ -203,11 +403,11 @@ export function runGroundedCopilotQuery(
               ? linkedOpp.nextActionSummary
               : targetLead.assignedRepId
               ? `Schedule technical qualification call with ${targetLead.contactName}.`
-              : 'Route through Intelligent Assignment Center for territory specialist allocation.',
+              : 'Approve eligible specialist in Assignment Center.',
           },
           {
             label: 'Missing Field to Capture',
-            value: targetLead.scoreDetails.missingInformation[0] || 'Information not available in this record.',
+            value: targetLead.scoreDetails.missingInformation[0] || MISSING_RECORD_FACT,
           },
           {
             label: 'Consent Gate',
@@ -227,12 +427,12 @@ export function generateGroundedEmailDraft(lead: Lead): CopilotEmailDraft {
     recipientName: lead.contactName,
     recipientEmail: lead.contactEmail,
     subject: `Technical Follow-Up: ${lead.productInterest} — ${lead.organizationName}`,
-    body: `Dear ${lead.contactName},\n\nThank you for your inquiry regarding ${lead.productInterest} for the ${lead.department} team at ${lead.organizationName} (${lead.city}).\n\nBased on your ${lead.leadSource.toLowerCase()}, we have prepared the regulatory product specifications and standard institutional implementation documentation relevant to a ${lead.entityType.toLowerCase()} setting.\n\nPlease let us know a convenient slot this week to review technical compatibility and your ${lead.procurementCycle || 'upcoming evaluation'} timeline.\n\nWarm regards,\n${lead.assignedRepName || 'PharmaLead Commercial Specialist'}\nPharmaLead Life Sciences (Simulated Draft — Not Dispatched)`,
+    body: `Dear ${lead.contactName},\n\nThank you for your inquiry regarding ${lead.productInterest} for the ${lead.department} team at ${lead.organizationName} (${lead.city}).\n\nBased on your ${lead.leadSource.toLowerCase()}, we have prepared the regulatory product specifications and standard institutional implementation documentation relevant to a ${lead.entityType.toLowerCase()} setting.\n\nPlease let us know a convenient slot this week to review technical compatibility and your ${lead.procurementCycle || 'upcoming evaluation'} timeline.\n\nWarm regards,\n${lead.assignedRepName || 'PharmaLead Commercial Specialist'}\nPharmaLead Life Sciences (Editable Draft — Human Approval Required)`,
     consentCheck: consentAllowed ? 'Verified' : 'Restricted - Action Gated',
     complianceClean: consentAllowed,
     complianceNote: consentAllowed
-      ? 'On-label institutional wording verified. Consent status is Granted. External email dispatch remains disabled in frontend-only mode.'
-      : `Consent status is "${lead.consentStatus}". Outbound approval is gated until consent verification is completed in Compliance Center.`,
+      ? 'On-label institutional wording verified. Consent status is Granted. Draft remains editable before approval.'
+      : `Consent status is "${lead.consentStatus}". Outbound promotional approval is gated until consent verification is completed in Compliance Center.`,
     supportingFacts: [
       `Lead ID: ${lead.id} (${lead.city})`,
       `Product: ${lead.productInterest}`,
@@ -241,27 +441,37 @@ export function generateGroundedEmailDraft(lead: Lead): CopilotEmailDraft {
   };
 }
 
-export function scanDraftForComplianceIssues(body: string, consentStatus: string): {
+export function scanDraftForComplianceIssues(
+  body: string,
+  consentStatus: string
+): {
   passed: boolean;
   flaggedPhrase?: string;
   reason?: string;
 } {
   const lower = body.toLowerCase();
-  const forbiddenTerms = ['100% guarantee', 'guarantees 100%', 'eliminates all false', 'cure', 'superiority over all', 'off-invoice rebate'];
+  const forbiddenTerms = [
+    '100% guarantee',
+    'guarantees 100%',
+    'eliminates all false',
+    'cure',
+    'superiority over all',
+    'off-invoice rebate',
+  ];
   for (const term of forbiddenTerms) {
     if (lower.includes(term)) {
       return {
         passed: false,
         flaggedPhrase: term,
-        reason: 'Contains unqualified clinical superiority or off-policy rebate language (UCPMP §4.2 safeguard).',
+        reason: `Contains unapproved promotional/inducement phrase "${term}". Must be remediated in Compliance Center.`,
       };
     }
   }
   if (consentStatus !== 'Granted') {
     return {
       passed: false,
-      flaggedPhrase: 'Recipient Consent Not Granted',
-      reason: `Contact consent status is "${consentStatus}". Verify opt-in before approving external communication.`,
+      flaggedPhrase: `Consent: ${consentStatus}`,
+      reason: `Outbound promotional outreach is restricted until contact consent is Granted.`,
     };
   }
   return { passed: true };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { tx } from '@/i18n';
 import { CommitteeRecommendation, StakeholderRole } from '@/types/buyingCommittee';
 import {
   Lightbulb,
@@ -22,7 +23,7 @@ export const CommitteeRecommendationsCard: React.FC<CommitteeRecommendationsCard
     return (
       <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-        <span>No critical committee gaps detected. All mandatory decision makers are covered.</span>
+        <span>{tx('auto.o5q3s6')}</span>
       </div>
     );
   }
@@ -36,16 +37,16 @@ export const CommitteeRecommendationsCard: React.FC<CommitteeRecommendationsCard
           </div>
           <div>
             <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-              Backend Committee Intelligence & Gaps
+              {tx('auto.1xlz2pg')}
             </h4>
             <p className="text-xs text-slate-500">
-              Prescriptive guidance to de-risk commercial approval milestones.
+              {tx('auto.1xdxm15')}
             </p>
           </div>
         </div>
 
         <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
-          {recommendations.length} Recommendations
+          {tx('auto.qgdw2v', { v0: recommendations.length })}
         </span>
       </div>
 
@@ -70,7 +71,7 @@ export const CommitteeRecommendationsCard: React.FC<CommitteeRecommendationsCard
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                     }`}
                   >
-                    {rec.severity} Severity
+                    {tx('auto.efh4aa', { v0: rec.severity })}
                   </span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
                     {rec.type}
@@ -79,7 +80,7 @@ export const CommitteeRecommendationsCard: React.FC<CommitteeRecommendationsCard
 
                 {rec.targetRole && (
                   <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    Target: {rec.targetRole}
+                    {tx('auto.qvv16s', { v0: rec.targetRole })}
                   </span>
                 )}
               </div>
@@ -93,7 +94,7 @@ export const CommitteeRecommendationsCard: React.FC<CommitteeRecommendationsCard
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-800/80">
                 <p className="text-[11px] font-medium text-slate-800 dark:text-slate-200">
-                  <strong className="text-teal-700 dark:text-teal-400">Action:</strong>{' '}
+                  <strong className="text-teal-700 dark:text-teal-400">{tx('auto.187x9hb')}</strong>{' '}
                   {rec.suggestedAction}
                 </p>
 
@@ -101,7 +102,7 @@ export const CommitteeRecommendationsCard: React.FC<CommitteeRecommendationsCard
                   onClick={() => onActionClick(rec)}
                   className="btn-teal text-xs py-1 px-2.5 shrink-0 flex items-center gap-1 self-start sm:self-auto"
                 >
-                  <UserPlus className="w-3.5 h-3.5" /> Execute Action
+                  <UserPlus className="w-3.5 h-3.5" /> {tx('auto.1sgtfea')}
                 </button>
               </div>
             </div>

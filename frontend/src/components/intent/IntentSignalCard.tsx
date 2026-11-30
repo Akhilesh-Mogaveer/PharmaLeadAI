@@ -1,4 +1,5 @@
 import React from 'react';
+import { tx } from '@/i18n';
 import { IntentSignal } from '@/types/intentRadar';
 import {
   IntentCategoryBadge,
@@ -57,11 +58,11 @@ export const IntentSignalCard: React.FC<IntentSignalCardProps> = ({
         <div className="flex items-center gap-2 text-xs">
           {signal.matchedLeadId ? (
             <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-2.5 py-0.5 rounded border border-teal-200 dark:border-teal-800">
-              <LinkIcon className="w-3 h-3" /> Linked: {signal.matchedLeadName || signal.matchedLeadId}
+              <LinkIcon className="w-3 h-3" />{' '}{tx('auto.189jobw', { v0: signal.matchedLeadName || signal.matchedLeadId })}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
-              ● Unlinked Lead
+              {tx('auto.4lrnx6')}
             </span>
           )}
 
@@ -88,73 +89,50 @@ export const IntentSignalCard: React.FC<IntentSignalCardProps> = ({
           <span>•</span>
           <span className="flex items-center gap-1">
             <Calendar className="w-3 h-3 text-slate-400" />
-            Observed: {signal.observedDate}
+            {tx('auto.q2iqe1', { v0: signal.observedDate })}
           </span>
         </div>
 
         <h3 className="text-base font-bold text-slate-900 dark:text-white mt-1.5 leading-snug">
           {signal.headline}
         </h3>
-        <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-          {signal.summary}
-        </p>
       </div>
 
-      {/* CLEAR PARTITION: Observed Information vs Inferred Intent */}
+      {/* Concise Observed Citation & Intent Strip */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-        {/* Box 1: Observed Information (Verifiable Facts) */}
-        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-1.5">
-            <span className="font-bold uppercase tracking-wider text-[10px] text-slate-500 flex items-center gap-1">
+        <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-1">
               <FileCheck2 className="w-3 h-3 text-blue-600" />
-              Observed Verifiable Facts
+              {tx('auto.xl7mqa', { v0: signal.observed.documentType })}
             </span>
-            <span className="font-mono text-[10px] text-slate-400">
-              {signal.observed.documentType}
-            </span>
-          </div>
-
-          <p className="text-[11px] text-slate-700 dark:text-slate-300 italic leading-relaxed">
-            "{signal.observed.factualExcerpt}"
-          </p>
-
-          <div className="pt-1 text-[10px] text-slate-500 flex flex-wrap items-center justify-between gap-1">
-            <span className="truncate max-w-[210px]">Source: <strong>{signal.observed.sourceName}</strong></span>
             {signal.observed.sourceCitationRef && (
-              <span className="font-mono text-slate-400">Ref: {signal.observed.sourceCitationRef}</span>
+              <span className="font-mono text-[10px] text-slate-400">{signal.observed.sourceCitationRef}</span>
             )}
           </div>
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">
+            {signal.observed.factualExcerpt}
+          </p>
         </div>
 
-        {/* Box 2: Inferred Buying Intent (Commercial Intelligence) */}
-        <div className="p-3.5 rounded-lg bg-indigo-50/40 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/60 space-y-2">
-          <div className="flex items-center justify-between border-b border-indigo-200 dark:border-indigo-900 pb-1.5">
-            <span className="font-bold uppercase tracking-wider text-[10px] text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
+        <div className="p-3 rounded-lg bg-indigo-50/40 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/60 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="font-semibold text-[11px] text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-indigo-600" />
-              Inferred Buying Intent
+              {tx('auto.vc1y2v')}
             </span>
-            <span className="font-mono text-xs font-bold text-indigo-700 dark:text-indigo-400">
-              Score: {signal.inferred.intentScore}/100
-            </span>
+            <p className="font-medium text-slate-800 dark:text-slate-200 truncate mt-0.5">
+              {signal.inferred.targetProductCategory}
+            </p>
           </div>
-
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-slate-500">Projected Value:</span>
-            <span className="font-mono font-bold text-teal-700 dark:text-teal-400">
+          <div className="text-right shrink-0">
+            <span className="font-mono text-xs font-bold text-indigo-700 dark:text-indigo-400 block">
+              {signal.inferred.intentScore}/100
+            </span>
+            <span className="font-mono text-[11px] font-semibold text-teal-700 dark:text-teal-400">
               {formatINR(signal.inferred.estimatedBudgetINR)}
             </span>
           </div>
-
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-slate-500">Target Line:</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[190px]">
-              {signal.inferred.targetProductCategory}
-            </span>
-          </div>
-
-          <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug line-clamp-2">
-            {signal.inferred.inferenceRationale}
-          </p>
         </div>
       </div>
 
@@ -166,7 +144,7 @@ export const IntentSignalCard: React.FC<IntentSignalCardProps> = ({
             className="btn-secondary text-xs py-1.5 flex items-center gap-1 text-slate-700 dark:text-slate-200"
           >
             <Eye className="w-3.5 h-3.5 text-teal-600" />
-            Inspect Dossier
+            {tx('auto.13t4lx6')}
           </button>
 
           {signal.verificationStatus !== 'Verified' && (
@@ -175,7 +153,7 @@ export const IntentSignalCard: React.FC<IntentSignalCardProps> = ({
               className="btn-secondary text-xs py-1.5 flex items-center gap-1 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Verify Signal
+              {tx('auto.148mws8')}
             </button>
           )}
 
@@ -185,7 +163,7 @@ export const IntentSignalCard: React.FC<IntentSignalCardProps> = ({
               className="btn-secondary text-xs py-1.5 flex items-center gap-1 text-teal-700 dark:text-teal-400 border-teal-300 dark:border-teal-800 hover:bg-teal-50"
             >
               <LinkIcon className="w-3.5 h-3.5" />
-              Link to Lead
+              {tx('auto.cku77k')}
             </button>
           )}
 
@@ -195,7 +173,7 @@ export const IntentSignalCard: React.FC<IntentSignalCardProps> = ({
               className="btn-teal text-xs py-1.5 flex items-center gap-1"
             >
               <Kanban className="w-3.5 h-3.5" />
-              Create Opportunity
+              {tx('auto.q93340')}
             </button>
           )}
         </div>
@@ -203,8 +181,8 @@ export const IntentSignalCard: React.FC<IntentSignalCardProps> = ({
         <button
           onClick={() => onDismiss(signal)}
           className="text-xs p-1.5 text-slate-400 hover:text-rose-600 rounded transition-colors"
-          title="Dismiss this signal"
-          aria-label="Dismiss signal"
+          title={tx('auto.7dqb9r')}
+          aria-label={tx('auto.kzeded')}
         >
           <Trash2 className="w-4 h-4" />
         </button>

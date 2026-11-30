@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import { IntentSignal } from '@/types/intentRadar';
 import { Representative } from '@/types/representative';
 import { X, Kanban, Sparkles, AlertCircle } from 'lucide-react';
@@ -64,10 +65,10 @@ export const ConvertOpportunityModal: React.FC<ConvertOpportunityModalProps> = (
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Kanban className="w-4 h-4 text-teal-600" />
-              Convert Signal to Commercial Opportunity
+              {tx('auto.16ta240')}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Initialize pipeline tracking for <strong>{signal.organizationName}</strong>.
+              {tx('auto.10pkz3n')} <strong>{signal.organizationName}</strong>.
             </p>
           </div>
           <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700">
@@ -82,7 +83,7 @@ export const ConvertOpportunityModal: React.FC<ConvertOpportunityModalProps> = (
               {signal.category}
             </span>
             <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">
-              Intent Score: {signal.inferred.intentScore}/100
+              {tx('auto.1adc3bd', { v0: signal.inferred.intentScore })}
             </span>
           </div>
           <p className="text-slate-600 dark:text-slate-300 font-medium">{signal.headline}</p>
@@ -90,7 +91,7 @@ export const ConvertOpportunityModal: React.FC<ConvertOpportunityModalProps> = (
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div>
-            <label className="block font-semibold mb-1">Target Product Line</label>
+            <label className="block font-semibold mb-1">{tx('auto.1da4b1j')}</label>
             <input
               required
               value={productInterest}
@@ -101,7 +102,7 @@ export const ConvertOpportunityModal: React.FC<ConvertOpportunityModalProps> = (
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Estimated Value (INR Lakhs)</label>
+              <label className="block font-semibold mb-1">{tx('auto.1utwoep')}</label>
               <input
                 type="number"
                 min={1}
@@ -112,7 +113,7 @@ export const ConvertOpportunityModal: React.FC<ConvertOpportunityModalProps> = (
               />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Assigned Specialist</label>
+              <label className="block font-semibold mb-1">{tx('auto.h91a0q')}</label>
               <select
                 value={assignedRepId}
                 onChange={(e) => setAssignedRepId(e.target.value)}
@@ -128,7 +129,7 @@ export const ConvertOpportunityModal: React.FC<ConvertOpportunityModalProps> = (
           </div>
 
           <div>
-            <label className="block font-semibold mb-1">Initial Pipeline Transition Audit Note</label>
+            <label className="block font-semibold mb-1">{tx('auto.1e0m6xf')}</label>
             <textarea
               rows={2}
               required
@@ -140,7 +141,7 @@ export const ConvertOpportunityModal: React.FC<ConvertOpportunityModalProps> = (
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
             <button type="button" onClick={onClose} className="btn-secondary text-xs py-1.5">
-              Cancel
+              {tx('auto.ew9em3')}
             </button>
             <button
               type="submit"
@@ -148,7 +149,7 @@ export const ConvertOpportunityModal: React.FC<ConvertOpportunityModalProps> = (
               className="btn-teal text-xs py-1.5 flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              {isSubmitting ? 'Creating...' : 'Create Pipeline Opportunity'}
+              {isSubmitting ? tx('auto.50qz5g') : tx('auto.wddu0k')}
             </button>
           </div>
         </form>

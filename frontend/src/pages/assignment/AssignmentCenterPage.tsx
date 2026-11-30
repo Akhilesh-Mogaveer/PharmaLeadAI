@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   UserCheck,
@@ -10,6 +11,8 @@ import {
   Ban,
   Send,
   X,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import { evaluateRepCandidatesForLead } from '@/services/assignmentService';
@@ -17,6 +20,9 @@ import { PriorityBadge, ScorePill } from '@/components/status/Badges';
 import { formatINR } from '@/utils/formatters';
 
 export const AssignmentCenterPage: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const ts = (group: string, v: string) => t(`status.${group}.${v}`, { defaultValue: v });
+  const [overrideError, setOverrideError] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const {
@@ -33,23 +39,23 @@ export const AssignmentCenterPage: React.FC = () => {
   const initialId = searchParams.get('leadId') || unassignedLeads[0]?.id || 'LEAD-1001';
   const [selectedLeadId, setSelectedLeadId] = useState(initialId);
   const [showAssignedDemo, setShowAssignedDemo] = useState(Boolean(searchParams.get('leadId')));
+  const [weightsOpen, setWeightsOpen] = useState(false);
 
   const [overrideModalOpen, setOverrideModalOpen] = useState(false);
   const [overrideRepId, setOverrideRepId] = useState('REP-01');
-  const [overrideReason, setOverrideReason] = useState(
-    'Strategic key-account continuity requested by Regional Sales Manager.'
-  );
+  // Empty by default: an override must carry the reviewer's own justification for the audit log.
+  const [overrideReason, setOverrideReason] = useState('');
 
-  const queueList = showAssignedDemo
-    ? leads.filter((l) => l.status !== 'Duplicate Review').slice(0, 8)
-    : unassignedLeads.length > 0
-    ? unassignedLeads
-    : leads.slice(0, 5);
+  const queueList = useMemo(() => {
+    const active = leads.filter((l) => l.status !== 'Duplicate Review');
+    const sorted = [...active].sort((a, b) => Number(Boolean(a.assignedRepId)) - Number(Boolean(b.assignedRepId)));
+    return showAssignedDemo ? sorted.slice(0, 3) : (unassignedLeads.length >= 3 ? unassignedLeads.slice(0, 3) : sorted.slice(0, 3));
+  }, [leads, unassignedLeads, showAssignedDemo]);
 
   const selectedLead = leads.find((l) => l.id === selectedLeadId) || queueList[0] || leads[0];
 
   const rankedCandidates = useMemo(
-    () => evaluateRepCandidatesForLead(selectedLead, representatives, assignmentWeights),
+    () => evaluateRepCandidatesForLead(selectedLead, representatives, assignmentWeights).slice(0, 3),
     [selectedLead, representatives, assignmentWeights]
   );
 
@@ -58,14 +64,11 @@ export const AssignmentCenterPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Intelligent Assignment Center
-          </h1>
-          <p className="text-sm text-slate-500">
-            Explainable territory, therapeutic specialization, capacity, and account-relationship matching (Simulated frontend engine).
-          </p>
+          <p className="eyebrow mb-1.5">{t('nav.groups.execution')}</p>
+          <h1 className="page-title">{t('pages.assignment.title')}</h1>
+          <p className="page-subtitle">{t('pages.assignment.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -73,50 +76,62 @@ export const AssignmentCenterPage: React.FC = () => {
               setShowAssignedDemo((v) => !v);
               if (!showAssignedDemo) setSelectedLeadId('LEAD-1001');
             }}
-            className="btn-secondary text-xs"
+            className="btn-secondary text-xs py-1.5"
           >
-            {showAssignedDemo ? 'Show Pending Unassigned Only' : 'Inspect LEAD-1001 (ABC Hospital) Ranking'}
+            {showAssignedDemo ? t('assign.showQueue') : t('assign.inspectDemo')}
           </button>
-          <button onClick={() => navigate('/administration')} className="btn-secondary text-xs">
-            <Sliders className="w-3.5 h-3.5" /> Configure Weights
+          <button
+            onClick={() => setWeightsOpen((o) => !o)}
+            aria-expanded={weightsOpen}
+            className="btn-secondary text-xs py-1.5"
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            {t('assign.weights')}
+            {weightsOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
           </button>
         </div>
       </div>
 
-      {/* Illustrative Weight Transparency Bar */}
-      <div className="enterprise-card p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs bg-slate-50/80 dark:bg-slate-800/40">
-        <span className="font-semibold text-slate-700 dark:text-slate-200">
-          Active Illustrative Ranking Weights:
-        </span>
-        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
-          <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">
-            Therapeutic Fit: {assignmentWeights.therapeuticSpecialization}%
-          </span>
-          <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">
-            Segment Expertise: {assignmentWeights.customerSegmentExpertise}%
-          </span>
-          <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">
-            Spare Capacity: {assignmentWeights.spareCapacity}%
-          </span>
-          <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">
-            Prior Relationship: {assignmentWeights.previousRelationship}%
-          </span>
-          <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">
-            Recent Performance: {assignmentWeights.recentPerformance}%
-          </span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left Lead Queue */}
-        <div className="lg:col-span-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {showAssignedDemo ? 'All Active Leads (Including LEAD-1001)' : `Unassigned Queue (${unassignedLeads.length})`}
-            </h2>
+      {/* Collapsible Ranking Weights Accordion */}
+      {weightsOpen && (
+        <div className="enterprise-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px]">
+            <span className="font-sans font-semibold text-slate-700 dark:text-slate-300">
+              {t('assign.activeWeights')}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              {t('assign.wTherapeutic', { v: assignmentWeights.therapeuticSpecialization })}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              {t('assign.wSegment', { v: assignmentWeights.customerSegmentExpertise })}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              {t('assign.wCapacity', { v: assignmentWeights.spareCapacity })}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              {t('assign.wRelationship', { v: assignmentWeights.previousRelationship })}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              {t('assign.wPerformance', { v: assignmentWeights.recentPerformance })}
+            </span>
           </div>
+          <button
+            onClick={() => navigate('/administration')}
+            className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
+          >
+            {t('assign.editWeights')}
+          </button>
+        </div>
+      )}
 
-          <div className="space-y-2.5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Lead Queue */}
+        <div className="lg:col-span-4 space-y-2.5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            {t('assign.queue', { count: queueList.length })}
+          </p>
+
+          <div className="space-y-2">
             {queueList.map((lead) => {
               const active = lead.id === selectedLead.id;
               return (
@@ -124,24 +139,26 @@ export const AssignmentCenterPage: React.FC = () => {
                   key={lead.id}
                   onClick={() => setSelectedLeadId(lead.id)}
                   className={`w-full text-left enterprise-card p-3.5 transition-all ${
-                    active ? 'ring-2 ring-teal-600 border-teal-600' : 'hover:border-slate-300'
+                    active
+                      ? 'border-teal-600 ring-1 ring-teal-600'
+                      : 'hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-slate-500">{lead.id}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-slate-400">{lead.id}</span>
                     <div className="flex items-center gap-1.5">
                       <ScorePill score={lead.qualificationScore} />
                       <PriorityBadge priority={lead.priority} />
                     </div>
                   </div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1.5">
+                  <p className="text-[13px] font-semibold text-slate-900 dark:text-white mt-1.5 truncate">
                     {lead.organizationName}
                   </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {lead.city} • {lead.therapeuticArea} • {formatINR(lead.estimatedPotentialINR)}
+                  <p className="text-xs text-slate-500 mt-0.5 truncate">
+                    {lead.city} · {ts('area', lead.therapeuticArea)} · {formatINR(lead.estimatedPotentialINR)}
                   </p>
                   <p className="text-[11px] text-teal-700 dark:text-teal-400 mt-1 font-medium">
-                    {lead.assignedRepName ? `Currently: ${lead.assignedRepName}` : 'Status: Awaiting Assignment'}
+                    {lead.assignedRepName ? t('assign.assignedTo', { name: lead.assignedRepName }) : t('assign.awaiting')}
                   </p>
                 </button>
               );
@@ -150,42 +167,42 @@ export const AssignmentCenterPage: React.FC = () => {
         </div>
 
         {/* Right Recommendation & Eligibility Panel */}
-        <div className="lg:col-span-8 space-y-4">
-          <div className="enterprise-card p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div className="lg:col-span-8 space-y-5">
+          <div className="enterprise-card p-5 space-y-5">
+            {/* Selected Lead Header */}
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
-                <span className="font-mono text-xs text-teal-700 dark:text-teal-400 font-semibold">
-                  Selected Lead • {selectedLead.id}
+                <span className="font-mono text-[11px] text-teal-700 dark:text-teal-400 font-medium">
+                  {selectedLead.id}
                 </span>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-                  {selectedLead.organizationName}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {selectedLead.entityType} • {selectedLead.city} ({selectedLead.territory}) •{' '}
-                  <strong>{selectedLead.therapeuticArea}</strong> — {selectedLead.productInterest}
+                <h2 className="section-title mt-0.5">{selectedLead.organizationName}</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {ts('entity', selectedLead.entityType)} · {selectedLead.city} ({selectedLead.territory}) ·{' '}
+                  <strong className="text-slate-700 dark:text-slate-300">{ts('area', selectedLead.therapeuticArea)}</strong>
                 </p>
               </div>
               <button
                 onClick={() => navigate(`/leads/${selectedLead.id}`)}
-                className="btn-secondary text-xs shrink-0"
+                className="btn-secondary text-xs shrink-0 py-1.5"
               >
-                Lead Dossier <ArrowUpRight className="w-3.5 h-3.5" />
+                {t('assign.openLead')} <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* Primary Actions Bar */}
+            {/* Top Recommendation Banner */}
             {topRecommended && (
-              <div className="p-4 rounded-lg bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="text-xs">
-                  <p className="font-semibold text-teal-900 dark:text-teal-200 flex items-center gap-1.5">
-                    <UserCheck className="w-4 h-4 text-teal-600" />
-                    Top Recommendation: {topRecommended.repName} ({topRecommended.totalMatchScore}% Fit)
+              <div className="p-4 rounded-xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+                <div className="text-xs min-w-0">
+                  <p className="font-semibold text-teal-950 dark:text-teal-100 flex items-center gap-1.5 text-[13px]">
+                    <UserCheck className="w-4 h-4 text-teal-600 shrink-0" />
+                    {t('assign.recommended', { name: topRecommended.repName, score: topRecommended.totalMatchScore })}
                   </p>
-                  <p className="text-teal-800 dark:text-teal-300 mt-0.5">
-                    {topRecommended.eligible
-                      ? topRecommended.matchReasons.join(' • ')
-                      : 'No fully constraint-free rep in territory — human override or manager queue escalation advised.'}
+                  <p className="text-teal-800 dark:text-teal-300 mt-1 leading-relaxed" lang={topRecommended.eligible ? 'en' : undefined}>
+                    {topRecommended.eligible ? topRecommended.matchReasons.join(' · ') : t('assign.noEligible')}
                   </p>
+                  {topRecommended.eligible && i18n.resolvedLanguage !== 'en' && (
+                    <p className="text-meta text-teal-700/80 dark:text-teal-300/80 mt-1">{t('assign.engineNote')}</p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
@@ -198,103 +215,101 @@ export const AssignmentCenterPage: React.FC = () => {
                         topRecommended.repName
                       )
                     }
-                    className="btn-teal text-xs"
+                    className="btn-teal text-xs py-1.5"
                   >
-                    Approve Assignment
+                    {t('assign.approve')}
                   </button>
                   <button
                     onClick={() => {
                       setOverrideRepId(rankedCandidates[1]?.repId || topRecommended.repId);
+                      setOverrideError(false);
                       setOverrideModalOpen(true);
                     }}
-                    className="btn-secondary text-xs"
+                    className="btn-secondary text-xs py-1.5"
                   >
-                    Change Rep (Override)
+                    {t('assign.override')}
                   </button>
                   <button
                     onClick={() =>
                       escalateAssignmentToQueue(
                         selectedLead.id,
-                        `Escalated ${selectedLead.organizationName} (${selectedLead.city}) for regional capacity exception review.`
+                        `Escalated ${selectedLead.organizationName} (${selectedLead.city}) for capacity exception review.`
                       )
                     }
-                    className="btn-secondary text-xs"
+                    className="btn-secondary text-xs py-1.5"
                   >
-                    <Send className="w-3 h-3" /> Manager Queue
+                    <Send className="w-3 h-3" /> {t('assign.escalate')}
                   </button>
                   <button
                     onClick={() =>
-                      pushToast(
-                        'Recommendation Rejected',
-                        `Logged rejection for ${selectedLead.id}; please choose an override specialist.`,
-                        'warning'
-                      )
+                      pushToast(t('assign.rejectedTitle'), `${selectedLead.id} · ${t('assign.rejectedDesc')}`, 'warning')
                     }
-                    className="btn-secondary text-xs text-rose-700"
+                    className="btn-ghost text-xs py-1.5 text-rose-600 hover:text-rose-700"
+                    title={t('assign.reject')}
+                    aria-label={t('assign.reject')}
                   >
-                    <Ban className="w-3 h-3" /> Reject
+                    <Ban className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Ranked Candidates Breakdown List */}
-            <div className="space-y-3">
+            {/* Ranked Representatives */}
+            <div className="space-y-2.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Ranked Representative Evaluation & Hard Constraint Check
+                {t('assign.ranked')}
               </h3>
 
               {rankedCandidates.map((cand, index) => (
                 <div
                   key={cand.repId}
-                  className={`p-4 rounded-lg border text-xs transition-colors ${
+                  className={`p-3.5 rounded-xl border text-xs transition-colors ${
                     cand.eligible
                       ? index === 0
-                        ? 'border-teal-500 bg-white dark:bg-slate-900'
+                        ? 'border-teal-500/70 bg-white dark:bg-slate-900'
                         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
-                      : 'border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 opacity-85'
+                      : 'border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 opacity-80'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-6 h-6 rounded-full font-mono text-xs font-bold flex items-center justify-center ${
+                        className={`w-6 h-6 rounded-full font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 ${
                           cand.eligible && index === 0
                             ? 'bg-teal-600 text-white'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         #{index + 1}
                       </span>
-                      <div>
-                        <span className="font-bold text-sm text-slate-900 dark:text-white">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-[13px] text-slate-900 dark:text-white">
                           {cand.repName}
                         </span>
                         <span className="ml-2 text-slate-500">
-                          {cand.specialty} • {cand.city} ({cand.currentLoad}/{cand.maxCapacity} active leads)
+                          {ts('area', cand.specialty)} · {cand.city} · {t('assign.load', { current: cand.currentLoad, max: cand.maxCapacity })}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      {cand.eligible ? (
-                        <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-semibold">
-                          Eligible • {cand.totalMatchScore}/100
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold">
-                          Constraint Failed
-                        </span>
-                      )}
-                    </div>
+                    {cand.eligible ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 font-medium text-[11px] shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        {t('assign.eligible', { score: cand.totalMatchScore })}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 font-medium text-[11px] shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                        {t('assign.ineligible')}
+                      </span>
+                    )}
                   </div>
 
-                  {/* Positive Match Reasons & Hard Constraint Failures */}
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5" lang="en">
                     {cand.matchReasons.map((r, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px]"
                       >
                         <CheckCircle2 className="w-3 h-3 text-teal-600" /> {r}
                       </span>
@@ -302,42 +317,62 @@ export const AssignmentCenterPage: React.FC = () => {
                     {cand.constraintFailures.map((f, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[11px]"
                       >
                         <AlertTriangle className="w-3 h-3" /> {f}
                       </span>
                     ))}
                   </div>
 
-                  {/* Score Sub-bars */}
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-[10px] text-slate-500">
-                    <div>Specialty: +{cand.breakdown.therapeuticSpecialization}</div>
-                    <div>Segment: +{cand.breakdown.customerSegmentExpertise}</div>
-                    <div>Capacity: +{cand.breakdown.spareCapacity}</div>
-                    <div>Account Rel: +{cand.breakdown.previousRelationship}</div>
-                    <div>Perf: +{cand.breakdown.recentPerformance}</div>
-                  </div>
+                  {cand.whyThisRepresentative && (
+                    <details className="mt-2.5 group" open={index === 0 && cand.eligible}>
+                      <summary className="cursor-pointer text-[11px] font-semibold text-slate-600 dark:text-slate-300 select-none">
+                        {cand.eligible ? t('assign.why') : t('assign.whyNot')}
+                      </summary>
+                      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+                        {[
+                          [t('assign.fTerritory'), cand.whyThisRepresentative.territoryMatch],
+                          [t('assign.fTherapeutic'), cand.whyThisRepresentative.therapeuticExpertise],
+                          [t('assign.fSegment'), cand.whyThisRepresentative.segmentExpertise],
+                          [t('assign.fProduct'), cand.whyThisRepresentative.productExpertise],
+                          [t('assign.fCapacity'), cand.whyThisRepresentative.availableCapacity],
+                          [t('assign.fRelationship'), cand.whyThisRepresentative.relationshipHistory],
+                        ].map(([label, value]) => (
+                          <div key={label} className="flex justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1">
+                            <span className="text-slate-500">{label}</span>
+                            <span lang="en" className="text-slate-800 dark:text-slate-200 text-right">{value}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px] text-slate-500">
+                        <span>Spec {cand.breakdown.therapeuticSpecialization}</span>·
+                        <span>Seg {cand.breakdown.customerSegmentExpertise}</span>·
+                        <span>Cap {cand.breakdown.spareCapacity}</span>·
+                        <span>Rel {cand.breakdown.previousRelationship}</span>·
+                        <span>Perf {cand.breakdown.recentPerformance}</span>
+                        <span className="text-slate-700 dark:text-slate-300 font-semibold">= {cand.totalMatchScore}</span>
+                      </div>
+                    </details>
+                  )}
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Assignment Decision Audit Log */}
+          {/* Assignment Audit Log */}
           <div className="enterprise-card p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Assignment Confirmation & Audit Log
-            </h3>
+            <h3 className="card-title">{t('assign.auditLog')}</h3>
             <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-              {assignmentLogs.map((log) => (
+              {assignmentLogs.slice(0, 3).map((log) => (
                 <div key={log.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                   <div>
-                    <span className="font-semibold text-slate-900 dark:text-white">
-                      {log.organizationName} ({log.leadId}) → {log.finalRepName}
+                    <span className="font-medium text-slate-900 dark:text-white">
+                      {log.organizationName} → {log.finalRepName}
                     </span>
-                    <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium">
-                      {log.actionType}
+                    <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                      {ts('assignmentAction', log.actionType)}
                     </span>
-                    <p className="text-slate-500 mt-0.5">{log.reason}</p>
+                    <p lang="en" className="text-slate-500 mt-0.5">{log.reason}</p>
                   </div>
                   <span className="font-mono text-[11px] text-slate-400 shrink-0">{log.timestamp}</span>
                 </div>
@@ -350,56 +385,78 @@ export const AssignmentCenterPage: React.FC = () => {
       {/* Human Override Modal */}
       {overrideModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-navy-950/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => setOverrideModalOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Human Assignment Override"
+            aria-label={t('assign.overrideTitle')}
             onClick={(e) => e.stopPropagation()}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl max-w-md w-full p-5 shadow-elevated space-y-4"
           >
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-amber-600" />
-                <h3 className="text-sm font-bold">Human Assignment Override</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {t('assign.overrideTitle')}
+                </h3>
               </div>
-              <button onClick={() => setOverrideModalOpen(false)} className="text-slate-400">
+              <button onClick={() => setOverrideModalOpen(false)} className="icon-btn" aria-label={t('common.close')}>
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">Select Target Representative</label>
+                <label htmlFor="override-rep" className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('assign.targetRep')}
+                </label>
                 <select
+                  id="override-rep"
                   value={overrideRepId}
                   onChange={(e) => setOverrideRepId(e.target.value)}
                   className="input-field text-xs"
                 >
                   {representatives.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.name} — {r.primarySpecialty} ({r.city} • {r.activeLeads}/{r.maxCapacity})
+                      {r.name} — {ts('area', r.primarySpecialty)} ({r.city} · {r.activeLeads}/{r.maxCapacity})
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block font-medium mb-1">Mandatory Override Justification</label>
+                <label htmlFor="override-reason" className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('assign.justification')}
+                </label>
                 <textarea
+                  id="override-reason"
                   rows={3}
                   value={overrideReason}
-                  onChange={(e) => setOverrideReason(e.target.value)}
+                  onChange={(e) => {
+                    setOverrideReason(e.target.value);
+                    if (e.target.value.trim()) setOverrideError(false);
+                  }}
+                  aria-invalid={overrideError}
+                  aria-describedby={overrideError ? 'override-reason-error' : undefined}
                   className="input-field text-xs"
                 />
+                {overrideError && (
+                  <p id="override-reason-error" role="alert" className="mt-1 text-meta text-danger-ink">
+                    {t('assign.justificationRequired')}
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex justify-end gap-2">
               <button onClick={() => setOverrideModalOpen(false)} className="btn-secondary text-xs">
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={() => {
+                  if (!overrideReason.trim()) {
+                    setOverrideError(true);
+                    return;
+                  }
                   assignLeadToRep(
                     selectedLead.id,
                     overrideRepId,
@@ -411,7 +468,7 @@ export const AssignmentCenterPage: React.FC = () => {
                 }}
                 className="btn-teal text-xs"
               >
-                Confirm Override Assignment
+                {t('assign.confirmOverride')}
               </button>
             </div>
           </div>

@@ -15,6 +15,7 @@ import {
   Opportunity,
   OpportunityStage,
   Organization,
+  PriorityLevel,
   ProductCatalogueItem,
   Representative,
   TerritorySummary,
@@ -35,6 +36,8 @@ import {
   initialTasks,
 } from '@/data/mockGovernance';
 import { calculateExplainableLeadScore } from '@/services/leadService';
+import { checkPotentialDuplicateOnCapture } from '@/services/duplicateService';
+import { resetBackendDemoEnvironment, syncBackendRoleSession } from '@/services/apiClient';
 
 export interface ToastMessage {
   id: string;
@@ -47,6 +50,9 @@ interface PharmaLeadContextValue {
   // Session & UI state
   currentRole: UserRole;
   setCurrentRole: (role: UserRole) => void;
+  backendConnected: boolean;
+  demoWalkthroughOpen: boolean;
+  setDemoWalkthroughOpen: (open: boolean) => void;
   darkMode: boolean;
   toggleDarkMode: () => void;
   toasts: ToastMessage[];
@@ -109,9 +115,17 @@ interface PharmaLeadContextValue {
   submitDraftToComplianceQueue: (draft: Omit<FlaggedAIDraft, 'id' | 'createdAt' | 'status'>) => void;
   updateRepCapacity: (repId: string, maxCapacity: number, availability: Representative['availability']) => void;
   toggleProductActive: (productId: string) => void;
+  overrideLeadQualification: (
+    leadId: string,
+    newScore: number,
+    newPriority: PriorityLevel,
+    reason: string
+  ) => void;
+  verifyLeadProvenanceField: (leadId: string, fieldName: string, updatedValue?: string) => void;
+  logOpportunityInteraction: (oppId: string, summary: string, nextFollowUp?: string) => void;
 }
 
-const STORAGE_KEY = 'pharmalead_ai_demo_state_v1';
+const STORAGE_KEY = 'pharmalead_ai_demo_state_v4';
 
 const defaultScoringWeights: LeadScoringWeightConfig = {
   organizationFit: 30,
@@ -141,8 +155,16 @@ const PharmaLeadContext = createContext<PharmaLeadContextValue | undefined>(unde
 export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const loadSaved = () => {
     try {
+      localStorage.removeItem('pharmalead_ai_demo_state_v1');
+      localStorage.removeItem('pharmalead_ai_demo_state_v2');
+      localStorage.removeItem('pharmalead_ai_demo_state_v3');
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.schemaVersion === 4 && Array.isArray(parsed.leads)) {
+          return parsed;
+        }
+      }
     } catch {
       // ignore storage errors
     }
@@ -152,6 +174,8 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const saved = loadSaved();
 
   const [currentRole, setCurrentRoleState] = useState<UserRole>(saved?.currentRole || 'Sales Manager');
+  const [backendConnected, setBackendConnected] = useState<boolean>(false);
+  const [demoWalkthroughOpen, setDemoWalkthroughOpen] = useState<boolean>(false);
   const [darkMode, setDarkMode] = useState<boolean>(saved?.darkMode || false);
   const [leads, setLeads] = useState<Lead[]>(saved?.leads || initialLeads);
   const [organizations] = useState<Organization[]>(initialOrganizations);
@@ -177,9 +201,31 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         recommendedRepName: 'Ananya Rao',
         finalRepName: 'Ananya Rao',
         actionType: 'Approved Recommendation',
-        reason: '96% match — Primary Oncology specialization + Bengaluru territory + existing vendor relationship.',
-        actor: 'Meenakshi Iyer (Sales Manager)',
+        reason: '96% fit — Oncology specialty + Bengaluru territory.',
+        actor: 'Meenakshi Iyer',
         timestamp: '2026-11-26 10:05',
+      },
+      {
+        id: 'ASN-502',
+        leadId: 'LEAD-1007',
+        organizationName: 'Sahyadri BioMed Cold-Chain Distributors',
+        recommendedRepName: 'Arjun Mehta',
+        finalRepName: 'Arjun Mehta',
+        actionType: 'Approved Recommendation',
+        reason: '92% fit — Mumbai Vaccines & Distributor coverage.',
+        actor: 'Meenakshi Iyer',
+        timestamp: '2026-11-16 14:20',
+      },
+      {
+        id: 'ASN-503',
+        leadId: 'LEAD-1002',
+        organizationName: 'Vidhana Oncology & Daycare Centre',
+        recommendedRepName: 'Ananya Rao',
+        finalRepName: 'Regional Manager Queue',
+        actionType: 'Escalated to Manager Queue',
+        reason: 'Queued for Bengaluru Oncology review.',
+        actor: 'System Router',
+        timestamp: '2026-11-28 11:30',
       },
     ]
   );
@@ -195,10 +241,21 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [darkMode]);
 
   useEffect(() => {
+    let active = true;
+    syncBackendRoleSession(currentRole).then((res) => {
+      if (active) setBackendConnected(res.connected);
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentRole]);
+
+  useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
+          schemaVersion: 4,
           currentRole,
           darkMode,
           leads,
@@ -300,6 +357,9 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const resetDemoState = () => {
     localStorage.removeItem(STORAGE_KEY);
+    resetBackendDemoEnvironment().then((ok) => {
+      if (ok) setBackendConnected(true);
+    });
     setLeads(initialLeads);
     setRepresentatives(initialRepresentatives);
     setOpportunities(initialOpportunities);
@@ -313,7 +373,11 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setProducts(initialProductCatalogue);
     setScoringWeights(defaultScoringWeights);
     setAssignmentWeights(defaultAssignmentWeights);
-    pushToast('Demonstration Dataset Reset', 'Restored original seeded PharmaLead AI baseline records.', 'info');
+    pushToast(
+      'Demonstration Environment Reset',
+      'Restored reproducible ABC Multispecialty Hospital baseline across UI & backend.',
+      'info'
+    );
   };
 
   const territoryByCity = (city: string): { state: string; territory: string } => {
@@ -333,6 +397,23 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const city = payload.city || 'Bengaluru';
     const geo = territoryByCity(city);
     const { score, priority, details } = calculateExplainableLeadScore(payload, scoringWeights);
+
+    const dupMatch = checkPotentialDuplicateOnCapture(
+      payload.organizationName || '',
+      payload.contactEmail || '',
+      payload.contactPhone || '',
+      leads,
+      {
+        registrationId: payload.registrationId,
+        city,
+        contactName: payload.contactName,
+        address: payload.address,
+      }
+    );
+
+    const isQuarantined =
+      payload.status === 'Duplicate Review' ||
+      Boolean(dupMatch && dupMatch.similarityPct >= 88 && dupMatch.classification === 'Probable Entity Duplicate');
 
     const newLead: Lead = {
       id,
@@ -359,14 +440,61 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       priority,
       assignedRepId: null,
       assignedRepName: null,
-      status: score >= 60 ? 'Qualified' : 'Enriched',
+      status: isQuarantined ? 'Duplicate Review' : score >= 60 ? 'Qualified' : 'Enriched',
       consentStatus: payload.consentStatus || 'Granted',
       createdAt: new Date().toISOString(),
       lastActivity: 'Just now',
       notes: payload.notes || '',
       bedCapacityOrScale: payload.bedCapacityOrScale,
       procurementCycle: payload.procurementCycle,
+      provenance: payload.provenance || [
+        {
+          fieldName: 'organizationName',
+          extractedValue: payload.organizationName || 'Untitled Healthcare Institution',
+          originalSource: payload.leadSource || 'Manual CRM Intake',
+          extractionMethod: 'structured_portal_intake',
+          confidence: 0.98,
+          verificationStatus: 'Verified',
+          reviewTimestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        },
+      ],
+      scoreHistory: [
+        {
+          version: 'rule-v2.0',
+          score,
+          priority,
+          confidencePct: details.dataCompleteness,
+          engineLabel: 'Configurable Weighted Rule-Based Engine (v2.0)',
+          note: 'Initial automated qualification upon capture.',
+          timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          actor: roleActorName[currentRole],
+        },
+      ],
     };
+
+    if (dupMatch && dupMatch.similarityPct >= 78) {
+      const dupGroup: DuplicateCandidateGroup = {
+        id: `DUP-${610 + duplicates.length}`,
+        similarityPct: dupMatch.similarityPct,
+        detectedReason: `${dupMatch.reason} Recommended: ${dupMatch.recommendedResolution}`,
+        matchingFields: dupMatch.matchingAttributes,
+        conflictingFields:
+          dupMatch.conflictingAttributes.length > 0
+            ? dupMatch.conflictingAttributes
+            : [
+                {
+                  field: 'Organization Name',
+                  primaryValue: dupMatch.matchedLead.organizationName,
+                  candidateValue: newLead.organizationName,
+                },
+              ],
+        primaryLeadId: dupMatch.matchedLead.id,
+        candidateLeadId: id,
+        status: 'Pending Review',
+        detectedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      };
+      setDuplicates((prev) => [dupGroup, ...prev]);
+    }
 
     setLeads((prev) => [newLead, ...prev]);
     setConsents((prev) => [
@@ -481,6 +609,26 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const lead = leads.find((l) => l.id === leadId);
     if (!rep || !lead) return;
 
+    if (currentRole === 'Sales Representative') {
+      pushToast(
+        'Insufficient Role Permissions',
+        'Only Sales Managers, BD Managers, or Administrators may approve or override lead assignments.',
+        'error'
+      );
+      return;
+    }
+
+    if (lead.assignedRepId === repId && actionType !== 'Human Override') {
+      pushToast(
+        'Duplicate Assignment Prevented',
+        `${lead.organizationName} (${lead.id}) is already assigned to ${rep.name}.`,
+        'warning'
+      );
+      return;
+    }
+
+    const prevRepId = lead.assignedRepId;
+
     setLeads((prev) =>
       prev.map((l) =>
         l.id === leadId
@@ -497,12 +645,20 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     setRepresentatives((prev) =>
       prev.map((r) => {
-        if (r.id === repId && lead.assignedRepId !== repId) {
+        if (r.id === repId && prevRepId !== repId) {
           const nextCount = r.activeLeads + 1;
           return {
             ...r,
             activeLeads: nextCount,
             availability: nextCount >= r.maxCapacity ? 'At Capacity' : nextCount >= r.maxCapacity - 1 ? 'Near Capacity' : 'Available',
+          };
+        }
+        if (prevRepId && r.id === prevRepId && prevRepId !== repId) {
+          const decCount = Math.max(0, r.activeLeads - 1);
+          return {
+            ...r,
+            activeLeads: decCount,
+            availability: decCount >= r.maxCapacity ? 'At Capacity' : 'Available',
           };
         }
         return r;
@@ -846,11 +1002,165 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     pushToast('Product Catalogue Updated', `Updated active status for ${productId}.`);
   };
 
+  const overrideLeadQualification = (
+    leadId: string,
+    newScore: number,
+    newPriority: PriorityLevel,
+    reason: string
+  ) => {
+    if (currentRole === 'Sales Representative') {
+      pushToast(
+        'Insufficient Role Permissions',
+        'Qualification overrides require Sales Manager, BD Manager, or Administrator authorization.',
+        'error'
+      );
+      return;
+    }
+    const lead = leads.find((l) => l.id === leadId);
+    if (!lead) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(newScore)));
+    const ts = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+    setLeads((prev) =>
+      prev.map((l) => {
+        if (l.id !== leadId) return l;
+        return {
+          ...l,
+          qualificationScore: clamped,
+          priority: newPriority,
+          lastActivity: 'Just now',
+          scoreDetails: {
+            ...l.scoreDetails,
+            totalScore: clamped,
+            engineLabel: 'Authorized Human Classification Override',
+            summaryExplanation: `Human override (${l.qualificationScore} → ${clamped}/100, ${newPriority}) by ${roleActorName[currentRole]}: ${reason}`,
+            calculatedAt: new Date().toISOString(),
+          },
+          scoreHistory: [
+            {
+              version: 'human-override-v1',
+              score: clamped,
+              priority: newPriority,
+              confidencePct: l.scoreDetails.dataCompleteness,
+              engineLabel: 'Authorized Human Classification Override',
+              note: reason,
+              timestamp: ts,
+              actor: roleActorName[currentRole],
+            },
+            ...(l.scoreHistory || []),
+          ],
+        };
+      })
+    );
+    logActivity(
+      'Capture',
+      lead.organizationName,
+      `Qualification Overridden (${lead.qualificationScore} → ${clamped}/100 • ${newPriority})`,
+      reason,
+      leadId
+    );
+    logAudit(
+      'Lead Intelligence',
+      'QUALIFICATION_OVERRIDDEN',
+      leadId,
+      `Overrode ${lead.organizationName} score ${lead.qualificationScore} → ${clamped} (${newPriority}). Reason: ${reason}`
+    );
+    pushToast('Qualification Override Recorded', `Updated ${leadId} to ${clamped}/100 (${newPriority}) with audit log.`);
+  };
+
+  const verifyLeadProvenanceField = (
+    leadId: string,
+    fieldName: string,
+    updatedValue?: string
+  ) => {
+    const ts = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    setLeads((prev) =>
+      prev.map((l) => {
+        if (l.id !== leadId) return l;
+        const nextProv = (l.provenance || []).map((p) =>
+          p.fieldName === fieldName
+            ? {
+                ...p,
+                extractedValue: updatedValue ?? p.extractedValue,
+                verificationStatus: 'Verified' as const,
+                reviewTimestamp: ts,
+              }
+            : p
+        );
+        const boostedCompleteness = Math.min(98, l.scoreDetails.dataCompleteness + 4);
+        return {
+          ...l,
+          provenance: nextProv,
+          lastActivity: 'Just now',
+          scoreDetails: {
+            ...l.scoreDetails,
+            dataCompleteness: boostedCompleteness,
+          },
+        };
+      })
+    );
+    logAudit(
+      'Lead Intelligence',
+      'PROVENANCE_FIELD_VERIFIED',
+      leadId,
+      `Human verified extracted field "${fieldName}" on ${leadId}.`
+    );
+    pushToast('Field Provenance Verified', `Marked "${fieldName}" as human-verified customer fact.`);
+  };
+
+  const logOpportunityInteraction = (
+    oppId: string,
+    summary: string,
+    nextFollowUp?: string
+  ) => {
+    const opp = opportunities.find((o) => o.id === oppId);
+    if (!opp) return;
+    setOpportunities((prev) =>
+      prev.map((o) =>
+        o.id === oppId
+          ? {
+              ...o,
+              daysInStage: 0,
+              lastActivity: 'Just now',
+              nextFollowUp: nextFollowUp || o.nextFollowUp,
+              nextActionSummary: summary,
+              history: [
+                ...o.history,
+                {
+                  stage: o.stage,
+                  changedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                  changedBy: roleActorName[currentRole],
+                  note: `Interaction logged: ${summary}`,
+                },
+              ],
+            }
+          : o
+      )
+    );
+    logActivity(
+      'Opportunity',
+      opp.organizationName,
+      `Commercial Interaction Logged (${opp.id})`,
+      summary,
+      opp.leadId
+    );
+    logAudit(
+      'Opportunity Pipeline',
+      'OPPORTUNITY_INTERACTION_LOGGED',
+      oppId,
+      `Logged interaction on ${opp.organizationName}: ${summary}`
+    );
+    pushToast('Interaction & Follow-Up Logged', `Updated ${opp.id} timeline and reset idle days.`);
+  };
+
   return (
     <PharmaLeadContext.Provider
       value={{
         currentRole,
         setCurrentRole,
+        backendConnected,
+        demoWalkthroughOpen,
+        setDemoWalkthroughOpen,
         darkMode,
         toggleDarkMode,
         toasts,
@@ -892,6 +1202,9 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         submitDraftToComplianceQueue,
         updateRepCapacity,
         toggleProductActive,
+        overrideLeadQualification,
+        verifyLeadProvenanceField,
+        logOpportunityInteraction,
       }}
     >
       {children}

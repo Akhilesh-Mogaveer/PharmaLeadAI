@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { tx } from '@/i18n';
 import {
   Stakeholder,
   StakeholderRole,
@@ -164,13 +165,13 @@ export const AddEditStakeholderModal: React.FC<AddEditStakeholderModalProps> = (
         <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">
-              {isEditing ? 'Update Committee Member' : 'Map New Buying Committee Stakeholder'}
+              {isEditing ? tx('auto.17xdnll') : tx('auto.14f4cqo')}
             </span>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-              {isEditing ? `Edit ${stakeholderToEdit?.confirmed.name}` : 'Add Stakeholder Profile'}
+              {isEditing ? tx('auto.oczwnd', { v0: stakeholderToEdit?.confirmed.name }) : tx('auto.1ylpjhl')}
             </h3>
             <p className="text-xs text-slate-500">
-              Assign roles, record verified registry facts, and track commercial evaluation dynamics.
+              {tx('auto.abp7i6')}
             </p>
           </div>
           <button
@@ -192,13 +193,13 @@ export const AddEditStakeholderModal: React.FC<AddEditStakeholderModalProps> = (
           {/* Section 1: Role & Core Persona */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
             <span className="font-bold text-slate-900 dark:text-white block text-xs">
-              1. Stakeholder Role & Institutional Position
+              {tx('auto.wbqj0a')}
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="font-semibold block mb-1">
-                  Buying Committee Role <span className="text-rose-500">*</span>
+                  {tx('auto.qjr0cc')} <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={role}
@@ -216,13 +217,13 @@ export const AddEditStakeholderModal: React.FC<AddEditStakeholderModalProps> = (
 
               <div>
                 <label className="font-semibold block mb-1">
-                  Full Name (with Prefix) <span className="text-rose-500">*</span>
+                  {tx('auto.v1wf00')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Dr. Rajeshwari Sengupta"
+                  placeholder={tx('auto.dfbmyk')}
                   className="input-field"
                   required
                 />
@@ -230,25 +231,25 @@ export const AddEditStakeholderModal: React.FC<AddEditStakeholderModalProps> = (
 
               <div>
                 <label className="font-semibold block mb-1">
-                  Designation / Title <span className="text-rose-500">*</span>
+                  {tx('auto.1gxuscr')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={designation}
                   onChange={(e) => setDesignation(e.target.value)}
-                  placeholder="e.g. Chief of Molecular Diagnostics"
+                  placeholder={tx('auto.w10evx')}
                   className="input-field"
                   required
                 />
               </div>
 
               <div>
-                <label className="font-semibold block mb-1">Department</label>
+                <label className="font-semibold block mb-1">{tx('auto.1430r53')}</label>
                 <input
                   type="text"
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
-                  placeholder="e.g. Department of Oncology"
+                  placeholder={tx('auto.12yl0be')}
                   className="input-field"
                 />
               </div>
@@ -258,45 +259,45 @@ export const AddEditStakeholderModal: React.FC<AddEditStakeholderModalProps> = (
           {/* Section 2: Contact Details & Registry Verification */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
             <span className="font-bold text-slate-900 dark:text-white block text-xs">
-              2. Verified Contact & Citation Source
+              {tx('auto.r0v7d7')}
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-semibold block mb-1">Official Email</label>
+                <label className="font-semibold block mb-1">{tx('auto.2iqp54')}</label>
                 <input
                   type="email"
                   value={officialEmail}
                   onChange={(e) => setOfficialEmail(e.target.value)}
-                  placeholder="name@hospital.org"
+                  placeholder={tx('auto.1z0776g')}
                   className="input-field font-mono"
                 />
               </div>
 
               <div>
-                <label className="font-semibold block mb-1">Contact Phone</label>
+                <label className="font-semibold block mb-1">{tx('auto.qmf3v7')}</label>
                 <input
                   type="tel"
                   value={contactNumber}
                   onChange={(e) => setContactNumber(e.target.value)}
-                  placeholder="+91 98450 XXXXX"
+                  placeholder={tx('auto.w60afm')}
                   className="input-field font-mono"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="font-semibold block mb-1">Primary Source Registry Citation</label>
+                <label className="font-semibold block mb-1">{tx('auto.2bqohi')}</label>
                 <input
                   type="text"
                   value={sourceRegistry}
                   onChange={(e) => setSourceRegistry(e.target.value)}
-                  placeholder="e.g. NMC Medical Council Registry #10294 or Hospital Web Directory"
+                  placeholder={tx('auto.1ap5bdj')}
                   className="input-field font-mono"
                 />
               </div>
 
               <div>
-                <label className="font-semibold block mb-1">Verification Status</label>
+                <label className="font-semibold block mb-1">{tx('auto.1siqo78')}</label>
                 <select
                   value={verificationStatus}
                   onChange={(e) =>
@@ -304,9 +305,9 @@ export const AddEditStakeholderModal: React.FC<AddEditStakeholderModalProps> = (
                   }
                   className="input-field"
                 >
-                  <option value="Pending Verification">Pending Verification</option>
-                  <option value="Verified">Verified Official Record</option>
-                  <option value="Disputed">Disputed / In Review</option>
+                  <option value="Pending Verification">{tx('auto.7ony7z')}</option>
+                  <option value="Verified">{tx('auto.1je2zzv')}</option>
+                  <option value="Disputed">{tx('auto.c6qhe9')}</option>
                 </select>
               </div>
             </div>
@@ -315,12 +316,12 @@ export const AddEditStakeholderModal: React.FC<AddEditStakeholderModalProps> = (
           {/* Section 3: Inferred Stance & Decision Influence */}
           <div className="p-3.5 rounded-xl bg-indigo-50/40 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/50 space-y-3">
             <span className="font-bold text-indigo-950 dark:text-indigo-300 block text-xs">
-              3. Commercial Stance & Influence Assessment
+              {tx('auto.10u7edv')}
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-semibold block mb-1">Predicted Stance / Sentiment</label>
+                <label className="font-semibold block mb-1">{tx('auto.425j0h')}</label>
                 <select
                   value={predictedStance}
                   onChange={(e) => setPredictedStance(e.target.value as StakeholderStance)}
@@ -335,26 +336,26 @@ export const AddEditStakeholderModal: React.FC<AddEditStakeholderModalProps> = (
               </div>
 
               <div>
-                <label className="font-semibold block mb-1">Influence Level</label>
+                <label className="font-semibold block mb-1">{tx('auto.18oy6pq')}</label>
                 <select
                   value={influenceLevel}
                   onChange={(e) => setInfluenceLevel(e.target.value as StakeholderInfluence)}
                   className="input-field"
                 >
-                  <option value="High">High (Direct signing or veto power)</option>
-                  <option value="Medium">Medium (Key advisory / evaluation input)</option>
-                  <option value="Low">Low (Peripheral / informational recipient)</option>
+                  <option value="High">{tx('auto.1qrpl78')}</option>
+                  <option value="Medium">{tx('auto.1v6iwtg')}</option>
+                  <option value="Low">{tx('auto.7g54av')}</option>
                 </select>
               </div>
 
               <div className="sm:col-span-2">
                 <label className="font-semibold block mb-1">
-                  Stance Rationale & Commercial Focus
+                  {tx('auto.1xm75ms')}
                 </label>
                 <textarea
                   value={stanceRationale}
                   onChange={(e) => setStanceRationale(e.target.value)}
-                  placeholder="Describe key evaluation criteria, concerns, or advocacy reasons..."
+                  placeholder={tx('auto.pds9v')}
                   rows={2}
                   className="input-field"
                 />
@@ -365,14 +366,14 @@ export const AddEditStakeholderModal: React.FC<AddEditStakeholderModalProps> = (
           {/* Footer Buttons */}
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
             <button type="button" onClick={onClose} className="btn-secondary">
-              Cancel
+              {tx('auto.ew9em3')}
             </button>
             <button type="submit" disabled={submitting} className="btn-primary">
               {submitting
-                ? 'Saving...'
+                ? tx('auto.8kfkb3')
                 : isEditing
-                ? 'Update Stakeholder'
-                : 'Save Stakeholder to Committee'}
+                ? tx('auto.17s7gpg')
+                : tx('auto.1ob4kjs')}
             </button>
           </div>
         </form>

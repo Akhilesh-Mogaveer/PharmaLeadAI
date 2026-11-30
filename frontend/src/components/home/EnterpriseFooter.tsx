@@ -64,11 +64,6 @@ export const EnterpriseFooter: React.FC = () => {
                   Compliance Guard
                 </Link>
               </li>
-              <li>
-                <Link to="/copilot" className="hover:text-teal-400 transition-colors">
-                  AI Sales Copilot
-                </Link>
-              </li>
             </ul>
           </div>
 
@@ -93,49 +88,26 @@ export const EnterpriseFooter: React.FC = () => {
                   Hospital Chains (HCOs)
                 </span>
               </li>
-              <li>
-                <span onClick={() => navigate('/assignment')} className="hover:text-teal-400 transition-colors cursor-pointer">
-                  Territory Optimization
-                </span>
-              </li>
             </ul>
           </div>
 
           {/* Col 4: Regulatory Governance */}
           <div className="space-y-3">
             <h4 className="font-bold uppercase tracking-wider text-white text-[11px]">
-              Governance & Legal
+              Governance
             </h4>
             <ul className="space-y-2 text-xs">
               <li>
-                <span className="text-slate-300 font-semibold block">UCPMP 2024 Compliance</span>
-                <span className="text-[10px] text-slate-500">§4.2 Inducements Ban Gate</span>
+                <span className="text-slate-300 font-semibold block">UCPMP 2024</span>
               </li>
               <li>
                 <span className="text-slate-300 font-semibold block">CDSCO MDR 2017</span>
-                <span className="text-[10px] text-slate-500">Labeling & Claims Verification</span>
               </li>
               <li>
                 <span className="text-slate-300 font-semibold block">DPDP Act 2023</span>
-                <span className="text-[10px] text-slate-500">HCP Consent Management</span>
-              </li>
-              <li>
-                <Link to="/compliance" className="hover:text-teal-400 transition-colors">
-                  Audit Events Trail
-                </Link>
               </li>
             </ul>
           </div>
-        </div>
-
-        {/* Regulatory Safeguard Notice */}
-        <div className="p-4 rounded-xl bg-navy-900 border border-slate-800 text-[11px] text-slate-400 space-y-1 leading-relaxed">
-          <p className="font-semibold text-slate-300">
-            Enterprise Life Sciences Regulatory Notice:
-          </p>
-          <p>
-            PharmaLead AI is a specialized enterprise commercial intelligence and workflow governance software suite. It provides evidence verification, committee analytics, and promotional review assistance. Statutory certifications and commercial dispatch require qualified human review. Commercial users remain responsible for ensuring institutional compliance with applicable central and state pharmaceutical laws.
-          </p>
         </div>
 
         {/* Copyright Bar */}

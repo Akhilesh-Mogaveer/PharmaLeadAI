@@ -51,17 +51,6 @@ export const ResourceCenterSection: React.FC = () => {
       icon: FileCode,
       accent: 'rgba(6, 182, 212, 0.12)',
     },
-    {
-      id: 'res-playbook-1',
-      title: 'The Hospital Buying Committee Engagement Playbook',
-      category: 'Commercial Strategy',
-      type: 'PDF • 32 Pages',
-      description:
-        'Actionable strategies for aligning Clinical, Biomedical, Finance, and Procurement stakeholders on capital equipment and high-value oncology therapeutics.',
-      badge: 'Commercial Best Practices',
-      icon: BookOpen,
-      accent: 'rgba(16, 185, 129, 0.12)',
-    },
   ];
 
   const handleDownload = (resTitle: string) => {
@@ -107,8 +96,8 @@ export const ResourceCenterSection: React.FC = () => {
           </motion.div>
         )}
 
-        {/* 4 Resource Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+        {/* 3 Resource Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {resources.map((res, idx) => {
             const Icon = res.icon;
             return (

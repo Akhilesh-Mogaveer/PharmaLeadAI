@@ -210,7 +210,7 @@ export const IntelligenceModulesSection: React.FC = () => {
                 onClick={() => navigate('/intent-radar')}
                 className="btn-primary text-xs py-2 px-4 font-bold flex items-center gap-2"
               >
-                <span>Surveil Live Intent Signals</span>
+                <span>Explore Intent Signals</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>

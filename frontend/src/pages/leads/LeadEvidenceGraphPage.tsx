@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { tx } from '@/i18n';
 import { useNavigate, useParams } from 'react-router-dom';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import {
@@ -115,13 +116,13 @@ export const LeadEvidenceGraphPage: React.FC = () => {
         }
 
         pushToast(
-          'Evidence Signal Verified',
-          `Successfully verified ${selectedNode?.label || nodeId} and logged regulatory audit timestamp.`,
+          tx('auto.1ftfiho'),
+          tx('auto.247k92', { v0: selectedNode?.label || nodeId }),
           'success'
         );
       }
     } catch {
-      pushToast('Verification API Failed', 'Could not record verification to backend.', 'error');
+      pushToast(tx('auto.2505mz'), tx('auto.1yne65y'), 'error');
     } finally {
       setIsVerifying(false);
     }
@@ -145,7 +146,7 @@ export const LeadEvidenceGraphPage: React.FC = () => {
         n.details,
       ])
     );
-    pushToast('Evidence Audit Exported', `Generated CSV lineage report for ${activeLead.organizationName}.`);
+    pushToast(tx('auto.1t3713a'), tx('auto.183q1w0', { v0: activeLead.organizationName }));
   };
 
   return (
@@ -157,14 +158,14 @@ export const LeadEvidenceGraphPage: React.FC = () => {
             onClick={() => navigate(`/leads/${activeLead.id}`)}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Lead Dossier
+            <ArrowLeft className="w-3.5 h-3.5" /> {tx('auto.15370j2')}
           </button>
           <span className="text-slate-300 dark:text-slate-700">|</span>
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-teal-600" />
-            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <h1 className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
               {activeLead.organizationName} ({activeLead.id})
-            </span>
+            </h1>
           </div>
         </div>
 
@@ -173,46 +174,31 @@ export const LeadEvidenceGraphPage: React.FC = () => {
           <select
             value={activeLead.id}
             onChange={(e) => navigate(`/leads/${e.target.value}/evidence`)}
-            aria-label="Switch active lead"
+            aria-label={tx('auto.1r4ntux')}
             className="input-field text-xs sm:w-64"
           >
             {leads.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.organizationName} ({l.qualificationScore} pts • {l.priority})
+                {tx('auto.16hyj8m', { v0: l.organizationName, v1: l.qualificationScore, v2: l.priority })}
               </option>
             ))}
           </select>
 
           <button onClick={handleExportCSV} className="btn-secondary text-xs py-1.5">
-            <Download className="w-3.5 h-3.5" /> Export Lineage CSV
+            <Download className="w-3.5 h-3.5" /> {tx('auto.1acciau')}
           </button>
           <button
             onClick={() => {
               navigator.clipboard.writeText(window.location.href);
-              pushToast('Link Copied', 'Shared evidence graph deep link copied to clipboard.');
+              pushToast(tx('auto.1belqer'), tx('auto.117efq'));
             }}
             className="btn-secondary text-xs py-1.5"
-            title="Share Graph"
+            title={tx('auto.16xmsto')}
           >
-            <Share2 className="w-3.5 h-3.5" /> Share
+            <Share2 className="w-3.5 h-3.5" /> {tx('auto.m2bcgo')}
           </button>
         </div>
       </div>
-
-      {/* Mock Adapter Banner when running without live backend */}
-      {isMockFallback && (
-        <div className="p-3 rounded-lg bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-teal-900 dark:text-teal-200">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-teal-600 shrink-0" />
-            <span>
-              <strong>Contract: GET /api/leads/{activeLead.id}/evidence-graph</strong> — Powered by isolated development mock data grounded in Indian life-sciences registries (NABL, CTRI, CDSCO, GeM).
-            </span>
-          </div>
-          <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-teal-200/60 dark:bg-teal-900/60 text-teal-900 dark:text-teal-200 shrink-0">
-            DEVELOPMENT_MOCK_DATA
-          </span>
-        </div>
-      )}
 
       {/* Error state */}
       {errorMessage && (
@@ -222,7 +208,7 @@ export const LeadEvidenceGraphPage: React.FC = () => {
             <span>{errorMessage}</span>
           </div>
           <button onClick={loadGraph} className="btn-secondary text-xs py-1">
-            <RefreshCw className="w-3 h-3" /> Retry Connection
+            <RefreshCw className="w-3 h-3" /> {tx('auto.143v5nv')}
           </button>
         </div>
       )}
@@ -254,8 +240,8 @@ export const LeadEvidenceGraphPage: React.FC = () => {
             conflicts={graphData.conflicts || []}
             onResolveConflict={(confId, claim) => {
               pushToast(
-                'Conflict Resolution Staged',
-                `Recorded preference for Source ${claim}. Will recalculate score on next sync.`
+                tx('auto.h1eh7f'),
+                tx('auto.ltfje2', { v0: claim })
               );
             }}
           />

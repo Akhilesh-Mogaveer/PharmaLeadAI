@@ -1,4 +1,5 @@
 import React from 'react';
+import { tx } from '@/i18n';
 import {
   IntentSignalFilterState,
   SignalCategory,
@@ -47,7 +48,7 @@ export const IntentFilterBar: React.FC<IntentFilterBarProps> = ({
           <input
             value={filters.search}
             onChange={(e) => onChange({ search: e.target.value })}
-            placeholder="Search signals by hospital, tender ref, product line, or excerpt..."
+            placeholder={tx('auto.l4cx6h')}
             className="input-field pl-9 text-xs"
           />
         </div>
@@ -60,7 +61,7 @@ export const IntentFilterBar: React.FC<IntentFilterBarProps> = ({
             onChange={(e) => onChange({ location: e.target.value })}
             className="input-field text-xs sm:w-40"
           >
-            <option value="All">All Cities</option>
+            <option value="All">{tx('auto.zvrkz7')}</option>
             {availableCities.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -77,11 +78,11 @@ export const IntentFilterBar: React.FC<IntentFilterBarProps> = ({
             onChange={(e) => onChange({ status: e.target.value as IntentSignalFilterState['status'] })}
             className="input-field text-xs sm:w-40"
           >
-            <option value="All">All Statuses</option>
-            <option value="Unlinked">Unlinked Signals Only</option>
-            <option value="Linked">Linked to CRM Leads</option>
-            <option value="Verified">Verified Signals Only</option>
-            <option value="Dismissed">Dismissed Signals</option>
+            <option value="All">{tx('auto.18zxnji')}</option>
+            <option value="Unlinked">{tx('auto.apmkw')}</option>
+            <option value="Linked">{tx('auto.l78oya')}</option>
+            <option value="Verified">{tx('auto.3lvszi')}</option>
+            <option value="Dismissed">{tx('auto.31pz6f')}</option>
           </select>
         </div>
 
@@ -93,10 +94,10 @@ export const IntentFilterBar: React.FC<IntentFilterBarProps> = ({
             onChange={(e) => onChange({ urgency: e.target.value as 'All' | SignalUrgency })}
             className="input-field text-xs sm:w-40"
           >
-            <option value="All">All Urgency Tiers</option>
-            <option value="Immediate">Immediate Priority</option>
-            <option value="Near-term (1-3 months)">Near-term (1-3m)</option>
-            <option value="Exploratory">Exploratory</option>
+            <option value="All">{tx('auto.1eyyxl2')}</option>
+            <option value="Immediate">{tx('auto.cdiegi')}</option>
+            <option value="Near-term (1-3 months)">{tx('auto.1ff1pj9')}</option>
+            <option value="Exploratory">{tx('auto.89wvqw')}</option>
           </select>
         </div>
 
@@ -104,9 +105,9 @@ export const IntentFilterBar: React.FC<IntentFilterBarProps> = ({
           <button
             onClick={onReset}
             className="btn-secondary text-xs py-1.5 shrink-0 flex items-center gap-1"
-            title="Reset All Filters"
+            title={tx('auto.g7cr20')}
           >
-            <RotateCcw className="w-3 h-3" /> Reset
+            <RotateCcw className="w-3 h-3" /> {tx('auto.2zps2o')}
           </button>
         )}
       </div>
@@ -114,7 +115,7 @@ export const IntentFilterBar: React.FC<IntentFilterBarProps> = ({
       {/* Category Pills Row */}
       <div className="flex items-center gap-1.5 overflow-x-auto pt-1 border-t border-slate-100 dark:border-slate-800">
         <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1 shrink-0">
-          Signal Category:
+          {tx('auto.n88iun')}
         </span>
         <button
           onClick={() => onChange({ category: 'All' })}
@@ -124,7 +125,7 @@ export const IntentFilterBar: React.FC<IntentFilterBarProps> = ({
               : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
           }`}
         >
-          All Categories
+          {tx('auto.hhybg0')}
         </button>
         {ALL_CATEGORIES.map((cat) => {
           const meta = signalCategoryMeta[cat];

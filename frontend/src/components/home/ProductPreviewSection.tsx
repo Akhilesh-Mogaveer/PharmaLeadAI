@@ -30,7 +30,7 @@ export const ProductPreviewSection: React.FC = () => {
           <div className="space-y-3 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-300 text-xs font-bold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Live Application Showcase</span>
+              <span>Application Showcase</span>
             </div>
 
             <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -38,7 +38,7 @@ export const ProductPreviewSection: React.FC = () => {
             </h2>
 
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-              Inspect actual application modules below. Built with clean, accessible React components, real-time Recharts visualizations, and rigorous data partitioning.
+              Inspect actual application modules below. Built with clean, accessible React components, data-driven Recharts visualizations, and rigorous data partitioning.
             </p>
           </div>
 
@@ -50,7 +50,7 @@ export const ProductPreviewSection: React.FC = () => {
               onClick={() => navigate('/overview')}
               className="btn-primary text-xs py-2 px-4 font-bold flex items-center gap-1.5 shadow-sm"
             >
-              <span>Launch Live Workspace</span>
+              <span>Open the Workspace</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -328,7 +328,7 @@ export const ProductPreviewSection: React.FC = () => {
                     Communication Review Studio (UCPMP 2024 & CDSCO Gate)
                   </h4>
                   <p className="text-xs text-slate-500">
-                    Real-time phrase highlighting with 1-click regulatory corrections.
+                    Inline phrase highlighting with suggested compliant rewording.
                   </p>
                 </div>
                 <button

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import { EvidenceNode } from '@/types/evidenceGraph';
 import {
   EvidenceCategoryBadge,
@@ -42,9 +43,9 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
     return (
       <div className="enterprise-card p-6 flex flex-col items-center justify-center text-center h-full text-slate-400 space-y-3">
         <Sparkles className="w-8 h-8 text-slate-500 stroke-1" />
-        <h4 className="text-sm font-semibold text-slate-300">No Evidence Node Selected</h4>
+        <h4 className="text-sm font-semibold text-slate-300">{tx('auto.1goxqhq')}</h4>
         <p className="text-xs text-slate-500 max-w-xs">
-          Select any connected entity (organization, contact, document or evidence source) on the canvas to audit its verification lineage.
+          {tx('auto.11n8f2b')}
         </p>
       </div>
     );
@@ -86,7 +87,7 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
           <button
             onClick={onClose}
             className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
-            aria-label="Close Inspector"
+            aria-label={tx('auto.1g9ov5m')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -95,15 +96,15 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
         {/* Reliability & Score Contribution */}
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-            <span className="text-slate-400 block text-[10px] uppercase font-semibold">Reliability Tier</span>
+            <span className="text-slate-400 block text-[10px] uppercase font-semibold">{tx('auto.59cb2d')}</span>
             <div className="mt-1">
               <ConfidenceBadge level={node.confidence} />
             </div>
           </div>
           <div className="p-3 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800">
-            <span className="text-teal-700 dark:text-teal-300 block text-[10px] uppercase font-semibold">Score Contribution</span>
+            <span className="text-teal-700 dark:text-teal-300 block text-[10px] uppercase font-semibold">{tx('auto.1ljdbyd')}</span>
             <p className="text-base font-mono font-bold text-teal-800 dark:text-teal-200 mt-0.5">
-              +{node.weight} Points
+              {tx('auto.1ukk0kr', { v0: node.weight })}
             </p>
           </div>
         </div>
@@ -111,7 +112,7 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
         {/* Available Information & Evidentiary Rationale */}
         <div>
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-            Available Evidence Details
+            {tx('auto.14k9ben')}
           </h4>
           <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed bg-slate-50 dark:bg-slate-800/50 p-3 rounded-md border border-slate-100 dark:border-slate-800">
             {node.details}
@@ -121,7 +122,7 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
         {/* Verification Source & Citation Registry */}
         <div className="space-y-2.5 text-xs">
           <div>
-            <span className="text-slate-400 block text-[11px] mb-0.5">Primary Verification Source</span>
+            <span className="text-slate-400 block text-[11px] mb-0.5">{tx('auto.g2rk95')}</span>
             <p className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5 text-teal-600 shrink-0" />
               {node.source}
@@ -130,13 +131,13 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
 
           {node.citationRef && (
             <div>
-              <span className="text-slate-400 block text-[11px] mb-0.5">Evidentiary Citation Ref</span>
+              <span className="text-slate-400 block text-[11px] mb-0.5">{tx('auto.svyjph')}</span>
               <div className="flex items-center justify-between gap-2 p-2 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                 <span className="truncate">{node.citationRef}</span>
                 <button
                   onClick={handleCopyCitation}
                   className="p-1 hover:text-teal-600 text-slate-500 transition-colors"
-                  title="Copy Citation Reference"
+                  title={tx('auto.17o770')}
                 >
                   {copied ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
@@ -148,7 +149,7 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
           <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1 text-[11px]">
             <div className="flex items-center justify-between text-slate-500">
               <span className="flex items-center gap-1">
-                <Clock className="w-3 h-3 text-slate-400" /> Last Updated Date:
+                <Clock className="w-3 h-3 text-slate-400" /> {tx('auto.1b1bjsw')}
               </span>
               <span className="font-mono text-slate-700 dark:text-slate-200 font-medium">
                 {node.timestamp}
@@ -158,7 +159,7 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
             {node.verifiedBy && (
               <div className="flex items-center justify-between text-slate-500 pt-1 border-t border-slate-200 dark:border-slate-700">
                 <span className="flex items-center gap-1">
-                  <UserCheck className="w-3 h-3 text-teal-600" /> Verified Authority:
+                  <UserCheck className="w-3 h-3 text-teal-600" /> {tx('auto.s82x9e')}
                 </span>
                 <span className="font-semibold text-teal-700 dark:text-teal-300 truncate max-w-[170px]">
                   {node.verifiedBy}
@@ -174,18 +175,18 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
         {node.verificationStatus === 'Verified' ? (
           <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Audited & Verified under regulatory standards.</span>
+            <span>{tx('auto.k4wqmt')}</span>
           </div>
         ) : showVerifyModal ? (
           <form onSubmit={handleExecuteVerification} className="space-y-2 p-3 rounded-lg border border-teal-500/50 bg-teal-50/30 dark:bg-teal-950/20 text-xs">
             <h5 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-teal-600" /> Submit Verification to Backend API
+              <ShieldCheck className="w-3.5 h-3.5 text-teal-600" /> {tx('auto.rcbl4h')}
             </h5>
             <p className="text-[11px] text-slate-500">
-              Endpoint: <code>POST /api/leads/:id/evidence/:nodeId/verify</code>
+              {tx('auto.xaahxu')} <code>{tx('auto.1zxyfa')}</code>
             </p>
             <div>
-              <label className="block text-[11px] text-slate-500 mb-0.5">Reviewer Persona / Authority</label>
+              <label className="block text-[11px] text-slate-500 mb-0.5">{tx('auto.1596pee')}</label>
               <input
                 required
                 value={reviewerName}
@@ -194,7 +195,7 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-500 mb-0.5">Verification Audit Note</label>
+              <label className="block text-[11px] text-slate-500 mb-0.5">{tx('auto.1cf5qof')}</label>
               <textarea
                 rows={2}
                 required
@@ -209,14 +210,14 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
                 onClick={() => setShowVerifyModal(false)}
                 className="btn-secondary text-xs py-1"
               >
-                Cancel
+                {tx('auto.ew9em3')}
               </button>
               <button
                 type="submit"
                 disabled={isVerifying}
                 className="btn-teal text-xs py-1 flex items-center gap-1"
               >
-                {isVerifying ? 'Calling API...' : 'Confirm Verification'}
+                {isVerifying ? tx('auto.12pvnrn') : tx('auto.3tms2u')}
               </button>
             </div>
           </form>
@@ -225,7 +226,7 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
             onClick={() => setShowVerifyModal(true)}
             className="btn-teal w-full text-xs py-2 flex items-center justify-center gap-1.5"
           >
-            <ShieldCheck className="w-4 h-4" /> Review & Mark as Verified
+            <ShieldCheck className="w-4 h-4" /> {tx('auto.8gpvn0')}
           </button>
         )}
 
@@ -233,7 +234,7 @@ export const EvidenceNodeInspector: React.FC<EvidenceNodeInspectorProps> = ({
           onClick={onClose}
           className="btn-secondary text-xs py-1.5 w-full"
         >
-          Dismiss Inspector
+          {tx('auto.18b67sa')}
         </button>
       </div>
     </div>

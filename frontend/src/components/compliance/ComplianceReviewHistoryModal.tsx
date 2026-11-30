@@ -1,4 +1,5 @@
 import React from 'react';
+import { tx } from '@/i18n';
 import { ReviewHistoryEntry } from '@/types/complianceGuard';
 import { X, History, CheckCircle2, AlertOctagon, Send, FileEdit, Clock } from 'lucide-react';
 
@@ -31,11 +32,11 @@ export const ComplianceReviewHistoryModal: React.FC<ComplianceReviewHistoryModal
             <div className="flex items-center gap-2">
               <History className="w-5 h-5 text-indigo-600" />
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Draft Audit & Review History
+                {tx('auto.ejms93')}
               </h3>
             </div>
             <p className="text-xs text-slate-500 font-mono mt-0.5">
-              Draft Identifier: {draftId}
+              {tx('auto.186u5hz', { v0: draftId })}
             </p>
           </div>
           <button
@@ -48,7 +49,7 @@ export const ComplianceReviewHistoryModal: React.FC<ComplianceReviewHistoryModal
 
         {history.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-400">
-            No history events recorded yet.
+            {tx('auto.ia881b')}
           </div>
         ) : (
           <div className="space-y-4 border-l-2 border-indigo-200 dark:border-indigo-900 ml-3 pl-4 text-xs py-1">
@@ -84,7 +85,7 @@ export const ComplianceReviewHistoryModal: React.FC<ComplianceReviewHistoryModal
                   <div className="flex items-center gap-2 text-[10px] text-slate-400 pt-0.5">
                     <span>By {entry.actor} ({entry.actorRole})</span>
                     {entry.findingsCount > 0 && (
-                      <span>• {entry.findingsCount} findings noted</span>
+                      <span>{tx('auto.fqxz9l', { v0: entry.findingsCount })}</span>
                     )}
                   </div>
                 </div>
@@ -95,7 +96,7 @@ export const ComplianceReviewHistoryModal: React.FC<ComplianceReviewHistoryModal
 
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
           <button onClick={onClose} className="btn-secondary text-xs">
-            Close
+            {tx('auto.1l0xxoj')}
           </button>
         </div>
       </div>

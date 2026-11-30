@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tx } from '@/i18n';
 import { ComplianceFinding } from '@/types/complianceGuard';
 import {
   ComplianceCategoryBadge,
@@ -64,7 +65,7 @@ export const ComplianceFindingCard: React.FC<ComplianceFindingCardProps> = ({
       {finding.problematicText ? (
         <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs">
           <span className="text-[10px] uppercase font-bold text-rose-800 dark:text-rose-300 block mb-0.5">
-            Flagged Text in Draft:
+            {tx('auto.s36tum')}
           </span>
           <p className="font-mono text-rose-900 dark:text-rose-200 text-xs font-semibold">
             "{finding.problematicText}"
@@ -72,7 +73,7 @@ export const ComplianceFindingCard: React.FC<ComplianceFindingCardProps> = ({
         </div>
       ) : (
         <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300">
-          <span className="font-bold">Missing Content Violation:</span> Mandatory disclaimer clause is absent from the communication body.
+          <span className="font-bold">{tx('auto.163ulhh')}</span> {tx('auto.194ue36')}
         </div>
       )}
 
@@ -89,7 +90,7 @@ export const ComplianceFindingCard: React.FC<ComplianceFindingCardProps> = ({
           <div className="flex items-center justify-between">
             <span className="font-bold text-teal-900 dark:text-teal-300 flex items-center gap-1 text-[11px] uppercase tracking-wider">
               <Wand2 className="w-3.5 h-3.5 text-teal-600" />
-              Suggested Regulatory Fix
+              {tx('auto.wea1pt')}
             </span>
             <button
               type="button"
@@ -99,7 +100,7 @@ export const ComplianceFindingCard: React.FC<ComplianceFindingCardProps> = ({
               }}
               className="btn-teal text-xs py-1 px-2.5 font-semibold flex items-center gap-1 shadow-2xs"
             >
-              <Check className="w-3.5 h-3.5" /> Apply Suggested Fix
+              <Check className="w-3.5 h-3.5" /> {tx('auto.dv6gvn')}
             </button>
           </div>
           <p className="font-mono text-[11px] text-teal-950 dark:text-teal-200 bg-white dark:bg-slate-900 p-2 rounded border border-teal-100 dark:border-teal-900">
@@ -112,16 +113,16 @@ export const ComplianceFindingCard: React.FC<ComplianceFindingCardProps> = ({
       <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
         {finding.status === 'Applied' ? (
           <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 text-xs">
-            <Check className="w-3.5 h-3.5" /> Suggested Correction Applied
+            <Check className="w-3.5 h-3.5" /> {tx('auto.fvvl95')}
           </span>
         ) : finding.status === 'Dismissed' ? (
           <span className="text-slate-400 text-xs italic">
-            Dismissed: {finding.dismissalReason || 'Documented exception'}
+            {tx('auto.ubtj88')} {finding.dismissalReason || tx('auto.hmli20')}
           </span>
         ) : (
           <div className="flex items-center justify-between w-full">
             <span className="text-[11px] text-slate-400">
-              {isCritical ? 'Blocker must be resolved prior to submission' : 'Requires resolution or justification'}
+              {isCritical ? tx('auto.t1diqe') : tx('auto.1aza8bk')}
             </span>
 
             {!dismissing ? (
@@ -134,7 +135,7 @@ export const ComplianceFindingCard: React.FC<ComplianceFindingCardProps> = ({
                   }}
                   className="text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 underline"
                 >
-                  Dismiss with Reason
+                  {tx('auto.2ps4vn')}
                 </button>
               )
             ) : (
@@ -146,7 +147,7 @@ export const ComplianceFindingCard: React.FC<ComplianceFindingCardProps> = ({
                   type="text"
                   value={dismissReason}
                   onChange={(e) => setDismissReason(e.target.value)}
-                  placeholder="Justification note..."
+                  placeholder={tx('auto.1ios2n3')}
                   className="input-field py-0.5 text-xs w-40"
                 />
                 <button
@@ -159,7 +160,7 @@ export const ComplianceFindingCard: React.FC<ComplianceFindingCardProps> = ({
                   }}
                   className="btn-secondary text-[11px] py-0.5 px-2"
                 >
-                  Confirm
+                  {tx('auto.18tbqwf')}
                 </button>
                 <button
                   type="button"

@@ -1,376 +1,424 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
-  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, Clock, Sparkles, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Gauge, Kanban, PieChart, Timer, UserCheck, Wallet } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
-import { computeFunnelMetrics, getAcquisitionTrendSeries } from '@/services/analyticsService';
-import { DemoNoticeBanner } from '@/components/status/Badges';
-import { formatINR } from '@/utils/formatters';
+import { intlLocale } from '@/i18n';
+import {
+  computeFunnelMetrics,
+  computeOpportunityRiskIntelligence,
+  computeRepWorkloadData,
+  computeSourceAttribution,
+} from '@/services/analyticsService';
+import {
+  Card,
+  CardHeader,
+  DataSourceNote,
+  EmptyState,
+  KpiStrip,
+  KpiTile,
+  PageHeader,
+  ProgressBar,
+  SegmentedControl,
+} from '@/components/ui/primitives';
+import { ChartTooltip, LegendDot, axisProps, chartColors, gridStroke } from '@/components/ui/chart';
+import { cn, formatINR } from '@/utils/formatters';
+import { OpportunityStage } from '@/types';
+
+const STAGES: OpportunityStage[] = ['New', 'Qualified', 'Assigned', 'Contacted', 'Meeting Scheduled', 'Negotiation', 'Won', 'Lost'];
+
+const SCORE_BANDS = [
+  { label: '0–39', min: 0, max: 39, color: chartColors.slate, tier: 'nurture' },
+  { label: '40–64', min: 40, max: 64, color: chartColors.amber, tier: 'cold' },
+  { label: '65–79', min: 65, max: 79, color: chartColors.indigo, tier: 'warm' },
+  { label: '80–100', min: 80, max: 100, color: chartColors.teal, tier: 'hot' },
+];
+
+const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
 export const AnalyticsPredictionsPage: React.FC = () => {
-  const { leads, opportunities, representatives, territories } = usePharmaLead();
+  const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
+  const ts = (group: string, v: string) => t(`status.${group}.${v}`, { defaultValue: v });
+  const { leads, opportunities, representatives, territories, tasks, assignmentLogs } = usePharmaLead();
+  const [acqMode, setAcqMode] = useState<'daily' | 'cumulative'>('cumulative');
 
-  const acquisitionSeries = useMemo(() => getAcquisitionTrendSeries('30d'), []);
-  const funnelSeries = useMemo(() => computeFunnelMetrics(leads, opportunities), [leads, opportunities]);
+  /* ---------- Headline metrics ---------- */
+  const open = opportunities.filter((o) => o.stage !== 'Won' && o.stage !== 'Lost');
+  const openLakhs = open.reduce((s, o) => s + o.estimatedValueLakhs, 0);
+  const meanScore = Math.round(leads.reduce((s, l) => s + l.qualificationScore, 0) / Math.max(1, leads.length));
+  const qualified = leads.filter((l) => l.qualificationScore >= 65 && l.status !== 'Duplicate Review');
+  const qualifiedAssigned = qualified.filter((l) => l.assignedRepId);
+  const stalled = open.filter((o) => o.daysInStage >= 14);
+  const totalLoad = representatives.reduce((s, r) => s + r.activeLeads, 0);
+  const totalCap = representatives.reduce((s, r) => s + r.maxCapacity, 0);
 
-  const conversionByEntity = useMemo(() => {
-    const types = [
-      'Multispecialty Hospital',
-      'Diagnostic Laboratory',
-      'Specialty Clinic',
-      'Distributor',
-      'Research Institution',
-      'Pharmacy',
-    ];
-    return types.map((entity) => {
-      const entityLeads = leads.filter((l) => l.entityType === entity);
-      const converted = entityLeads.filter(
-        (l) => l.status === 'Assigned' || l.status === 'Converted'
-      ).length;
-      return {
-        entity: entity.replace('Multispecialty ', '').replace(' Laboratory', ' Lab'),
-        leads: entityLeads.length,
-        progressed: converted,
-      };
-    });
-  }, [leads]);
-
-  const conversionBySource = useMemo(() => {
-    const map: Record<string, { name: string; count: number; avgScore: number }> = {};
+  /* ---------- Lead acquisition from actual capture timestamps ---------- */
+  const acquisition = useMemo(() => {
+    const byDay = new Map<string, { captured: number; qualified: number }>();
     leads.forEach((l) => {
-      const short = l.leadSource.split(' (')[0].replace('Website Technical Inquiry', 'Web Inquiry');
-      if (!map[short]) map[short] = { name: short, count: 0, avgScore: 0 };
-      map[short].count += 1;
-      map[short].avgScore += l.qualificationScore;
+      const day = (l.createdAt || '').slice(0, 10);
+      if (!day) return;
+      const cur = byDay.get(day) || { captured: 0, qualified: 0 };
+      cur.captured += 1;
+      if (l.qualificationScore >= 65) cur.qualified += 1;
+      byDay.set(day, cur);
     });
-    return Object.values(map).map((x) => ({
-      ...x,
-      avgScore: Math.round(x.avgScore / Math.max(1, x.count)),
-    }));
-  }, [leads]);
+    let cumC = 0;
+    let cumQ = 0;
+    return [...byDay.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, v]) => {
+        cumC += v.captured;
+        cumQ += v.qualified;
+        const d = new Date(day + 'T00:00:00');
+        const label = isNaN(d.getTime()) ? day : d.toLocaleDateString(intlLocale(i18n.language), { day: 'numeric', month: 'short' });
+        return {
+          period: label,
+          captured: acqMode === 'cumulative' ? cumC : v.captured,
+          qualified: acqMode === 'cumulative' ? cumQ : v.qualified,
+        };
+      });
+  }, [leads, acqMode, i18n.language]);
 
-  const stageVelocityData = [
-    { stage: 'New → Qualified', avgDays: 1.2 },
-    { stage: 'Qualified → Assigned', avgDays: 0.8 },
-    { stage: 'Assigned → Contacted', avgDays: 2.4 },
-    { stage: 'Contacted → Demo', avgDays: 5.1 },
-    { stage: 'Demo → Negotiation', avgDays: 8.6 },
-    { stage: 'Negotiation → Close', avgDays: 11.4 },
-  ];
+  const funnel = useMemo(
+    () => computeFunnelMetrics(leads, opportunities).map((f) => ({ ...f, label: t(`analytics.funnelStage.${f.stage}`, { defaultValue: f.stage }) })),
+    [leads, opportunities, t]
+  );
+  const sources = useMemo(() => computeSourceAttribution(leads, opportunities), [leads, opportunities]);
+  const workload = useMemo(() => computeRepWorkloadData(representatives), [representatives]);
+  const risks = useMemo(() => computeOpportunityRiskIntelligence(opportunities, leads, tasks), [opportunities, leads, tasks]);
 
-  const ageingBuckets = useMemo(() => {
-    const active = opportunities.filter((o) => o.stage !== 'Won' && o.stage !== 'Lost');
-    return [
-      { bucket: '0–3 Days', count: active.filter((o) => o.daysInStage <= 3).length, fill: '#0D9488' },
-      { bucket: '4–7 Days', count: active.filter((o) => o.daysInStage > 3 && o.daysInStage <= 7).length, fill: '#1E3A6A' },
-      { bucket: '8–13 Days', count: active.filter((o) => o.daysInStage > 7 && o.daysInStage < 14).length, fill: '#6366F1' },
-      { bucket: '≥14 Days (Stalled)', count: active.filter((o) => o.daysInStage >= 14).length, fill: '#D97706' },
-    ];
-  }, [opportunities]);
+  const scoreDistribution = useMemo(
+    () =>
+      SCORE_BANDS.map((b) => ({
+        ...b,
+        count: leads.filter((l) => l.qualificationScore >= b.min && l.qualificationScore <= b.max).length,
+      })),
+    [leads]
+  );
 
-  const totalPipelineLakhs = opportunities
-    .filter((o) => o.stage !== 'Lost')
-    .reduce((s, o) => s + o.estimatedValueLakhs, 0);
+  const stageSeries = useMemo(
+    () =>
+      STAGES.map((stage) => {
+        const items = opportunities.filter((o) => o.stage === stage);
+        return { stage, count: items.length, value: items.reduce((s, o) => s + o.estimatedValueLakhs, 0) };
+      }),
+    [opportunities]
+  );
+
+  const assignmentMix = useMemo(() => {
+    const kinds = ['Approved Recommendation', 'Human Override', 'Escalated to Manager Queue', 'Rejected'] as const;
+    return kinds.map((k) => ({ kind: k, count: assignmentLogs.filter((l) => l.actionType === k).length }));
+  }, [assignmentLogs]);
+  const totalDecisions = assignmentLogs.length;
+  const acceptance = pct(assignmentMix[0].count, totalDecisions);
+
+  const territoryValue = useMemo(
+    () =>
+      territories.map((terr) => {
+        const tLeadIds = new Set(leads.filter((l) => l.territory === terr.name).map((l) => l.id));
+        const value = open
+          .filter((o) => tLeadIds.has(o.leadId) || terr.assignedRepIds.includes(o.assignedRepId))
+          .reduce((s, o) => s + o.estimatedValueLakhs, 0);
+        return { name: terr.name.replace(/\s*\(.*\)/, ''), full: terr.name, value, leads: tLeadIds.size };
+      }),
+    [territories, leads, open]
+  );
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Commercial Analytics & Pipeline Telemetry
-        </h1>
-        <p className="text-sm text-slate-500">
-          Acquisition trends, entity & source conversion, stage cycle times, territory output, and synthetic predictive indicators.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow={t('nav.groups.governance')}
+        title={t('analytics.title')}
+        subtitle={
+          <>
+            {t('analytics.subtitle')} <DataSourceNote className="align-middle" />
+          </>
+        }
+      />
 
-      <DemoNoticeBanner message="Analytics Contract: GET /api/analytics/overview — Displays live aggregations from seeded frontend records alongside synthetic cycle-time benchmarks." />
+      <KpiStrip>
+        <KpiTile icon={Wallet} label={t('analytics.kpi.pipeline')} value={formatINR(openLakhs)} context={t('analytics.kpi.pipelineCtx', { count: open.length })} onClick={() => navigate('/opportunities')} />
+        <KpiTile icon={Gauge} label={t('analytics.kpi.meanScore')} value={`${meanScore}`} context={t('analytics.kpi.meanScoreCtx', { count: leads.length })} />
+        <KpiTile icon={PieChart} label={t('analytics.kpi.rate')} value={`${pct(qualified.length, leads.length)}%`} context={t('analytics.kpi.rateCtx', { n: qualified.length, total: leads.length })} onClick={() => navigate('/leads')} />
+        <KpiTile
+          icon={UserCheck}
+          label={t('analytics.kpi.coverage')}
+          value={`${pct(qualifiedAssigned.length, qualified.length)}%`}
+          context={t('analytics.kpi.coverageCtx', { n: qualifiedAssigned.length, total: qualified.length })}
+          tone={qualifiedAssigned.length < qualified.length ? 'attention' : 'positive'}
+          onClick={() => navigate('/assignment')}
+        />
+        <KpiTile
+          icon={Timer}
+          label={t('analytics.kpi.stalled')}
+          value={stalled.length}
+          context={t('analytics.kpi.stalledCtx')}
+          tone={stalled.length ? 'attention' : 'positive'}
+          onClick={() => navigate('/opportunities')}
+        />
+        <KpiTile icon={Kanban} label={t('analytics.kpi.utilisation')} value={`${pct(totalLoad, totalCap)}%`} context={t('analytics.kpi.utilisationCtx', { n: totalLoad, total: totalCap })} onClick={() => navigate('/territories')} />
+      </KpiStrip>
 
-      {/* Summary KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="enterprise-card p-4">
-          <span className="text-xs text-slate-500">Total Pipeline Value (Illustrative)</span>
-          <p className="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-1">
-            {formatINR(totalPipelineLakhs)}
-          </p>
-          <p className="text-[11px] text-teal-600 mt-1">Across {opportunities.length} tracked opportunities</p>
-        </div>
-        <div className="enterprise-card p-4">
-          <span className="text-xs text-slate-500">Avg Lead-to-Opportunity Time</span>
-          <p className="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-1">2.0 Days</p>
-          <p className="text-[11px] text-teal-600 mt-1">Down from 5.4 days manual baseline (synthetic)</p>
-        </div>
-        <div className="enterprise-card p-4">
-          <span className="text-xs text-slate-500">Mean Qualification Score</span>
-          <p className="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-1">
-            {Math.round(leads.reduce((s, l) => s + l.qualificationScore, 0) / Math.max(1, leads.length))}/100
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1">Weighted across {leads.length} institutional leads</p>
-        </div>
-        <div className="enterprise-card p-4">
-          <span className="text-xs text-slate-500">Opportunities Aged ≥14 Days</span>
-          <p className="text-2xl font-bold font-mono text-amber-600 mt-1">
-            {opportunities.filter((o) => o.daysInStage >= 14 && o.stage !== 'Won' && o.stage !== 'Lost').length}
-          </p>
-          <p className="text-[11px] text-amber-700 mt-1">Flagged for SLA escalation</p>
-        </div>
-      </div>
-
-      {/* Row 1: Acquisition + Funnel */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="enterprise-card p-5">
-          <h2 className="text-sm font-semibold mb-1">Lead Acquisition & Assignment Trajectory</h2>
-          <p className="text-xs text-slate-500 mb-3">30-day synthetic commercial intake curve</p>
-          <div className="h-60">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={acquisitionSeries} margin={{ top: 6, right: 12, left: -18, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Area type="monotone" dataKey="captured" name="Captured" stroke="#1E3A6A" fill="#1E3A6A" fillOpacity={0.14} />
-                <Area type="monotone" dataKey="qualified" name="Qualified" stroke="#0D9488" fill="#0D9488" fillOpacity={0.2} />
-              </AreaChart>
-            </ResponsiveContainer>
+      {/* Acquisition + funnel */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <Card>
+          <CardHeader
+            title={t('analytics.acquisition.title')}
+            description={t('analytics.acquisition.desc')}
+            action={
+              <SegmentedControl
+                ariaLabel={t('analytics.acquisition.title')}
+                value={acqMode}
+                onChange={setAcqMode}
+                options={[
+                  { value: 'cumulative', label: t('analytics.acquisition.cumulative') },
+                  { value: 'daily', label: t('analytics.acquisition.daily') },
+                ]}
+              />
+            }
+          />
+          <div className="px-5 flex gap-4">
+            <LegendDot color={chartColors.navy} label={t('analytics.acquisition.captured')} />
+            <LegendDot color={chartColors.teal} label={t('analytics.acquisition.qualified')} />
           </div>
-        </div>
+          <div className="h-64 px-2 pb-4 pt-2">
+            {acquisition.length === 0 ? (
+              <EmptyState compact title={t('analytics.acquisition.empty')} />
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={acquisition} margin={{ top: 8, right: 16, left: -16, bottom: 0 }} barGap={4}>
+                  <CartesianGrid stroke={gridStroke} vertical={false} />
+                  <XAxis dataKey="period" {...axisProps} />
+                  <YAxis allowDecimals={false} {...axisProps} />
+                  <Tooltip cursor={{ fill: 'rgba(131,145,167,0.08)' }} content={<ChartTooltip />} />
+                  <Bar dataKey="captured" name={t('analytics.acquisition.captured')} fill={chartColors.navy} radius={[3, 3, 0, 0]} maxBarSize={28} />
+                  <Bar dataKey="qualified" name={t('analytics.acquisition.qualified')} fill={chartColors.teal} radius={[3, 3, 0, 0]} maxBarSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </Card>
 
-        <div className="enterprise-card p-5">
-          <h2 className="text-sm font-semibold mb-1">Lead Conversion Funnel</h2>
-          <p className="text-xs text-slate-500 mb-3">Progression from capture to closed-won agreements</p>
-          <div className="h-60">
+        <Card>
+          <CardHeader title={t('analytics.funnel.title')} description={t('analytics.funnel.desc')} />
+          <div className="h-[17.5rem] px-2 pb-4">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={funnelSeries} layout="vertical" margin={{ top: 4, right: 18, left: 24, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis dataKey="stage" type="category" width={118} tick={{ fontSize: 11, fill: '#475569' }} />
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                <Bar dataKey="count" name="Records" radius={[0, 4, 4, 0]}>
-                  {funnelSeries.map((e, i) => (
+              <BarChart data={funnel} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 0 }}>
+                <CartesianGrid stroke={gridStroke} horizontal={false} />
+                <XAxis type="number" allowDecimals={false} {...axisProps} />
+                <YAxis dataKey="label" type="category" width={140} {...axisProps} />
+                <Tooltip cursor={{ fill: 'rgba(131,145,167,0.08)' }} content={<ChartTooltip />} />
+                <Bar dataKey="count" name={t('analytics.funnel.leads')} radius={[0, 4, 4, 0]} maxBarSize={26}>
+                  {funnel.map((e, i) => (
                     <Cell key={i} fill={e.fill} />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </Card>
       </div>
 
-      {/* Row 2: Conversion by Entity, Conversion by Source, Stage Velocity & Ageing */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="enterprise-card p-5">
-          <h2 className="text-sm font-semibold mb-1">Conversion by Entity Type</h2>
-          <p className="text-xs text-slate-500 mb-3">Institutional segment responsiveness</p>
-          <div className="h-56">
+      {/* Qualification distribution, assignment efficiency, pipeline by stage */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <Card>
+          <CardHeader title={t('analytics.distribution.title')} description={t('analytics.distribution.desc')} />
+          <ul className="px-5 pb-5 space-y-3">
+            {scoreDistribution.map((b) => (
+              <li key={b.label}>
+                <div className="flex items-center justify-between text-label mb-1">
+                  <span className="text-ink">
+                    {b.label} <span className="text-ink-secondary font-normal">· {t(`analytics.distribution.${b.tier}`)}</span>
+                  </span>
+                  <span className="tabular-nums text-ink">{b.count}</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-surface-subtle overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-[width] duration-500"
+                    style={{ width: `${pct(b.count, leads.length)}%`, backgroundColor: b.color }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card>
+          <CardHeader title={t('analytics.assignment.title')} description={t('analytics.assignment.desc', { count: totalDecisions })} />
+          <div className="px-5 pb-5">
+            <p className="metric-value">{acceptance}%</p>
+            <p className="meta-text mt-1">{t('analytics.assignment.accepted')}</p>
+            <ul className="mt-4 space-y-2">
+              {assignmentMix.map((m) => (
+                <li key={m.kind} className="flex items-center justify-between gap-3 text-label">
+                  <span className="text-ink-secondary font-normal">{ts('assignmentAction', m.kind)}</span>
+                  <span className="tabular-nums text-ink">{m.count}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title={t('analytics.stages.title')} description={t('analytics.stages.desc')} />
+          <ul className="px-5 pb-5 space-y-1.5">
+            {stageSeries.map((s) => (
+              <li key={s.stage} className={cn('grid grid-cols-[7.5rem_1fr_auto] items-center gap-2', !s.count && 'opacity-50')}>
+                <span className="text-label text-ink truncate">{ts('stage', s.stage)}</span>
+                <ProgressBar
+                  value={s.value}
+                  max={Math.max(1, ...stageSeries.map((x) => x.value))}
+                  tone={s.stage === 'Won' ? 'success' : s.stage === 'Lost' ? 'danger' : 'teal'}
+                  label={`${s.stage} value`}
+                />
+                <span className="text-meta tabular-nums text-ink-secondary w-16 text-right">{s.count ? formatINR(s.value) : '—'}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      {/* Workload + territory */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <Card>
+          <CardHeader title={t('analytics.workload.title')} description={t('analytics.workload.desc')} />
+          <div className="px-5 flex gap-4">
+            <LegendDot color={chartColors.teal} label={t('analytics.workload.active')} />
+            <LegendDot color="#D7DEE8" label={t('analytics.workload.spare')} />
+          </div>
+          <div className="h-60 px-2 pb-4 pt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={conversionByEntity} margin={{ top: 6, right: 8, left: -20, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="entity" tick={{ fontSize: 10, fill: '#64748B' }} angle={-18} textAnchor="end" interval={0} />
-                <YAxis tick={{ fontSize: 10, fill: '#64748B' }} />
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                <Bar dataKey="leads" name="Captured" fill="#1E3A6A" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="progressed" name="Assigned / Won" fill="#0D9488" radius={[3, 3, 0, 0]} />
+              <BarChart data={workload} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 0 }}>
+                <CartesianGrid stroke={gridStroke} horizontal={false} />
+                <XAxis type="number" allowDecimals={false} {...axisProps} />
+                <YAxis dataKey="name" type="category" width={92} {...axisProps} />
+                <Tooltip cursor={{ fill: 'rgba(131,145,167,0.08)' }} content={<ChartTooltip />} />
+                <Bar dataKey="activeLeads" name={t('analytics.workload.active')} stackId="w" fill={chartColors.teal} maxBarSize={22} />
+                <Bar dataKey="spareCapacity" name={t('analytics.workload.spare')} stackId="w" fill="#D7DEE8" radius={[0, 4, 4, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </Card>
 
-        <div className="enterprise-card p-5">
-          <h2 className="text-sm font-semibold mb-1">Average Time in Each Stage (Days)</h2>
-          <p className="text-xs text-slate-500 mb-3">Cycle velocity across commercial stages</p>
-          <div className="h-56">
+        <Card>
+          <CardHeader title={t('analytics.territory.title')} description={t('analytics.territory.desc')} />
+          <div className="h-[17.25rem] px-2 pb-4">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stageVelocityData} layout="vertical" margin={{ top: 4, right: 16, left: 26, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 10, fill: '#64748B' }} />
-                <YAxis dataKey="stage" type="category" width={118} tick={{ fontSize: 10, fill: '#475569' }} />
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                <Bar dataKey="avgDays" name="Avg Days" fill="#4F46E5" radius={[0, 4, 4, 0]} />
+              <BarChart data={territoryValue} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
+                <CartesianGrid stroke={gridStroke} vertical={false} />
+                <XAxis dataKey="name" {...axisProps} interval={0} />
+                <YAxis {...axisProps} />
+                <Tooltip
+                  cursor={{ fill: 'rgba(131,145,167,0.08)' }}
+                  content={<ChartTooltip format={(v) => formatINR(Number(v))} />}
+                />
+                <Bar dataKey="value" name={t('analytics.territory.value')} fill={chartColors.navy} radius={[4, 4, 0, 0]} maxBarSize={48} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
-
-        <div className="enterprise-card p-5">
-          <h2 className="text-sm font-semibold mb-1">Opportunity Ageing Distribution</h2>
-          <p className="text-xs text-slate-500 mb-3">Open pipeline dwell-time buckets</p>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={ageingBuckets} margin={{ top: 6, right: 8, left: -20, bottom: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="bucket" tick={{ fontSize: 10, fill: '#64748B' }} interval={0} angle={-12} textAnchor="end" />
-                <YAxis tick={{ fontSize: 10, fill: '#64748B' }} />
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                <Bar dataKey="count" name="Open Deals" radius={[3, 3, 0, 0]}>
-                  {ageingBuckets.map((b, i) => (
-                    <Cell key={i} fill={b.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        </Card>
       </div>
 
-      {/* Territory & Representative Performance Summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="enterprise-card p-5">
-          <h2 className="text-sm font-semibold mb-3 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-teal-600" /> Territory Pipeline & Coverage Performance
-          </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b text-[11px] uppercase text-slate-500">
-                <tr>
-                  <th className="py-2">Territory</th>
-                  <th className="py-2">Leads</th>
-                  <th className="py-2">Pipeline</th>
-                  <th className="py-2">Source Quality</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {territories.slice(0, 5).map((t) => (
-                  <tr key={t.id}>
-                    <td className="py-2.5 font-medium">{t.name}</td>
-                    <td className="py-2.5 font-mono">{t.activeLeadsCount}</td>
-                    <td className="py-2.5 font-mono font-semibold text-teal-700 dark:text-teal-400">
-                      {formatINR(t.pipelineValueLakhs)}
-                    </td>
-                    <td className="py-2.5 font-mono">{t.targetCoveragePct}% target</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="enterprise-card p-5">
-          <h2 className="text-sm font-semibold mb-3 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-indigo-600" /> Representative SLA & Conversion Leaderboard
-          </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b text-[11px] uppercase text-slate-500">
-                <tr>
-                  <th className="py-2">Specialist</th>
-                  <th className="py-2">Source Mix</th>
-                  <th className="py-2">Win Rate</th>
-                  <th className="py-2">Avg SLA</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {representatives.slice(0, 5).map((r, i) => (
-                  <tr key={r.id}>
-                    <td className="py-2.5 font-medium">
-                      {r.name} <span className="text-slate-400">({r.city})</span>
-                    </td>
-                    <td className="py-2.5 text-slate-500">
-                      {conversionBySource[i % conversionBySource.length]?.name || 'Demo Req'}
-                    </td>
-                    <td className="py-2.5 font-mono font-semibold text-teal-700 dark:text-teal-400">
-                      {r.conversionRatePct}%
-                    </td>
-                    <td className="py-2.5 font-mono">{r.avgResponseHours}h</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* SEPARATE PREDICTIVE INTELLIGENCE SECTION — EXPLICITLY LABELLED */}
-      <div className="enterprise-card p-5 border-2 border-dashed border-indigo-300 dark:border-indigo-800 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-indigo-600" />
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                Predictive Conversion & Slippage Intelligence
-              </h2>
-              <p className="text-xs text-slate-500">
-                Heuristic deal propensity & risk classification preview
-              </p>
-            </div>
-          </div>
-
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-            Demonstration data — model not connected.
-          </span>
-        </div>
-
-        <p className="text-xs text-slate-600 dark:text-slate-300">
-          The propensity percentages below are deterministic rule-derived synthetic estimates for UI demonstration—not outputs of a trained machine-learning model. Prediction Timestamp:{' '}
-          <span className="font-mono">2026-11-30 13:00 IST</span> • Model Status:{' '}
-          <span className="font-mono font-semibold text-amber-700 dark:text-amber-400">
-            OFFLINE_MOCK_HEURISTIC
-          </span>
-        </p>
-
+      {/* Lead source performance */}
+      <Card className="overflow-hidden">
+        <CardHeader title={t('analytics.sources.title')} description={t('analytics.sources.desc')} />
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] uppercase text-slate-500">
+          <table className="data-table min-w-[620px]">
+            <thead>
               <tr>
-                <th className="py-2.5 px-3">Opportunity</th>
-                <th className="py-2.5 px-3">Illustrative Conversion Propensity</th>
-                <th className="py-2.5 px-3">Slippage Risk Classification</th>
-                <th className="py-2.5 px-3">Primary Influencing Heuristic Factors</th>
+                <th scope="col" className="pl-5">{t('analytics.sources.colSource')}</th>
+                <th scope="col" className="text-right">{t('analytics.sources.colLeads')}</th>
+                <th scope="col" className="text-right">{t('analytics.sources.colOpps')}</th>
+                <th scope="col" className="text-right">{t('analytics.sources.colConv')}</th>
+                <th scope="col" className="text-right pr-5">{t('analytics.sources.colValue')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {opportunities
-                .filter((o) => o.stage !== 'Won' && o.stage !== 'Lost')
-                .slice(0, 5)
-                .map((opp) => {
-                  const highRisk = opp.daysInStage >= 14;
-                  return (
-                    <tr key={opp.id}>
-                      <td className="py-3 px-3">
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          {opp.organizationName} ({opp.id})
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          Stage: {opp.stage} • {formatINR(opp.estimatedValueLakhs)}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 font-mono font-bold text-indigo-700 dark:text-indigo-400">
-                        {opp.winProbabilityIllustrative}% (Illustrative)
-                      </td>
-                      <td className="py-3 px-3">
-                        <span
-                          className={`px-2 py-0.5 rounded border font-semibold text-[11px] ${
-                            highRisk
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : 'bg-teal-50 text-teal-700 border-teal-200'
-                          }`}
-                        >
-                          {highRisk ? 'High Slippage Risk' : 'Low / On-Track'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
-                        {highRisk
-                          ? `Dwell time ${opp.daysInStage} days in ${opp.stage}; rep workload ≥90%`
-                          : `Lead score ${opp.leadScore}/100 + verified stakeholder demo scheduled`}
-                      </td>
-                    </tr>
-                  );
-                })}
+            <tbody>
+              {sources.map((s) => (
+                <tr key={s.source} className="cursor-pointer" onClick={() => navigate(`/leads?source=${encodeURIComponent(s.source)}`)}>
+                  <td className="pl-5 font-medium">{ts('source', s.source)}</td>
+                  <td className="text-right">{s.leads}</td>
+                  <td className="text-right">{s.opportunities}</td>
+                  <td className="text-right">{pct(s.opportunities, s.leads)}%</td>
+                  <td className="text-right pr-5">{s.valueLakhs ? formatINR(s.valueLakhs) : '—'}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
+
+      {/* Risk */}
+      <Card className="overflow-hidden">
+        <CardHeader
+          icon={AlertTriangle}
+          title={t('analytics.risk.title')}
+          description={
+            <DataSourceNote kind="rule-based">{t('analytics.risk.desc')}</DataSourceNote>
+          }
+        />
+        {risks.length === 0 ? (
+          <EmptyState compact title={t('analytics.risk.empty')} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table min-w-[760px]">
+              <thead>
+                <tr>
+                  <th scope="col" className="pl-5">{t('analytics.risk.colOpp')}</th>
+                  <th scope="col">{t('analytics.risk.colRisk')}</th>
+                  <th scope="col">{t('analytics.risk.colSignals')}</th>
+                  <th scope="col" className="text-right">{t('analytics.risk.colWin')}</th>
+                  <th scope="col" className="pr-5">{t('analytics.risk.colAction')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {risks.map((r) => {
+                  const opp = opportunities.find((o) => o.id === r.opportunityId);
+                  return (
+                    <tr key={r.opportunityId} className="cursor-pointer align-top" onClick={() => navigate(`/opportunities?oppId=${r.opportunityId}`)}>
+                      <td className="pl-5">
+                        <p className="font-medium text-ink">{r.organizationName}</p>
+                        <p className="text-meta text-ink-secondary">
+                          <span className="font-mono">{r.opportunityId}</span> · {ts('stage', r.stage)} · {formatINR(r.valueLakhs)}
+                        </p>
+                      </td>
+                      <td>
+                        <span className={r.riskLevel === 'High' ? 'badge-danger' : r.riskLevel === 'Medium' ? 'badge-warning' : 'badge-success'}>
+                          {ts('risk', r.riskLevel)}
+                        </span>
+                      </td>
+                      <td>
+                        <ul className="space-y-0.5">
+                          {r.supportingSignals.map((s) => (
+                            <li key={s} className="text-meta text-ink-secondary">{s}</li>
+                          ))}
+                        </ul>
+                      </td>
+                      <td className="text-right tabular-nums">{opp ? `${opp.winProbabilityIllustrative}%` : '—'}</td>
+                      <td className="pr-5 text-meta text-ink-secondary max-w-[280px]">{r.recommendedAction}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="px-5 py-3 border-t border-line text-meta text-ink-secondary">
+          {t('analytics.risk.footnote')}
+        </p>
+      </Card>
     </div>
   );
 };

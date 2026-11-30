@@ -1,4 +1,5 @@
 import React from 'react';
+import { tx } from '@/i18n';
 import {
   Building2,
   Stethoscope,
@@ -22,63 +23,63 @@ export const categoryMeta: Record<
   { label: string; icon: React.FC<{ className?: string }>; color: string; border: string; bg: string }
 > = {
   institution: {
-    label: 'Hospital Entity',
+    get label() { return tx('auto.1pfciu6'); },
     icon: Building2,
     color: 'text-teal-700 dark:text-teal-300',
     border: 'border-teal-300 dark:border-teal-700',
     bg: 'bg-teal-50 dark:bg-teal-950/70',
   },
   therapeutic: {
-    label: 'Therapeutic Specialty',
+    get label() { return tx('auto.12viijj'); },
     icon: Stethoscope,
     color: 'text-indigo-700 dark:text-indigo-300',
     border: 'border-indigo-300 dark:border-indigo-700',
     bg: 'bg-indigo-50 dark:bg-indigo-950/70',
   },
   product: {
-    label: 'Target Product',
+    get label() { return tx('auto.vc1y2v'); },
     icon: Dna,
     color: 'text-cyan-700 dark:text-cyan-300',
     border: 'border-cyan-300 dark:border-cyan-700',
     bg: 'bg-cyan-50 dark:bg-cyan-950/70',
   },
   clinical_trial: {
-    label: 'Clinical Trial',
+    get label() { return tx('auto.1eg8g3w'); },
     icon: FlaskConical,
     color: 'text-purple-700 dark:text-purple-300',
     border: 'border-purple-300 dark:border-purple-700',
     bg: 'bg-purple-50 dark:bg-purple-950/70',
   },
   regulatory_license: {
-    label: 'Accreditation & License',
+    get label() { return tx('auto.k41les'); },
     icon: Award,
     color: 'text-emerald-700 dark:text-emerald-300',
     border: 'border-emerald-300 dark:border-emerald-700',
     bg: 'bg-emerald-50 dark:bg-emerald-950/70',
   },
   tender: {
-    label: 'Tender / EOI',
+    get label() { return tx('auto.f51mot'); },
     icon: FileText,
     color: 'text-amber-700 dark:text-amber-300',
     border: 'border-amber-300 dark:border-amber-700',
     bg: 'bg-amber-50 dark:bg-amber-950/70',
   },
   procurement: {
-    label: 'Procurement Window',
+    get label() { return tx('auto.1u51orj'); },
     icon: ShoppingBag,
     color: 'text-blue-700 dark:text-blue-300',
     border: 'border-blue-300 dark:border-blue-700',
     bg: 'bg-blue-50 dark:bg-blue-950/70',
   },
   stakeholder: {
-    label: 'Clinical Stakeholder',
+    get label() { return tx('auto.p6khs'); },
     icon: UserCheck,
     color: 'text-rose-700 dark:text-rose-300',
     border: 'border-rose-300 dark:border-rose-700',
     bg: 'bg-rose-50 dark:bg-rose-950/70',
   },
   consent: {
-    label: 'UCPMP Consent Gate',
+    get label() { return tx('auto.ptfnqj'); },
     icon: ShieldCheck,
     color: 'text-emerald-700 dark:text-emerald-300',
     border: 'border-emerald-300 dark:border-emerald-700',
@@ -130,7 +131,7 @@ export const VerificationBadge: React.FC<{ status: VerificationStatus }> = ({ st
 
   return (
     <span className={`inline-flex items-center font-mono font-semibold px-2 py-0.5 rounded text-[10px] border ${s.bg} ${s.border} ${s.text}`}>
-      ● {status}
+      ● {tx(`status.verification.${status}`, { defaultValue: status })}
     </span>
   );
 };
@@ -145,7 +146,7 @@ export const ConfidenceBadge: React.FC<{ level: ConfidenceLevel }> = ({ level })
 
   return (
     <span className={`px-2 py-0.5 rounded text-[10px] font-semibold font-mono border ${color}`}>
-      Confidence: {level}
+      {tx('auto.vhmtwp', { v0: level })}
     </span>
   );
 };
