@@ -375,6 +375,7 @@ def get_lead(
     return api_response(lead)
 
 
+@router.put("/{lead_id}")
 @router.patch("/{lead_id}")
 def update_lead(
     lead_id: str,
