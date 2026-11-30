@@ -1,0 +1,13 @@
+# Optional runtime / integration dependencies for PharmaLeadAI Member 4
+# Core modules, pure-Python optimizer fallback, analytics, simulation, and unittest suite
+# run with Python standard library alone (verified on Python 3.15.2).
+#
+# For real Google OR-Tools CP-SAT and FastAPI TestClient verification, use Python 3.11 or 3.12
+# inside an isolated virtual environment (.venv).
+
+ortools>=9.9,<9.13
+fastapi>=0.110.0
+pydantic>=2.6.0
+httpx>=0.27.0
+uvicorn>=0.29.0
+pytest>=8.0.0

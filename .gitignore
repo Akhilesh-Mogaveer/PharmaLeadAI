@@ -8,3 +8,11 @@ __pycache__/
 .venv/
 .DS_Store
 Thumbs.db
+# Python virtual environments
+.venv/
+assignment_analytics/.venv/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
