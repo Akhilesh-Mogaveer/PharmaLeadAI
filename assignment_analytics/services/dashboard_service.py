@@ -1,20 +1,24 @@
-"""Unified dashboard data service layer compatible with PharmaLeadAI REST contracts."""
+"""Unified dashboard data service backed by managers and optional SQLite DatabaseStore."""
 
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence
 
 from ..analytics.opportunity_analytics import OpportunityAnalytics
 from ..assignment.assignment_engine import AssignmentEngine, AssignmentWeights
 from ..conflict_detection.conflict_detector import ConflictDetector
 from ..integration.adapters import (
+    adapt_activity_payload,
     adapt_lead_payload,
     adapt_opportunity_payload,
     adapt_representative_payload,
+    adapt_task_payload,
     to_frontend_lead,
     to_frontend_representative,
 )
 from ..leads.lead import Lead
 from ..leads.lead_manager import LeadManager
 from ..optimization.ortools_optimizer import AssignmentOptimizer
+from ..persistence.database import DatabaseStore
 from ..representatives.representative import Representative
 from ..representatives.representative_manager import RepresentativeManager
 from ..simulation.scenario_simulator import ScenarioSimulator, SimulationScenario
@@ -41,7 +45,7 @@ def parse_assignment_weights(raw: Optional[Dict[str, Any]]) -> Optional[Assignme
 
 
 class DashboardService:
-    """Facade coordinating leads, reps, opportunities, assignment, optimization, conflicts, analytics, and simulation."""
+    """Facade coordinating DB-backed or in-memory CRM entities, assignment, risk, analytics, and simulation."""
 
     def __init__(
         self,
@@ -53,17 +57,115 @@ class DashboardService:
         analytics: Optional[OpportunityAnalytics] = None,
         simulator: Optional[ScenarioSimulator] = None,
         opportunities: Optional[Sequence[Dict[str, Any]]] = None,
+        db_path: Optional[str] = None,
+        db_store: Optional[DatabaseStore] = None,
     ) -> None:
+        self.db_store: Optional[DatabaseStore] = db_store or (
+            DatabaseStore(db_path) if db_path else None
+        )
         self.lead_manager = lead_manager or LeadManager()
         self.representative_manager = representative_manager or RepresentativeManager()
         self.assignment_engine = assignment_engine or AssignmentEngine()
         self.conflict_detector = conflict_detector or ConflictDetector()
-        self.optimizer = optimizer or AssignmentOptimizer(assignment_engine=self.assignment_engine)
-        self.analytics = analytics or OpportunityAnalytics(assignment_engine=self.assignment_engine)
+        self.optimizer = optimizer or AssignmentOptimizer(
+            assignment_engine=self.assignment_engine
+        )
+        self.analytics = analytics or OpportunityAnalytics(
+            assignment_engine=self.assignment_engine
+        )
         self.simulator = simulator or ScenarioSimulator()
+
         self._opportunities: Dict[str, Dict[str, Any]] = {}
+        self._tasks: Dict[str, Dict[str, Any]] = {}
+        self._activities: List[Dict[str, Any]] = []
+        self._assignment_logs: List[Dict[str, Any]] = []
+
+        if self.db_store is not None:
+            self._hydrate_from_db()
+
         if opportunities:
             self.set_opportunities(opportunities)
+
+    def _hydrate_from_db(self) -> None:
+        """Load persisted records from SQLite into active managers when initialized."""
+        assert self.db_store is not None
+        for rep in self.db_store.load_representatives():
+            if self.representative_manager.get_representative(rep.representative_id) is None:
+                self.representative_manager.add_representative(rep)
+        for lead in self.db_store.load_leads():
+            if self.lead_manager.get_lead(lead.lead_id) is None:
+                self.lead_manager.add_lead(lead)
+        for opp in self.db_store.load_opportunities():
+            self._opportunities[opp["opportunity_id"]] = opp
+        for task in self.db_store.load_tasks():
+            self._tasks[task["task_id"]] = task
+        self._activities = self.db_store.load_activity_events()
+        self._assignment_logs = self.db_store.load_assignment_logs()
+
+    def _current_leads(self) -> List[Lead]:
+        if self.db_store is not None:
+            return self.db_store.load_leads()
+        return self.lead_manager.get_all_leads()
+
+    def _current_reps(self) -> List[Representative]:
+        if self.db_store is not None:
+            return self.db_store.load_representatives()
+        return self.representative_manager.get_all_representatives()
+
+    def _current_opportunities(self) -> List[Dict[str, Any]]:
+        if self.db_store is not None:
+            return self.db_store.load_opportunities()
+        return list(self._opportunities.values())
+
+    def _current_tasks(self) -> List[Dict[str, Any]]:
+        if self.db_store is not None:
+            return self.db_store.load_tasks()
+        return list(self._tasks.values())
+
+    def _current_activities(self) -> List[Dict[str, Any]]:
+        if self.db_store is not None:
+            return self.db_store.load_activity_events()
+        return list(self._activities)
+
+    def _sync_db_lead(self, lead: Lead) -> None:
+        if self.db_store is not None:
+            self.db_store.save_lead(lead)
+
+    def _sync_db_rep(self, rep: Representative) -> None:
+        if self.db_store is not None:
+            self.db_store.save_representative(rep)
+
+    def _record_assignment_log(
+        self,
+        lead: Lead,
+        recommended_rep_id: Optional[str],
+        recommended_rep_name: str,
+        final_rep_id: Optional[str],
+        final_rep_name: str,
+        action_type: str,
+        reason: str,
+        actor: str,
+        match_score: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        log_entry = {
+            "id": f"ASN-{len(self._assignment_logs) + 101}",
+            "leadId": lead.lead_id,
+            "lead_id": lead.lead_id,
+            "organizationName": lead.customer_name,
+            "recommended_rep_id": recommended_rep_id,
+            "recommendedRepName": recommended_rep_name,
+            "final_rep_id": final_rep_id,
+            "finalRepName": final_rep_name,
+            "actionType": action_type,
+            "reason": reason,
+            "actor": actor,
+            "match_score": match_score,
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
+        }
+        self._assignment_logs.insert(0, log_entry)
+        if self.db_store is not None:
+            self.db_store.save_assignment_log(log_entry)
+        return log_entry
 
     # ------------------------------------------------------------------
     # Lead Endpoints (GET/POST /api/leads, GET/PUT /api/leads/{id})
@@ -75,6 +177,8 @@ class DashboardService:
         priority: Optional[str] = None,
         assignment_status: Optional[str] = None,
     ) -> Dict[str, Any]:
+        if self.db_store is not None:
+            self._hydrate_from_db()
         leads = self.lead_manager.list_leads(
             territory=territory,
             product=product,
@@ -90,9 +194,12 @@ class DashboardService:
     def create_lead(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         lead = adapt_lead_payload(payload)
         self.lead_manager.add_lead(lead)
+        self._sync_db_lead(lead)
         return to_frontend_lead(lead)
 
     def get_lead(self, lead_id: str) -> Dict[str, Any]:
+        if self.db_store is not None:
+            self._hydrate_from_db()
         lead = self.lead_manager.get_lead(lead_id)
         if lead is None:
             raise KeyError(f"Lead '{lead_id}' not found.")
@@ -100,6 +207,7 @@ class DashboardService:
 
     def update_lead(self, lead_id: str, updates: Dict[str, Any]) -> Dict[str, Any]:
         lead = self.lead_manager.update_lead(lead_id, **updates)
+        self._sync_db_lead(lead)
         return to_frontend_lead(lead)
 
     # ------------------------------------------------------------------
@@ -116,9 +224,12 @@ class DashboardService:
                 f"Duplicate representative ID '{rep.representative_id}' already exists."
             )
         self.representative_manager.add_representative(rep)
+        self._sync_db_rep(rep)
         return self._serialize_rep(rep)
 
     def list_representatives(self, only_available: bool = False) -> Dict[str, Any]:
+        if self.db_store is not None:
+            self._hydrate_from_db()
         reps = (
             self.representative_manager.get_available_representatives()
             if only_available
@@ -130,6 +241,8 @@ class DashboardService:
         }
 
     def get_representative(self, representative_id: str) -> Dict[str, Any]:
+        if self.db_store is not None:
+            self._hydrate_from_db()
         rep = self.representative_manager.get_representative(representative_id)
         if rep is None:
             raise KeyError(f"Representative '{representative_id}' not found.")
@@ -151,10 +264,11 @@ class DashboardService:
         rep = self.representative_manager.update_representative(
             representative_id, **normalized_updates
         )
+        self._sync_db_rep(rep)
         return self._serialize_rep(rep)
 
     # ------------------------------------------------------------------
-    # Opportunity Endpoints (GET/POST /api/opportunities)
+    # Opportunity, Task & Activity Endpoints
     # ------------------------------------------------------------------
     def set_opportunities(self, opportunities: Sequence[Dict[str, Any]]) -> None:
         self._opportunities = {}
@@ -167,17 +281,52 @@ class DashboardService:
         if opp_id in self._opportunities:
             raise ValueError(f"Duplicate opportunity ID '{opp_id}' already exists.")
         self._opportunities[opp_id] = opp
+        if self.db_store is not None:
+            self.db_store.save_opportunity(opp)
         return dict(opp)
 
     def list_opportunities(self) -> Dict[str, Any]:
-        items = list(self._opportunities.values())
-        return {
-            "count": len(items),
-            "items": items,
-        }
+        items = self._current_opportunities()
+        return {"count": len(items), "items": items}
+
+    def add_task(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        task = adapt_task_payload(payload)
+        task_id = task["task_id"]
+        if task_id in self._tasks:
+            raise ValueError(f"Duplicate task ID '{task_id}' already exists.")
+        self._tasks[task_id] = task
+        if self.db_store is not None:
+            self.db_store.save_task(task)
+        return dict(task)
+
+    def update_task(self, task_id: str, updates: Dict[str, Any]) -> Dict[str, Any]:
+        existing = self._tasks.get(task_id)
+        if existing is None:
+            raise KeyError(f"Task '{task_id}' not found.")
+        merged = {**existing, **updates, "task_id": task_id, "id": task_id}
+        validated = adapt_task_payload(merged)
+        self._tasks[task_id] = validated
+        if self.db_store is not None:
+            self.db_store.save_task(validated)
+        return dict(validated)
+
+    def list_tasks(self) -> Dict[str, Any]:
+        items = self._current_tasks()
+        return {"count": len(items), "items": items}
+
+    def add_activity(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        event = adapt_activity_payload(payload)
+        self._activities.insert(0, event)
+        if self.db_store is not None:
+            self.db_store.save_activity_event(event)
+        return dict(event)
+
+    def list_activities(self) -> Dict[str, Any]:
+        items = self._current_activities()
+        return {"count": len(items), "items": items}
 
     # ------------------------------------------------------------------
-    # Assignment Endpoints (POST /api/assignments/recommend, approve, batch)
+    # Assignment, Eligibility Validation & Manager Approval Endpoints
     # ------------------------------------------------------------------
     def recommend_assignments(
         self,
@@ -228,6 +377,9 @@ class DashboardService:
         representative_id: Optional[str] = None,
         auto_select: bool = False,
         weights: Optional[Dict[str, Any]] = None,
+        actor: str = "Sales Manager",
+        allow_override: bool = False,
+        override_reason: Optional[str] = None,
     ) -> Dict[str, Any]:
         lead = self.lead_manager.get_lead(lead_id)
         if lead is None:
@@ -238,10 +390,37 @@ class DashboardService:
             )
 
         reps = self.representative_manager.get_all_representatives()
+        parsed_weights = parse_assignment_weights(weights)
+        top_candidate = self.assignment_engine.select_best_representative(
+            lead, reps, weights=parsed_weights
+        )
+
         if auto_select or not representative_id:
             decision = self.assignment_engine.assign_lead(
-                lead, reps, commit=True, weights=parse_assignment_weights(weights)
+                lead, reps, commit=True, weights=parsed_weights
             )
+            if decision.assigned and decision.selected_rep_id:
+                selected_rep = self.representative_manager.get_representative(
+                    decision.selected_rep_id
+                )
+                self._sync_db_lead(lead)
+                if selected_rep is not None:
+                    self._sync_db_rep(selected_rep)
+                self._record_assignment_log(
+                    lead=lead,
+                    recommended_rep_id=top_candidate.representative_id
+                    if top_candidate
+                    else None,
+                    recommended_rep_name=top_candidate.representative_name
+                    if top_candidate
+                    else "None",
+                    final_rep_id=decision.selected_rep_id,
+                    final_rep_name=decision.selected_rep_name or decision.selected_rep_id,
+                    action_type="Approved Recommendation",
+                    reason=decision.explanation,
+                    actor=actor,
+                    match_score=decision.match_score,
+                )
             return decision.to_dict()
 
         rep = self.representative_manager.get_representative(representative_id)
@@ -255,25 +434,119 @@ class DashboardService:
             )
 
         ev = self.assignment_engine.evaluate_candidate(
-            lead, rep, weights=parse_assignment_weights(weights)
+            lead, rep, weights=parsed_weights
         )
+        if not ev.eligible and not allow_override:
+            raise ValueError(
+                f"Representative '{representative_id}' failed eligibility constraints: "
+                + "; ".join(ev.constraint_failures)
+                + ". Pass allow_override=True with an override_reason for manager override."
+            )
+        if allow_override and (not override_reason or not str(override_reason).strip()):
+            raise ValueError("override_reason is required when allow_override=True.")
+
         lead.assign_to(rep.representative_id)
         rep.active_workload += 1
+        self._sync_db_lead(lead)
+        self._sync_db_rep(rep)
+
+        action_type = (
+            "Human Override"
+            if (allow_override or (top_candidate and top_candidate.representative_id != rep.representative_id))
+            else "Approved Recommendation"
+        )
+        reason_text = (
+            str(override_reason).strip()
+            if override_reason
+            else (
+                f"Manager approved {rep.name} ({rep.representative_id}) with match score {ev.total_score}/100."
+            )
+        )
+        log_entry = self._record_assignment_log(
+            lead=lead,
+            recommended_rep_id=top_candidate.representative_id if top_candidate else None,
+            recommended_rep_name=top_candidate.representative_name
+            if top_candidate
+            else "None",
+            final_rep_id=rep.representative_id,
+            final_rep_name=rep.name,
+            action_type=action_type,
+            reason=reason_text,
+            actor=actor,
+            match_score=ev.total_score,
+        )
 
         return {
             "lead_id": lead.lead_id,
             "assigned": True,
             "status": "assigned",
+            "action_type": action_type,
+            "eligibility_verified": ev.eligible,
+            "constraint_warnings": ev.constraint_failures,
             "selected_rep_id": rep.representative_id,
             "selected_rep_name": rep.name,
             "match_score": ev.total_score,
             "breakdown": ev.breakdown,
             "reasons": ev.reasons,
+            "decision_log": log_entry,
             "explanation": (
-                f"Approved assignment of {lead.lead_id} to {rep.name} "
+                f"{action_type} of {lead.lead_id} to {rep.name} "
                 f"({rep.representative_id}) with match score {ev.total_score}/100."
             ),
         }
+
+    def escalate_assignment(
+        self, lead_id: str, reason: str, actor: str = "Sales Manager"
+    ) -> Dict[str, Any]:
+        lead = self.lead_manager.get_lead(lead_id)
+        if lead is None:
+            raise KeyError(f"Lead '{lead_id}' not found.")
+        if not reason or not reason.strip():
+            raise ValueError("Escalation reason is required.")
+        if not lead.is_assigned():
+            lead.update(assignment_status="Escalated")
+            self._sync_db_lead(lead)
+        return self._record_assignment_log(
+            lead=lead,
+            recommended_rep_id=None,
+            recommended_rep_name="Territory Escalation",
+            final_rep_id=None,
+            final_rep_name="Regional Manager Queue",
+            action_type="Escalated to Manager Queue",
+            reason=reason.strip(),
+            actor=actor,
+        )
+
+    def reject_recommendation(
+        self,
+        lead_id: str,
+        recommended_rep_name: str,
+        reason: str,
+        actor: str = "Sales Manager",
+    ) -> Dict[str, Any]:
+        lead = self.lead_manager.get_lead(lead_id)
+        if lead is None:
+            raise KeyError(f"Lead '{lead_id}' not found.")
+        if not reason or not reason.strip():
+            raise ValueError("Rejection reason is required.")
+        return self._record_assignment_log(
+            lead=lead,
+            recommended_rep_id=None,
+            recommended_rep_name=recommended_rep_name or "Recommended Rep",
+            final_rep_id=None,
+            final_rep_name="Unassigned (Rejected)",
+            action_type="Rejected",
+            reason=reason.strip(),
+            actor=actor,
+        )
+
+    def list_assignment_logs(self) -> Dict[str, Any]:
+        items = (
+            self.db_store.load_assignment_logs()
+            if self.db_store is not None
+            else list(self._assignment_logs)
+        )
+        return {"count": len(items), "items": items}
 
     def batch_assign(
         self,
@@ -288,12 +561,18 @@ class DashboardService:
         else:
             target_leads = all_leads
         reps = self.representative_manager.get_all_representatives()
-        return self.assignment_engine.assign_batch(
+        result = self.assignment_engine.assign_batch(
             target_leads,
             reps,
             commit=commit,
             weights=parse_assignment_weights(weights),
         )
+        if commit and self.db_store is not None:
+            for lead in target_leads:
+                self._sync_db_lead(lead)
+            for rep in reps:
+                self._sync_db_rep(rep)
+        return result
 
     # ------------------------------------------------------------------
     # Optimization & Conflict Endpoints
@@ -314,30 +593,53 @@ class DashboardService:
 
         reps = self.representative_manager.get_all_representatives()
         parsed_weights = parse_assignment_weights(weights)
-        return self.optimizer.optimize_assignments(
+        result = self.optimizer.optimize_assignments(
             target_leads,
             reps,
             commit=commit,
             force_fallback=force_fallback,
             weights=parsed_weights,
         )
+        if commit and self.db_store is not None:
+            for lead in target_leads:
+                self._sync_db_lead(lead)
+            for rep in reps:
+                self._sync_db_rep(rep)
+        return result
 
     def get_conflict_report(
         self, proposed_assignments: Optional[Sequence[Dict[str, str]]] = None
     ) -> Dict[str, Any]:
-        leads = self.lead_manager.get_all_leads()
-        reps = self.representative_manager.get_all_representatives()
+        leads = self._current_leads()
+        reps = self._current_reps()
         return self.conflict_detector.detect_conflicts(
             leads, reps, proposed_assignments=proposed_assignments
         )
 
     # ------------------------------------------------------------------
-    # Analytics Endpoint (GET /api/analytics/overview)
+    # Analytics & Risk Endpoints (GET /api/analytics/overview & /risk)
     # ------------------------------------------------------------------
-    def get_analytics_overview(self) -> Dict[str, Any]:
-        leads = self.lead_manager.get_all_leads()
-        reps = self.representative_manager.get_all_representatives()
-        opportunities = list(self._opportunities.values())
+    def get_opportunity_risk_report(
+        self, reference_date: Optional[str] = None
+    ) -> Dict[str, Any]:
+        opportunities = self._current_opportunities()
+        tasks = self._current_tasks()
+        activities = self._current_activities()
+        return self.analytics.risk_analyzer.analyze(
+            opportunities,
+            follow_up_tasks=tasks,
+            activity_events=activities,
+            reference_date=reference_date,
+        )
+
+    def get_analytics_overview(
+        self, reference_date: Optional[str] = None
+    ) -> Dict[str, Any]:
+        leads = self._current_leads()
+        reps = self._current_reps()
+        opportunities = self._current_opportunities()
+        tasks = self._current_tasks()
+        activities = self._current_activities()
         decisions = [
             d.to_dict() for d in self.assignment_engine.assignment_history if d.assigned
         ]
@@ -346,10 +648,16 @@ class DashboardService:
             reps,
             assignment_decisions=decisions or None,
             opportunities=opportunities or None,
+            follow_up_tasks=tasks or None,
+            activity_events=activities or None,
+            reference_date=reference_date,
         )
         report["conflicts"] = self.conflict_detector.detect_conflicts(leads, reps)
+        report["data_source"] = (
+            "sqlite_database" if self.db_store is not None else "in_memory_managers"
+        )
 
-        # Build frontend-compatible analytics structures from real records only
+        # Frontend-compatible analytics structures derived strictly from actual records
         opp_pipe = report["opportunity_pipeline"]
         scored_leads = [
             lead.qualification_score
@@ -365,23 +673,20 @@ class DashboardService:
             "assignedLeads": report["summary"]["assigned_leads"],
             "unassignedLeads": report["summary"]["unassigned_leads"],
             "totalPipelineLakhs": opp_pipe["total_active_pipeline_value"],
+            "openPipelineLakhs": opp_pipe["open_pipeline_value"],
+            "wonRevenueLakhs": opp_pipe["won_value"],
             "totalOpportunities": opp_pipe["total_opportunities"],
             "meanQualificationScore": mean_qual_score,
             "stalledOpportunitiesCount": opp_pipe["stalled_count"],
+            "highRiskOpportunitiesCount": report["opportunity_risk_analysis"][
+                "high_or_critical_count"
+            ],
         }
 
-        qualified_count = sum(
-            1
-            for lead in leads
-            if lead.qualification_score is not None and lead.qualification_score >= 65
-        )
+        qualified_count = report["lead_funnel"]["qualified_count"]
         report["funnelMetrics"] = [
             {"stage": "Captured Leads", "count": len(leads), "fill": "#1E3A6A"},
-            {
-                "stage": "Qualified (≥65)",
-                "count": qualified_count,
-                "fill": "#0D9488",
-            },
+            {"stage": "Qualified (≥65)", "count": qualified_count, "fill": "#0D9488"},
             {
                 "stage": "Rep Assigned",
                 "count": report["summary"]["assigned_leads"],
@@ -392,11 +697,7 @@ class DashboardService:
                 "count": opp_pipe["active_pipeline_count"],
                 "fill": "#4F46E5",
             },
-            {
-                "stage": "Closed Won",
-                "count": opp_pipe["won_count"],
-                "fill": "#059669",
-            },
+            {"stage": "Closed Won", "count": opp_pipe["won_count"], "fill": "#059669"},
         ]
 
         report["repWorkloadData"] = [
@@ -421,7 +722,8 @@ class DashboardService:
         entity_counts: Dict[str, Dict[str, Any]] = {}
         for lead in leads:
             bucket = entity_counts.setdefault(
-                lead.customer_type, {"entity": lead.customer_type, "leads": 0, "progressed": 0}
+                lead.customer_type,
+                {"entity": lead.customer_type, "leads": 0, "progressed": 0},
             )
             bucket["leads"] += 1
             if lead.is_assigned() or lead.assignment_status == "Converted":
@@ -459,6 +761,9 @@ class DashboardService:
                 "avgResponseHours": item["reported_avg_response_hours"],
                 "assignedLeadsCount": item["assigned_leads_count"],
                 "averageMatchScore": item["average_match_score"],
+                "activePipelineValue": item["active_pipeline_value"],
+                "wonDealsCount": item["won_deals_count"],
+                "overdueTasksCount": item["overdue_tasks_count"],
             }
             for item in report["representative_performance"]
         ]
@@ -487,9 +792,22 @@ class DashboardService:
             include_already_assigned=bool(payload.get("include_already_assigned", False)),
         )
         return self.simulator.run_scenario(
-            self.lead_manager.get_all_leads(),
-            self.representative_manager.get_all_representatives(),
+            self._current_leads(),
+            self._current_reps(),
             scenario,
+        )
+
+    def compare_current_vs_proposed(self, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        body = payload or {}
+        return self.simulator.compare_current_vs_proposed(
+            self._current_leads(),
+            self._current_reps(),
+            strategy=body.get("strategy", "optimized"),
+            reallocate_all=bool(body.get("reallocate_all", True)),
+            capacity_overrides=body.get("capacity_overrides"),
+            workload_overrides=body.get("workload_overrides"),
+            availability_overrides=body.get("availability_overrides"),
+            strict_territory=bool(body.get("strict_territory", True)),
         )
 
     def compare_scenarios(
@@ -516,7 +834,7 @@ class DashboardService:
             ]
 
         return self.simulator.compare_scenarios(
-            self.lead_manager.get_all_leads(),
-            self.representative_manager.get_all_representatives(),
+            self._current_leads(),
+            self._current_reps(),
             scenarios=scenarios,
         )

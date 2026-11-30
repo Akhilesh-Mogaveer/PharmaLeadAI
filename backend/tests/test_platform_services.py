@@ -81,3 +81,41 @@ def test_22_predictions_risk_flags_scenarios_and_swagger_docs(client):
     openapi = client.get("/openapi.json")
     assert openapi.status_code == 200
     assert "/api/v1/leads" in openapi.json()["paths"]
+
+
+def test_23_api_and_apiv1_dual_route_unification(client):
+    """Verify Stage 2 backend route unification: both /api and /api/v1 routes resolve identically."""
+    # Health checks
+    h1 = client.get("/health")
+    assert h1.status_code == 200
+    assert h1.json()["success"] is True
+
+    h2 = client.get("/api/health")
+    assert h2.status_code == 200
+    assert h2.json()["success"] is True
+
+    # OpenAPI schema check
+    openapi = client.get("/openapi.json").json()
+    paths = openapi["paths"]
+
+    # Verify both /api/v1 and /api routes are registered
+    assert "/api/v1/leads" in paths
+    assert "/api/leads" in paths
+    assert "/api/v1/assignments/recommend" in paths
+    assert "/api/assignments/recommend" in paths
+    assert "/api/v1/opportunities" in paths
+    assert "/api/opportunities" in paths
+    assert "/api/v1/representatives" in paths
+    assert "/api/representatives" in paths
+    assert "/api/v1/territories" in paths
+    assert "/api/territories" in paths
+
+    # Functional call check with authenticated user
+    mgr = _register_and_login(client, "dual_mgr@pharmalead-test.in", "Sales Manager")
+    res_v1 = client.get("/api/v1/leads", headers=mgr["headers"])
+    res_api = client.get("/api/leads", headers=mgr["headers"])
+    assert res_v1.status_code == 200
+    assert res_api.status_code == 200
+    assert res_v1.json()["success"] is True
+    assert res_api.json()["success"] is True
+

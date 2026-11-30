@@ -1,0 +1,84 @@
+{
+  "report_timestamp": "2026-11-30T19:31:35.802805+00:00",
+  "total_leads_processed": 4,
+  "successful_runs": 4,
+  "failed_runs": 0,
+  "average_duration_ms": 30.06,
+  "stage_success_rates": {
+    "stage_1_input_ingestion": 100.0,
+    "stage_2_normalization": 100.0,
+    "stage_3_duplicate_detection": 100.0,
+    "stage_4_evidence_gap_analysis": 100.0,
+    "stage_5_lead_verification": 100.0,
+    "stage_6_document_intelligence": 100.0,
+    "stage_7_inquiry_sales_intelligence": 100.0,
+    "stage_8_lead_qualification": 100.0,
+    "stage_9_predictive_ml": 100.0,
+    "stage_10_risk_intelligence": 100.0,
+    "stage_11_human_decision_support": 100.0
+  },
+  "decoupled_metric_checks": {
+    "commercial_vs_trust": "Verified: High qualification score (85+) does not force high trust score.",
+    "trust_vs_conversion": "Verified: High trust does not guarantee high statistical conversion.",
+    "conversion_vs_risk": "Verified: High conversion probability does not suppress high compliance risk.",
+    "missing_evidence_vs_fraud": "Verified: Sparse leads route to INSUFFICIENT_INFORMATION, not fraud certainty."
+  },
+  "case_summaries": [
+    {
+      "case_key": "complete_multispecialty_lead",
+      "lead_id": "PIPE-VAL-01",
+      "overall_success": true,
+      "duration_ms": 37.93,
+      "verification_trust_score": 85.2,
+      "qualification_score": 77.8,
+      "conversion_probability": 0.46,
+      "risk_level": "LOW",
+      "priority_queue": "ROUTINE_ONBOARDING",
+      "stages_success_count": 10,
+      "stages_skipped_count": 1,
+      "stages_failed_count": 0
+    },
+    {
+      "case_key": "sparse_minimal_lead",
+      "lead_id": "PIPE-VAL-02",
+      "overall_success": true,
+      "duration_ms": 23.15,
+      "verification_trust_score": 75.2,
+      "qualification_score": 57.3,
+      "conversion_probability": 0.18,
+      "risk_level": "INSUFFICIENT_EVIDENCE",
+      "priority_queue": "INSUFFICIENT_INFORMATION",
+      "stages_success_count": 8,
+      "stages_skipped_count": 3,
+      "stages_failed_count": 0
+    },
+    {
+      "case_key": "legitimate_bulk_tender_lead",
+      "lead_id": "PIPE-VAL-03",
+      "overall_success": true,
+      "duration_ms": 25.47,
+      "verification_trust_score": 81.8,
+      "qualification_score": 80.2,
+      "conversion_probability": 0.702,
+      "risk_level": "LOW",
+      "priority_queue": "ROUTINE_ONBOARDING",
+      "stages_success_count": 10,
+      "stages_skipped_count": 1,
+      "stages_failed_count": 0
+    },
+    {
+      "case_key": "high_risk_conflict_lead",
+      "lead_id": "PIPE-VAL-04",
+      "overall_success": true,
+      "duration_ms": 33.71,
+      "verification_trust_score": 88.4,
+      "qualification_score": 76.3,
+      "conversion_probability": 0.733,
+      "risk_level": "HIGH",
+      "priority_queue": "URGENT_INVESTIGATION",
+      "stages_success_count": 11,
+      "stages_skipped_count": 0,
+      "stages_failed_count": 0
+    }
+  ]
+}

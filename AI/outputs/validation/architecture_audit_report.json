@@ -1,0 +1,154 @@
+{
+  "total_phases_evaluated": 8,
+  "audit_timestamp": "2026-11-30T19:31:35.589419+00:00",
+  "summary_counts": {
+    "CRITICAL": 0,
+    "HIGH": 0,
+    "MEDIUM": 1,
+    "LOW": 2,
+    "INFORMATIONAL": 4
+  },
+  "findings": [
+    {
+      "finding_id": "ARCH-001",
+      "phase": "Cross-Phase (Phase 6 vs Phase 8)",
+      "category": "Schema Field Consistency",
+      "severity": "MEDIUM",
+      "summary": "Synonymous budget field names across ML feature builder and risk assessment.",
+      "technical_details": "Phase 6 synthetic generator and ML dataset use `budget_inr`, whereas Phase 8 ProcurementRecord and risk service use `estimated_budget_inr`. Although FeatureBuilder handles both via fallback, unified pipeline schemas must maintain explicit field aliasing.",
+      "impact": "Low risk of KeyError during unadapted cross-module data passing.",
+      "recommendation": "Enforce Pydantic aliases (`budget_inr` and `estimated_budget_inr`) in unified pipeline schemas."
+    },
+    {
+      "finding_id": "ARCH-002",
+      "phase": "Phase 2, 3, 6, 8",
+      "category": "Architectural Invariant",
+      "severity": "INFORMATIONAL",
+      "summary": "Strict separation of commercial opportunity, verification trust, conversion probability, and risk.",
+      "technical_details": "Audit verified that Phase 8 risk scoring engine does not penalize commercial qualification score and Phase 2 does not alter compliance queues. The 4 scores remain mathematically independent.",
+      "impact": "Positive: Prevents conflating high commercial value with clean regulatory standing.",
+      "recommendation": "Maintain independent score displays on all dashboard views and compliance queues."
+    },
+    {
+      "finding_id": "ARCH-003",
+      "phase": "Phase 1, Phase 8",
+      "category": "Data Provenance & Semantics",
+      "severity": "INFORMATIONAL",
+      "summary": "Consistent distinction between missing documentation and material contradictions.",
+      "technical_details": "Phase 1 evidence gap analysis tags missing optional fields as informational gaps. Phase 8 tags missing registration details as `MISSING_EVIDENCE` leading to `INSUFFICIENT_INFORMATION` queue, strictly distinguishing them from `CONTRADICTORY` evidence.",
+      "impact": "Positive: Prevents false fraud accusations against new businesses with sparse initial submissions.",
+      "recommendation": "Continue enforcing separate `MISSING_EVIDENCE` and `CONTRADICTORY` enums."
+    },
+    {
+      "finding_id": "ARCH-004",
+      "phase": "Phase 4",
+      "category": "Error Handling & Resilience",
+      "severity": "LOW",
+      "summary": "LayoutLM model loading requires HuggingFace weights or PyTorch GPU environment.",
+      "technical_details": "Phase 4 provides rule-based and regex document parsers as fallbacks when LayoutLM model weights are not locally initialized. Unhandled model load exceptions could cascade if not wrapped.",
+      "impact": "Document extraction on non-GPU environments relies on heuristic OCR parser.",
+      "recommendation": "Ensure pipeline orchestrator isolates Phase 4 deep learning inference in try-except blocks with clean fallback."
+    },
+    {
+      "finding_id": "ARCH-005",
+      "phase": "Phase 1 vs Phase 8",
+      "category": "Duplicate Processing & Scope",
+      "severity": "INFORMATIONAL",
+      "summary": "Deduplication in Phase 1 and Entity Relationship Detection in Phase 8 serve distinct purposes.",
+      "technical_details": "Phase 1 deduplication flags records for CRM merge considerations (exact and fuzzy name/phone matches). Phase 8 relationship detector actively avoids automated merging to preserve separate legal identities when evaluating potential shared-broker front networks.",
+      "impact": "Complementary functionality without code duplication or conflicting data mutations.",
+      "recommendation": "Preserve strict separation between CRM lead deduplication and fraud entity link detection."
+    },
+    {
+      "finding_id": "ARCH-006",
+      "phase": "Phase 8",
+      "category": "Model Reliability",
+      "severity": "LOW",
+      "summary": "Isolation Forest anomaly threshold sensitivity to training sample scale.",
+      "technical_details": "Unsupervised Isolation Forest fits contamination factor = 0.05. In very small sample regimes (< 50 leads), heuristic context mitigation dominates the anomaly classification.",
+      "impact": "Tenders and bulk orders rely primarily on heuristic mitigation rules when historical transaction volume is low.",
+      "recommendation": "Require minimum baseline sample size (N >= 100) before relying on Isolation Forest statistical scores."
+    },
+    {
+      "finding_id": "ARCH-007",
+      "phase": "Phase 7",
+      "category": "Governance & Continuous Learning",
+      "severity": "INFORMATIONAL",
+      "summary": "Automated model promotion is strictly disabled; requires human-in-the-loop sign-off.",
+      "technical_details": "Phase 7 retraining manager produces `PROMOTION_RECOMMENDED` recommendations but requires explicit human MLOps engineer approval to promote candidate models to champion status.",
+      "impact": "Guarantees protection against automated deployment of degraded or poisoned models.",
+      "recommendation": "Enforce dual-key approval in future backend model deployment workflows."
+    }
+  ],
+  "module_dependency_graph": {
+    "Phase_1_Lead_Intelligence": [],
+    "Phase_2_Lead_Qualification": [
+      "Phase_1_Lead_Intelligence"
+    ],
+    "Phase_3_Lead_Verification": [
+      "Phase_1_Lead_Intelligence"
+    ],
+    "Phase_4_Document_Intelligence": [
+      "Phase_1_Lead_Intelligence"
+    ],
+    "Phase_5_Inquiry_Sales_Intelligence": [
+      "Phase_1_Lead_Intelligence"
+    ],
+    "Phase_6_Predictive_ML": [
+      "Phase_1_Lead_Intelligence",
+      "Phase_2_Lead_Qualification",
+      "Phase_3_Lead_Verification"
+    ],
+    "Phase_7_Model_Monitoring": [
+      "Phase_6_Predictive_ML"
+    ],
+    "Phase_8_Pharma_Risk_Intelligence": [
+      "Phase_1_Lead_Intelligence",
+      "Phase_2_Lead_Qualification",
+      "Phase_3_Lead_Verification",
+      "Phase_6_Predictive_ML"
+    ]
+  },
+  "schema_compatibility_matrix": {
+    "Phase_1_to_Phase_2": {
+      "compatible": true,
+      "required_fields": [
+        "organization_type",
+        "purchase_intent"
+      ]
+    },
+    "Phase_1_to_Phase_3": {
+      "compatible": true,
+      "required_fields": [
+        "phone",
+        "email",
+        "address"
+      ]
+    },
+    "Phase_1_3_to_Phase_6": {
+      "compatible": true,
+      "features_required": 12
+    },
+    "Phases_all_to_Phase_8": {
+      "compatible": true,
+      "decoupled_scores_required": 3
+    }
+  },
+  "confidence_scale_audit": {
+    "Phase_1_Validation": "Confidence [0.0 - 1.0] on email/phone syntax and domain checks.",
+    "Phase_2_Qualification": "Score [0.0 - 100.0] arithmetic weighted commercial readiness.",
+    "Phase_3_Verification": "Trust Score [0.0 - 100.0] representing data authenticity.",
+    "Phase_4_Document_Extraction": "Token confidence [0.0 - 1.0] from LayoutLM / OCR logits.",
+    "Phase_5_NLP_Intent": "Confidence [0.0 - 1.0] on extracted intent and urgency classifications.",
+    "Phase_6_Predictive_ML": "Calibrated probability [0.0 - 1.0] from GradientBoostingClassifier.",
+    "Phase_7_Model_Monitoring": "P-values [0.0 - 1.0] from KS and Chi-square tests; PSI values [0.0 - inf).",
+    "Phase_8_Risk_Intelligence": "Dimensional risk scores [0.0 - 100.0] and anomaly scores [0.0 - 1.0]."
+  },
+  "decoupled_metric_status": {
+    "Commercial_Score": "Phase 2 qualification score [0-100] measures business opportunity only.",
+    "Verification_Trust": "Phase 3 verification trust score [0-100] measures data integrity only.",
+    "Conversion_Probability": "Phase 6 ML probability [0.0-1.0] measures statistical likelihood only.",
+    "Compliance_Risk": "Phase 8 risk rating (LOW/MOD/HIGH/SPARSE) measures regulatory & fraud risk only."
+  },
+  "verdict": "PASSED_WITH_OBSERVATIONS"
+}

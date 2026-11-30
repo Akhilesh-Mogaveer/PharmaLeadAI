@@ -122,6 +122,7 @@ def list_lead_scores(
     return api_response(scores, meta={"total": len(scores)})
 
 
+@router.get("/{lead_id}/score")
 @router.get("/{lead_id}/qualification/latest")
 def get_latest_qualification(
     lead_id: str,

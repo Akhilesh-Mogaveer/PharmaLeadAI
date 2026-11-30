@@ -36,9 +36,12 @@ app.add_middleware(
 
 register_exception_handlers(app)
 app.include_router(api_router, prefix=settings.API_V1_STR)
+# Mount identical router at /api to support frontend apiContracts without breaking /api/v1
+app.include_router(api_router, prefix="/api")
 
 
 @app.get("/health", tags=["Health"])
+@app.get("/api/health", tags=["Health"])
 def health_check(db: Session = Depends(get_db)):
     db.execute(text("SELECT 1"))
     return {

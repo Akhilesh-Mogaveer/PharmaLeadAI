@@ -1,4 +1,4 @@
-"""Non-mutating scenario simulation for PharmaLeadAI lead assignment."""
+"""Non-mutating scenario simulation comparing current vs proposed lead allocation."""
 
 import copy
 from dataclasses import dataclass, field
@@ -28,9 +28,40 @@ class SimulationScenario:
 
 
 class ScenarioSimulator:
-    """Simulates assignment strategies and capacity/workload/availability changes without mutating originals."""
+    """Simulates assignment strategies and compares current vs proposed allocations without mutating originals."""
 
     SUPPORTED_STRATEGIES = {"greedy", "optimized", "balanced_capacity"}
+
+    @staticmethod
+    def _score_allocation_snapshot(
+        leads: Sequence[Lead],
+        representatives: Sequence[Representative],
+        engine: AssignmentEngine,
+    ) -> Dict[str, Any]:
+        """Compute allocation counts, scores, and fairness for a given (leads, reps) snapshot."""
+        rep_map = {rep.representative_id: rep for rep in representatives}
+        lead_assignments: Dict[str, Optional[str]] = {}
+        scores: List[float] = []
+        for lead in leads:
+            lead_assignments[lead.lead_id] = lead.assigned_rep_id
+            if lead.assigned_rep_id and lead.assigned_rep_id in rep_map:
+                ev = engine.evaluate_candidate(lead, rep_map[lead.assigned_rep_id])
+                scores.append(ev.total_score)
+
+        assigned_count = sum(1 for lead in leads if lead.is_assigned())
+        unassigned_count = len(leads) - assigned_count
+        total_score = round(sum(scores), 2)
+        avg_score = round(total_score / len(scores), 2) if scores else 0.0
+        fairness = compute_fairness_metrics(representatives)
+        return {
+            "assigned_count": assigned_count,
+            "unassigned_count": unassigned_count,
+            "total_matching_score": total_score,
+            "average_matching_score": avg_score,
+            "jain_fairness_index": fairness["jain_fairness_index"],
+            "utilization_spread_pct": fairness["utilization_spread_pct"],
+            "lead_assignments": lead_assignments,
+        }
 
     def run_scenario(
         self,
@@ -44,6 +75,22 @@ class ScenarioSimulator:
                 f"Unsupported strategy '{scenario.strategy}'. "
                 f"Choose from: {', '.join(sorted(self.SUPPORTED_STRATEGIES))}."
             )
+
+        weights = scenario.weights
+        if scenario.strategy == "balanced_capacity" and weights is None:
+            weights = AssignmentWeights(
+                territory=20.0,
+                product_specialization=20.0,
+                customer_expertise=10.0,
+                capacity=35.0,
+                previous_relationship=10.0,
+                performance=5.0,
+            )
+
+        engine = AssignmentEngine(
+            weights=weights, strict_territory=scenario.strict_territory
+        )
+        current_snapshot = self._score_allocation_snapshot(leads, representatives, engine)
 
         # Deep-copy all domain objects so original project state is never mutated.
         sim_leads = copy.deepcopy(list(leads))
@@ -105,21 +152,6 @@ class ScenarioSimulator:
             for item in baseline_fairness["rep_utilizations"]
         }
 
-        weights = scenario.weights
-        if scenario.strategy == "balanced_capacity" and weights is None:
-            weights = AssignmentWeights(
-                territory=20.0,
-                product_specialization=20.0,
-                customer_expertise=10.0,
-                capacity=35.0,
-                previous_relationship=10.0,
-                performance=5.0,
-            )
-
-        engine = AssignmentEngine(
-            weights=weights, strict_territory=scenario.strict_territory
-        )
-
         if scenario.strategy == "greedy":
             batch_result = engine.assign_batch(sim_leads, sim_reps, commit=True)
             assignments = [
@@ -148,6 +180,7 @@ class ScenarioSimulator:
             solver_used = opt_result["solver_used"]
 
         post_fairness = compute_fairness_metrics(sim_reps)
+        proposed_snapshot = self._score_allocation_snapshot(sim_leads, sim_reps, engine)
         conflict_report = ConflictDetector().detect_conflicts(sim_leads, sim_reps)
 
         rep_workload_changes: List[Dict[str, Any]] = []
@@ -165,6 +198,28 @@ class ScenarioSimulator:
                     "maximum_capacity": after_item["maximum_capacity"],
                     "before_utilization_pct": before_item["utilization_pct"],
                     "after_utilization_pct": after_item["utilization_pct"],
+                }
+            )
+
+        lead_allocation_changes: List[Dict[str, Any]] = []
+        for orig_lead, sim_lead in zip(leads, sim_leads):
+            cur_rep = orig_lead.assigned_rep_id
+            prop_rep = sim_lead.assigned_rep_id
+            if cur_rep == prop_rep:
+                change_type = "unchanged"
+            elif cur_rep is None and prop_rep is not None:
+                change_type = "newly_assigned"
+            elif cur_rep is not None and prop_rep is None:
+                change_type = "unassigned"
+            else:
+                change_type = "reassigned"
+            lead_allocation_changes.append(
+                {
+                    "lead_id": orig_lead.lead_id,
+                    "customer_name": orig_lead.customer_name,
+                    "current_rep_id": cur_rep,
+                    "proposed_rep_id": prop_rep,
+                    "change_type": change_type,
                 }
             )
 
@@ -196,6 +251,37 @@ class ScenarioSimulator:
                 "total_matching_score": total_score,
                 "average_matching_score": avg_score,
             },
+            "allocation_comparison": {
+                "current_allocation": current_snapshot,
+                "proposed_allocation": proposed_snapshot,
+                "deltas": {
+                    "assigned_delta": proposed_snapshot["assigned_count"]
+                    - current_snapshot["assigned_count"],
+                    "unassigned_delta": proposed_snapshot["unassigned_count"]
+                    - current_snapshot["unassigned_count"],
+                    "total_score_delta": round(
+                        proposed_snapshot["total_matching_score"]
+                        - current_snapshot["total_matching_score"],
+                        2,
+                    ),
+                    "average_score_delta": round(
+                        proposed_snapshot["average_matching_score"]
+                        - current_snapshot["average_matching_score"],
+                        2,
+                    ),
+                    "jain_fairness_delta": round(
+                        proposed_snapshot["jain_fairness_index"]
+                        - current_snapshot["jain_fairness_index"],
+                        4,
+                    ),
+                    "utilization_spread_delta": round(
+                        proposed_snapshot["utilization_spread_pct"]
+                        - current_snapshot["utilization_spread_pct"],
+                        2,
+                    ),
+                },
+                "lead_allocation_changes": lead_allocation_changes,
+            },
             "fairness_comparison": {
                 "before": {
                     "utilization_spread_pct": baseline_fairness["utilization_spread_pct"],
@@ -214,6 +300,29 @@ class ScenarioSimulator:
             "unassigned_leads": unassigned,
             "conflicts_detected": conflict_report["total_conflicts"],
         }
+
+    def compare_current_vs_proposed(
+        self,
+        leads: Sequence[Lead],
+        representatives: Sequence[Representative],
+        strategy: str = "optimized",
+        reallocate_all: bool = True,
+        capacity_overrides: Optional[Dict[str, int]] = None,
+        workload_overrides: Optional[Dict[str, int]] = None,
+        availability_overrides: Optional[Dict[str, bool]] = None,
+        strict_territory: bool = True,
+    ) -> Dict[str, Any]:
+        """Directly compare current lead allocation against a proposed simulated allocation."""
+        scenario = SimulationScenario(
+            name=f"Current vs Proposed ({strategy})",
+            strategy=strategy,
+            capacity_overrides=capacity_overrides or {},
+            workload_overrides=workload_overrides or {},
+            availability_overrides=availability_overrides or {},
+            strict_territory=strict_territory,
+            include_already_assigned=reallocate_all,
+        )
+        return self.run_scenario(leads, representatives, scenario)
 
     def compare_scenarios(
         self,
@@ -273,6 +382,9 @@ class ScenarioSimulator:
                     ],
                     "utilization_spread_pct": r["fairness_comparison"]["after"][
                         "utilization_spread_pct"
+                    ],
+                    "score_delta_vs_current": r["allocation_comparison"]["deltas"][
+                        "total_score_delta"
                     ],
                 }
                 for r in results

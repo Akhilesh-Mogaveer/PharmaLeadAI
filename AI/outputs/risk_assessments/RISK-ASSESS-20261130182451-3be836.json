@@ -1,0 +1,86 @@
+{
+  "assessment_id": "RISK-ASSESS-20261130182451-3be836",
+  "lead_id": "LEAD-CHECKLIST-01",
+  "organization_name": "Care Hospital",
+  "overall_risk_level": "LOW",
+  "review_priority": "ROUTINE_ONBOARDING",
+  "dimension_scores": {
+    "organization_consistency": {
+      "dimension_name": "Organization Consistency",
+      "risk_score": 25.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 1,
+      "contradictory_points": [],
+      "missing_points": [
+        "Official drug license or corporate registration number was not provided in submission."
+      ],
+      "dimension_summary": "Insufficient organizational documentation provided. Core business attributes (registration ID, physical address, direct phone) are absent."
+    },
+    "contact_identity_consistency": {
+      "dimension_name": "Contact and Identity Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Exclusive verified contact credentials."
+    },
+    "procurement_anomaly_level": {
+      "dimension_name": "Procurement Anomaly Level",
+      "risk_score": 15.0,
+      "risk_tier": "NORMAL",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Nominal procurement score (15.0/100). Purchasing metrics align with facility baseline ."
+    },
+    "requirement_consistency": {
+      "dimension_name": "Requirement and Clinical Intent Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 1,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Supporting evidence insufficient: inquiry lacks clinical context and intended use documentation."
+    },
+    "document_consistency": {
+      "dimension_name": "Cross-Document Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Insufficient secondary sources: only single primary lead record submitted without supporting documents."
+    },
+    "evidence_completeness": {
+      "dimension_name": "Evidence Completeness",
+      "risk_score": 40.0,
+      "risk_tier": "MODERATE",
+      "identified_signals_count": 2,
+      "contradictory_points": [],
+      "missing_points": [
+        "Official drug license or corporate registration number was not provided in submission.",
+        "Supporting evidence insufficient: inquiry did not specify intended clinical application."
+      ],
+      "dimension_summary": "2 secondary documentation item(s) absent from initial submission."
+    }
+  },
+  "rule_based_qualification_score": null,
+  "verification_trust_score": null,
+  "conversion_probability": null,
+  "primary_risk_drivers": [],
+  "mitigating_factors": [
+    "Institutional identity and business address align with physical facility location.",
+    "Contact coordinates are exclusive to this registered account."
+  ],
+  "missing_critical_evidence": [
+    "Official drug license or corporate registration number was not provided in submission.",
+    "Supporting evidence insufficient: inquiry did not specify intended clinical application."
+  ],
+  "contradictory_evidence": [],
+  "recommended_actions": [
+    "Proceed with standard commercial credit terms and standard order processing."
+  ],
+  "human_investigation_required": false,
+  "compliance_disclaimer": "Risk indicators are decision-support signals, not proof of fraud, criminal activity or unlawful intent. Final decisions require appropriate human investigation and verification."
+}
