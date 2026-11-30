@@ -7,9 +7,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from member4_assignment_analytics.leads import Lead
-from member4_assignment_analytics.optimization import AssignmentOptimizer
-from member4_assignment_analytics.representatives import Representative
+from assignment_analytics.leads import Lead
+from assignment_analytics.optimization import AssignmentOptimizer
+from assignment_analytics.representatives import Representative
 
 
 class _FakeLinearExpr:
@@ -159,10 +159,10 @@ class TestAssignmentOptimizer(unittest.TestCase):
         leads = [Lead("L020", "Hospital Z", "Bengaluru", "Oncology", "Hospitals", "High")]
         optimizer = AssignmentOptimizer()
         with patch(
-            "member4_assignment_analytics.optimization.ortools_optimizer.ORTOOLS_AVAILABLE",
+            "assignment_analytics.optimization.ortools_optimizer.ORTOOLS_AVAILABLE",
             True,
         ), patch(
-            "member4_assignment_analytics.optimization.ortools_optimizer._ortools_cp_model",
+            "assignment_analytics.optimization.ortools_optimizer._ortools_cp_model",
             _FakeCpModelModule,
         ):
             result = optimizer.optimize_assignments(leads, self.reps, commit=False)

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from member4_assignment_analytics.services import (
+from assignment_analytics.services import (
     FASTAPI_AVAILABLE,
     DashboardService,
     create_member4_router,
@@ -184,11 +184,11 @@ class TestDashboardService(unittest.TestCase):
                 create_member4_router(self.service)
 
         with patch(
-            "member4_assignment_analytics.services.api_router.FASTAPI_AVAILABLE", True
+            "assignment_analytics.services.api_router.FASTAPI_AVAILABLE", True
         ), patch(
-            "member4_assignment_analytics.services.api_router.APIRouter", _FakeAPIRouter
+            "assignment_analytics.services.api_router.APIRouter", _FakeAPIRouter
         ), patch(
-            "member4_assignment_analytics.services.api_router.HTTPException", _FakeHTTPException
+            "assignment_analytics.services.api_router.HTTPException", _FakeHTTPException
         ):
             router = create_member4_router(self.service)
             expected_routes = [

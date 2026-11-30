@@ -6,10 +6,11 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from member4_assignment_analytics.optimization import ORTOOLS_AVAILABLE
-from member4_assignment_analytics.services import (
+from assignment_analytics.optimization import ORTOOLS_AVAILABLE
+from assignment_analytics.services import (
     FASTAPI_AVAILABLE,
     DashboardService,
+    create_app,
     create_member4_router,
 )
 
@@ -282,6 +283,80 @@ class TestRealFastAPIRouter(unittest.TestCase):
         # Verify LEAD-1002 is still unassigned and REP-02 still has original workload=1
         self.assertIsNone(self.client.get("/api/leads/LEAD-1002").json()["assigned_rep_id"])
         self.assertEqual(self.client.get("/api/representatives/REP-02").json()["active_workload"], 1)
+
+    def test_app_factory_tasks_risk_decision_logs_and_compare_current(self):
+        app = create_app(db_path=":memory:")
+        client = TestClient(app)
+        try:
+            self.assertEqual(client.get("/health").json(), {"status": "ok", "database_backed": True})
+
+            client.post(
+                "/api/representatives",
+                json={
+                    "id": "R1",
+                    "name": "Ananya Rao",
+                    "territory": "Bengaluru",
+                    "primarySpecialty": "Oncology",
+                    "segmentFocus": ["Multispecialty Hospital"],
+                    "activeLeads": 1,
+                    "maxCapacity": 5,
+                    "availability": True,
+                },
+            )
+            client.post(
+                "/api/leads",
+                json={
+                    "id": "L1",
+                    "organizationName": "ABC Hospital",
+                    "territory": "Bengaluru",
+                    "therapeuticArea": "Oncology",
+                    "entityType": "Multispecialty Hospital",
+                    "priority": "Hot",
+                },
+            )
+            client.post(
+                "/api/opportunities",
+                json={
+                    "id": "OPP-1",
+                    "leadId": "L1",
+                    "organizationName": "ABC Hospital",
+                    "stage": "Negotiation",
+                    "estimatedValueLakhs": 80.0,
+                    "daysInStage": 16,
+                    "last_activity_at": "2026-11-10",
+                    "engagement_history": [80, 45],
+                    "assignedRepId": "R1",
+                },
+            )
+            t_resp = client.post(
+                "/api/tasks",
+                json={
+                    "id": "T1",
+                    "title": "Proposal follow-up",
+                    "leadId": "L1",
+                    "opportunityId": "OPP-1",
+                    "assignedRepId": "R1",
+                    "dueDate": "2026-11-18",
+                    "status": "Upcoming",
+                },
+            )
+            self.assertEqual(t_resp.status_code, 200)
+            self.assertEqual(client.get("/api/tasks").json()["count"], 1)
+
+            risk_resp = client.get("/api/analytics/risk", params={"reference_date": "2026-11-30"})
+            self.assertEqual(risk_resp.status_code, 200)
+            self.assertEqual(risk_resp.json()["high_or_critical_count"], 1)
+
+            cmp_cur = client.post("/api/simulation/compare-current", json={"strategy": "optimized"})
+            self.assertEqual(cmp_cur.status_code, 200)
+            self.assertEqual(cmp_cur.json()["allocation_comparison"]["proposed_allocation"]["assigned_count"], 1)
+
+            esc = client.post("/api/assignments/L1/escalate", json={"reason": "Needs RSM review"})
+            self.assertEqual(esc.status_code, 200)
+            self.assertEqual(client.get("/api/assignments/logs").json()["count"], 1)
+        finally:
+            app.routes  # keep reference clean
+
 
 
 if __name__ == "__main__":

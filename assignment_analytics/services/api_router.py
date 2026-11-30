@@ -1,4 +1,4 @@
-"""FastAPI-compatible APIRouter factory for integrating Member 4 into a team backend."""
+"""FastAPI-compatible APIRouter factory for PharmaLeadAI assignment and analytics."""
 
 from typing import Any, Dict, List, Optional
 
@@ -17,9 +17,8 @@ except ImportError:  # pragma: no cover - FastAPI is optional in standalone mode
 def create_member4_router(service: Optional[DashboardService] = None) -> Any:
     """Create a FastAPI APIRouter aligned with frontend/src/services/apiContracts.ts.
 
-    Mount this router onto the team's primary FastAPI application without spawning
-    a duplicate backend server:
-        app.include_router(create_member4_router(dashboard_service))
+    Mount onto the team's primary FastAPI application:
+        app.include_router(create_assignment_analytics_router(dashboard_service))
     """
     if not FASTAPI_AVAILABLE:
         raise ImportError(
@@ -27,7 +26,9 @@ def create_member4_router(service: Optional[DashboardService] = None) -> Any:
         )
 
     svc = service or DashboardService()
-    router = APIRouter(prefix="/api", tags=["Member 4 - Assignment, Optimization & Analytics"])
+    router = APIRouter(
+        prefix="/api", tags=["Assignment, Optimization, Risk & Analytics"]
+    )
 
     @router.get("/leads")
     def list_leads(
@@ -106,6 +107,37 @@ def create_member4_router(service: Optional[DashboardService] = None) -> Any:
         except (KeyError, TypeError, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    @router.get("/tasks")
+    def list_tasks() -> Dict[str, Any]:
+        return svc.list_tasks()
+
+    @router.post("/tasks")
+    def add_task(payload: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return svc.add_task(payload)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.put("/tasks/{task_id}")
+    def update_task(task_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return svc.update_task(task_id, payload)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/activities")
+    def list_activities() -> Dict[str, Any]:
+        return svc.list_activities()
+
+    @router.post("/activities")
+    def add_activity(payload: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return svc.add_activity(payload)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     @router.post("/assignments/recommend")
     def recommend_assignments(payload: Dict[str, Any]) -> Dict[str, Any]:
         lead_id = payload.get("lead_id") or payload.get("leadId")
@@ -133,11 +165,45 @@ def create_member4_router(service: Optional[DashboardService] = None) -> Any:
                 representative_id=body.get("representative_id") or body.get("repId"),
                 auto_select=bool(body.get("auto_select", False)),
                 weights=body.get("weights"),
+                actor=str(body.get("actor", "Sales Manager")),
+                allow_override=bool(body.get("allow_override", False)),
+                override_reason=body.get("override_reason") or body.get("reason"),
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/assignments/{lead_id}/escalate")
+    def escalate_assignment(lead_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return svc.escalate_assignment(
+                lead_id=lead_id,
+                reason=str(payload.get("reason", "")),
+                actor=str(payload.get("actor", "Sales Manager")),
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/assignments/{lead_id}/reject")
+    def reject_assignment(lead_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return svc.reject_recommendation(
+                lead_id=lead_id,
+                recommended_rep_name=str(payload.get("recommended_rep_name", "")),
+                reason=str(payload.get("reason", "")),
+                actor=str(payload.get("actor", "Sales Manager")),
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/assignments/logs")
+    def list_assignment_logs() -> Dict[str, Any]:
+        return svc.list_assignment_logs()
 
     @router.post("/assignments/batch")
     def batch_assign(payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -170,13 +236,24 @@ def create_member4_router(service: Optional[DashboardService] = None) -> Any:
         return svc.get_conflict_report(proposed_assignments=body.get("proposed_assignments"))
 
     @router.get("/analytics/overview")
-    def analytics_overview() -> Dict[str, Any]:
-        return svc.get_analytics_overview()
+    def analytics_overview(reference_date: Optional[str] = None) -> Dict[str, Any]:
+        return svc.get_analytics_overview(reference_date=reference_date)
+
+    @router.get("/analytics/risk")
+    def analytics_risk(reference_date: Optional[str] = None) -> Dict[str, Any]:
+        return svc.get_opportunity_risk_report(reference_date=reference_date)
 
     @router.post("/simulation/run")
     def simulate_scenario(payload: Dict[str, Any]) -> Dict[str, Any]:
         try:
             return svc.simulate_scenario(payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/simulation/compare-current")
+    def compare_current(payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        try:
+            return svc.compare_current_vs_proposed(payload)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -190,3 +267,6 @@ def create_member4_router(service: Optional[DashboardService] = None) -> Any:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return router
+
+
+create_assignment_analytics_router = create_member4_router

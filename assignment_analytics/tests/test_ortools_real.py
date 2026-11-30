@@ -6,9 +6,9 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from member4_assignment_analytics.leads import Lead
-from member4_assignment_analytics.optimization import ORTOOLS_AVAILABLE, AssignmentOptimizer
-from member4_assignment_analytics.representatives import Representative
+from assignment_analytics.leads import Lead
+from assignment_analytics.optimization import ORTOOLS_AVAILABLE, AssignmentOptimizer
+from assignment_analytics.representatives import Representative
 
 
 @unittest.skipUnless(ORTOOLS_AVAILABLE, "Real Google OR-Tools package is not installed in this environment.")

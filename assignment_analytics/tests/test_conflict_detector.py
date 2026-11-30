@@ -6,12 +6,12 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from member4_assignment_analytics.conflict_detection import (
+from assignment_analytics.conflict_detection import (
     ConflictDetector,
     compute_fairness_metrics,
 )
-from member4_assignment_analytics.leads import Lead
-from member4_assignment_analytics.representatives import Representative
+from assignment_analytics.leads import Lead
+from assignment_analytics.representatives import Representative
 
 
 class TestConflictDetector(unittest.TestCase):
