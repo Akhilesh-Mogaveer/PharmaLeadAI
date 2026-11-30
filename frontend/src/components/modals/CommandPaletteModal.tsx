@@ -10,8 +10,13 @@ interface CommandPaletteModalProps {
 }
 
 const quickRoutes = [
-  { label: 'Executive Overview', path: '/', hint: 'KPIs, Funnel & Territory Snapshot' },
+  { label: 'Public Enterprise Website', path: '/', hint: 'Product Overview, Solutions & Architecture' },
+  { label: 'Executive Overview Dashboard', path: '/overview', hint: 'KPIs, Funnel & Territory Snapshot' },
   { label: 'ABC Multispecialty Hospital (Demo Scenario)', path: '/leads/LEAD-1001', hint: 'Explainable Score 92/100 • Bengaluru' },
+  { label: 'Lead Evidence Graph (ABC Hospital)', path: '/leads/LEAD-1001/evidence', hint: 'Interactive Multi-Signal Provenance & Registry Citations' },
+  { label: 'Buying Intent Radar', path: '/intent-radar', hint: 'Real-time Tenders, Expansions & Procurement Signals' },
+  { label: 'Buying Committee Intelligence (OPP-301)', path: '/opportunities?oppId=OPP-301&tab=committee', hint: 'Stakeholder Hierarchy, Influence Pathways & Gap Analysis' },
+  { label: 'Communication Review Studio', path: '/compliance?tab=studio', hint: 'UCPMP 2024 Pre-Flight Claim & Promotional Scanning' },
   { label: 'Lead Intelligence Workspace', path: '/leads', hint: 'Search, Filter & Bulk Assign Leads' },
   { label: 'Capture & Bulk CSV Import', path: '/capture', hint: 'Add Institutional Lead or Upload CSV' },
   { label: 'Duplicate Resolution Queue', path: '/duplicates', hint: 'Review 91% Match on ABC Hospital' },

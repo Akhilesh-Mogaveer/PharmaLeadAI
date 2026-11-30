@@ -14,6 +14,7 @@ import {
   BarChart3,
   ShieldAlert,
   Settings,
+  Radio,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -26,8 +27,10 @@ import {
   Moon,
   Building2,
   UserCog,
+  ExternalLink,
 } from 'lucide-react';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
+import { PharmaLeadLogo } from '@/components/brand/PharmaLeadLogo';
 import { UserRole } from '@/types';
 import { cn } from '@/utils/formatters';
 import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal';
@@ -109,8 +112,16 @@ export const AppShell: React.FC = () => {
   const pendingComplianceCount = flaggedDrafts.filter((f) => f.status === 'Blocked - Pending Review').length;
 
   const navItems = [
-    { label: 'Overview', path: '/', icon: LayoutDashboard, roles: ROLES },
+    { label: 'Overview', path: '/overview', icon: LayoutDashboard, roles: ROLES },
     { label: 'Lead Intelligence', path: '/leads', icon: Database, badge: leads.length, roles: ROLES },
+    {
+      label: 'Buying Intent Radar',
+      path: '/intent-radar',
+      icon: Radio,
+      badge: 6,
+      badgeTone: 'teal',
+      roles: ROLES,
+    },
     { label: 'Capture & Import', path: '/capture', icon: FileUp, roles: ROLES },
     {
       label: 'Duplicate Resolution',
@@ -163,22 +174,14 @@ export const AppShell: React.FC = () => {
       {/* Brand Header */}
       <div className="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
         <button
-          onClick={() => navigate('/')}
-          className="flex items-center gap-2.5 text-left focus:outline-none"
+          onClick={() => navigate('/overview')}
+          className="flex items-center text-left focus:outline-none transition-opacity hover:opacity-95"
+          aria-label="PharmaLead AI Home"
         >
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-400 to-teal-600 flex items-center justify-center text-navy-950 font-bold text-sm shadow-sm shrink-0">
-            PL
-          </div>
-          {(!collapsed || isMobile) && (
-            <div className="leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-sm tracking-tight text-white">PharmaLead</span>
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                  AI
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">Commercial Intelligence</p>
-            </div>
+          {collapsed && !isMobile ? (
+            <PharmaLeadLogo variant="mark" theme="dark" className="h-8 w-auto mx-auto" />
+          ) : (
+            <PharmaLeadLogo variant="horizontal" theme="dark" className="h-8 w-auto" />
           )}
         </button>
 
@@ -349,7 +352,7 @@ export const AppShell: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 px-4 sm:px-6 flex items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
@@ -416,6 +419,16 @@ export const AppShell: React.FC = () => {
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
             </button>
+
+            {/* Public Website Bridge */}
+            <NavLink
+              to="/"
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-slate-800 rounded-md border border-teal-200 dark:border-teal-800/80 transition-colors"
+              title="Return to Public Enterprise Website"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Public Website</span>
+            </NavLink>
 
             {/* Notifications Popover */}
             <div className="relative">
@@ -527,7 +540,13 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+        <main
+          className={`flex-1 w-full ${
+            location.pathname === '/overview' || location.pathname === '/app'
+              ? 'p-0 max-w-none'
+              : 'p-4 sm:p-6 max-w-[1600px] mx-auto'
+          }`}
+        >
           <Outlet />
         </main>
       </div>

@@ -4,3 +4,7 @@ export * from './representative';
 export * from './opportunity';
 export * from './assignment';
 export * from './governance';
+export * from './evidenceGraph';
+export * from './intentRadar';
+export * from './buyingCommittee';
+export * from './complianceGuard';
