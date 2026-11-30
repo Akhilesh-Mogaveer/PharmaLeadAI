@@ -1,0 +1,86 @@
+{
+  "assessment_id": "RISK-ASSESS-20261130192800-121e83",
+  "lead_id": "FN-CASE-02",
+  "organization_name": "Delhi Metro Health Institute",
+  "overall_risk_level": "INSUFFICIENT_EVIDENCE",
+  "review_priority": "INSUFFICIENT_INFORMATION",
+  "dimension_scores": {
+    "organization_consistency": {
+      "dimension_name": "Organization Consistency",
+      "risk_score": 50.0,
+      "risk_tier": "MODERATE",
+      "identified_signals_count": 1,
+      "contradictory_points": [
+        "Registration identifier state code prefix (27) contradicts the physical location stated in the business address (Barakhamba Road, Connaught Place, New Delhi, Delhi - 110001)."
+      ],
+      "missing_points": [],
+      "dimension_summary": "Moderate risk: specific organizational inconsistency or unverified institutional claim requires review."
+    },
+    "contact_identity_consistency": {
+      "dimension_name": "Contact and Identity Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Exclusive verified contact credentials."
+    },
+    "procurement_anomaly_level": {
+      "dimension_name": "Procurement Anomaly Level",
+      "risk_score": 15.0,
+      "risk_tier": "NORMAL",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Nominal procurement score (15.0/100). Purchasing metrics align with facility baseline ."
+    },
+    "requirement_consistency": {
+      "dimension_name": "Requirement and Clinical Intent Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 1,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Supporting evidence insufficient: inquiry lacks clinical context and intended use documentation."
+    },
+    "document_consistency": {
+      "dimension_name": "Cross-Document Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Insufficient secondary sources: only single primary lead record submitted without supporting documents."
+    },
+    "evidence_completeness": {
+      "dimension_name": "Evidence Completeness",
+      "risk_score": 20.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 1,
+      "contradictory_points": [],
+      "missing_points": [
+        "Supporting evidence insufficient: inquiry did not specify intended clinical application."
+      ],
+      "dimension_summary": "1 secondary documentation item(s) absent from initial submission."
+    }
+  },
+  "rule_based_qualification_score": 73.8,
+  "verification_trust_score": 74.0,
+  "conversion_probability": 0.401,
+  "primary_risk_drivers": [],
+  "mitigating_factors": [
+    "Contact coordinates are exclusive to this registered account."
+  ],
+  "missing_critical_evidence": [
+    "Supporting evidence insufficient: inquiry did not specify intended clinical application."
+  ],
+  "contradictory_evidence": [
+    "Registration identifier state code prefix (27) contradicts the physical location stated in the business address (Barakhamba Road, Connaught Place, New Delhi, Delhi - 110001)."
+  ],
+  "recommended_actions": [
+    "Insufficient documentation on file: issue request for Drug License, operating address proof, and authorized signatory letter.",
+    "Hold quotation release until mandatory regulatory credentials are provided."
+  ],
+  "human_investigation_required": false,
+  "compliance_disclaimer": "Risk indicators are decision-support signals, not proof of fraud, criminal activity or unlawful intent. Final decisions require appropriate human investigation and verification."
+}
