@@ -1,0 +1,39 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Large Datasets and Raw Files
+data/
+datasets/
+*.tar.gz
+*.zip
+*.DS_Store
+__MACOSX/
+
+# Model Checkpoints and Weights
+outputs/models/
+outputs/predictions/
+*.pt
+*.pth
+*.bin
+*.onnx
+*.safetensors
+checkpoint-*/
+
+# Jupyter Notebook Checkpoints & Cache
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+
+# Virtual environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# OS and IDE files
+.vscode/
+.idea/
+*.swp
+Thumbs.db
