@@ -402,6 +402,13 @@ export const SalesCopilotPage: React.FC = () => {
               ) : (
                 <div className="flex items-center justify-end gap-2 pt-1">
                   <button
+                    onClick={() => navigate('/compliance?tab=studio')}
+                    className="btn-secondary text-xs flex items-center gap-1"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
+                    Open in Review Studio
+                  </button>
+                  <button
                     onClick={() => setDraft(generateGroundedEmailDraft(selectedLead))}
                     className="btn-secondary text-xs"
                   >

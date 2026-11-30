@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ShieldAlert,
   ShieldCheck,
@@ -7,12 +8,16 @@ import {
   CheckCircle2,
   History,
   Lock,
+  Sparkles,
+  Sliders,
 } from 'lucide-react';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import { ConsentStatus, FlaggedAIDraft } from '@/types';
 import { ConsentBadge } from '@/components/status/Badges';
+import { CommunicationReviewStudio } from '@/components/compliance/CommunicationReviewStudio';
 
 export const ComplianceCenterPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     consents,
     flaggedDrafts,
@@ -21,8 +26,15 @@ export const ComplianceCenterPage: React.FC = () => {
     reviewFlaggedDraft,
   } = usePharmaLead();
 
-  const [tab, setTab] = useState<'gate' | 'consents' | 'audit'>('gate');
+  const [tab, setTab] = useState<'studio' | 'gate' | 'consents' | 'audit'>('studio');
   const [selectedDraftId, setSelectedDraftId] = useState<string>(flaggedDrafts[0]?.id || '');
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'gate' || tabParam === 'consents' || tabParam === 'audit' || tabParam === 'studio') {
+      setTab(tabParam);
+    }
+  }, [searchParams]);
 
   const activeDraft: FlaggedAIDraft | undefined =
     flaggedDrafts.find((d) => d.id === selectedDraftId) || flaggedDrafts[0];
@@ -86,11 +98,15 @@ export const ComplianceCenterPage: React.FC = () => {
         {(
           [
             {
-              id: 'gate',
-              label: `1. Promotional Draft Gate (${flaggedDrafts.filter((f) => f.status === 'Blocked - Pending Review').length} Blocked)`,
+              id: 'studio',
+              label: '1. Communication Review Studio',
             },
-            { id: 'consents', label: `2. Consent & Preference Registry (${consents.length})` },
-            { id: 'audit', label: `3. Audit Events & Access Logs (${auditLogs.length})` },
+            {
+              id: 'gate',
+              label: `2. Promotional Draft Gate (${flaggedDrafts.filter((f) => f.status === 'Blocked - Pending Review').length} Blocked)`,
+            },
+            { id: 'consents', label: `3. Consent & Preference Registry (${consents.length})` },
+            { id: 'audit', label: `4. Audit Events & Access Logs (${auditLogs.length})` },
           ] as const
         ).map((t) => (
           <button
@@ -107,7 +123,10 @@ export const ComplianceCenterPage: React.FC = () => {
         ))}
       </div>
 
-      {/* TAB 1: COMPLIANCE GATE FOR FLAGGED AI DRAFTS */}
+      {/* TAB 1: COMMUNICATION REVIEW STUDIO */}
+      {tab === 'studio' && <CommunicationReviewStudio />}
+
+      {/* TAB 2: COMPLIANCE GATE FOR FLAGGED AI DRAFTS */}
       {tab === 'gate' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Queue */}

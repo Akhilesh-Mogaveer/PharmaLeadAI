@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="orbitGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00F5D4" />
+      <stop offset="60%" stop-color="#06B6D4" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <linearGradient id="capsuleTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+    <linearGradient id="capsuleBtm" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00F5D4" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+    <filter id="starGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Dark navy circular backdrop for browser tab contrast -->
+  <circle cx="32" cy="32" r="30" fill="#070E1D" />
+
+  <!-- Orbit Ellipse wrapping around the capsule -->
+  <path
+    d="M 12 43 C 6 36, 12 28, 22 23 C 32 18, 48 18, 54 26 C 58 32, 54 39, 44 45 C 34 51, 18 51, 12 43 Z"
+    stroke="url(#orbitGrad)"
+    stroke-width="2.5"
+    fill="none"
+  />
+
+  <!-- Three rising bars inside the orbit -->
+  <rect x="33" y="38" width="3" height="9" rx="1.5" fill="#0D9488" />
+  <rect x="38" y="34" width="3" height="13" rx="1.5" fill="#14B8A6" />
+  <rect x="43" y="29" width="3" height="18" rx="1.5" fill="#22D3EE" />
+
+  <!-- Angled Capsule -->
+  <g transform="translate(28, 28) rotate(-45)">
+    <!-- Bottom Half of Capsule (Cyan/Teal) -->
+    <path d="M -7 0 L 7 0 L 7 8 A 7 7 0 0 1 -7 8 Z" fill="url(#capsuleBtm)" />
+    <!-- White Divider Line -->
+    <line x1="-7" y1="0" x2="7" y2="0" stroke="#0B162C" stroke-width="0.8" />
+    <!-- Top Half of Capsule (Translucent Gleaming White) -->
+    <path d="M -7 0 L 7 0 L 7 -8 A 7 7 0 0 0 -7 -8 Z" fill="url(#capsuleTop)" />
+    <!-- Specular highlight -->
+    <ellipse cx="-2" cy="-4" rx="2" ry="4" fill="#FFFFFF" opacity="0.8" />
+  </g>
+
+  <!-- Glowing 4-point Diamond Star Glint on the Orbit Tip -->
+  <path
+    d="M 50 16 Q 50 20 46 20 Q 50 20 50 24 Q 50 20 54 20 Q 50 20 50 16 Z"
+    fill="#FFFFFF"
+    filter="url(#starGlow)"
+  />
+  <circle cx="50" cy="20" r="1.2" fill="#FFFFFF" />
+</svg>

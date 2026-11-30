@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useMemo, useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
   Calendar,
@@ -11,11 +11,14 @@ import {
   GripVertical,
   Sparkles,
   CheckCircle2,
+  Users,
+  LayoutList,
 } from 'lucide-react';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import { Opportunity, OpportunityStage } from '@/types';
 import { ScorePill } from '@/components/status/Badges';
 import { formatINR } from '@/utils/formatters';
+import { BuyingCommitteeTab } from '@/components/committee/BuyingCommitteeTab';
 
 const STAGES: OpportunityStage[] = [
   'New',
@@ -30,6 +33,7 @@ const STAGES: OpportunityStage[] = [
 
 export const OpportunityPipelinePage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { opportunities, representatives, moveOpportunityStage } = usePharmaLead();
 
   const [search, setSearch] = useState('');
@@ -44,9 +48,22 @@ export const OpportunityPipelinePage: React.FC = () => {
     note: string;
   } | null>(null);
 
-  // Details Drawer State
+  // Details Drawer State & Tabs
   const [drawerOppId, setDrawerOppId] = useState<string | null>(null);
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'committee'>('overview');
   const drawerOpp = opportunities.find((o) => o.id === drawerOppId) || null;
+
+  // Sync with URL query parameters (e.g. /opportunities?oppId=OPP-301&tab=committee)
+  useEffect(() => {
+    const oppIdParam = searchParams.get('oppId');
+    const tabParam = searchParams.get('tab');
+    if (oppIdParam) {
+      setDrawerOppId(oppIdParam);
+      if (tabParam === 'committee') {
+        setDrawerTab('committee');
+      }
+    }
+  }, [searchParams]);
 
   const filteredOpps = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -247,6 +264,25 @@ export const OpportunityPipelinePage: React.FC = () => {
                           </span>
                         </div>
                       </div>
+
+                      <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDrawerOppId(opp.id);
+                            setDrawerTab('committee');
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold text-[10px] transition-colors"
+                          title="Inspect Buying Committee Stakeholders"
+                        >
+                          <Users className="w-3 h-3 text-indigo-600" />
+                          Buying Committee
+                        </button>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {opp.daysInStage}d in stage
+                        </span>
+                      </div>
                     </div>
                   ))
                 )}
@@ -306,13 +342,16 @@ export const OpportunityPipelinePage: React.FC = () => {
       {/* Slide-Over Opportunity Details Drawer */}
       {drawerOpp && (
         <div
-          className="fixed inset-0 z-50 bg-navy-950/50 flex justify-end"
+          className="fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-xs flex justify-end"
           onClick={() => setDrawerOppId(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white dark:bg-slate-900 h-full shadow-elevated border-l border-slate-200 dark:border-slate-800 p-6 overflow-y-auto space-y-5"
+            className={`w-full bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 p-6 overflow-y-auto space-y-5 transition-all duration-300 animate-in slide-in-from-right ${
+              drawerTab === 'committee' ? 'max-w-4xl' : 'max-w-xl'
+            }`}
           >
+            {/* Drawer Top Bar */}
             <div className="flex items-start justify-between gap-2 border-b pb-4">
               <div>
                 <span className="font-mono text-xs text-indigo-600 font-semibold">{drawerOpp.id}</span>
@@ -323,80 +362,122 @@ export const OpportunityPipelinePage: React.FC = () => {
                   {drawerOpp.city} • {drawerOpp.therapeuticArea} • {drawerOpp.productInterest}
                 </p>
               </div>
-              <button onClick={() => setDrawerOppId(null)} className="p-1 text-slate-400 hover:text-slate-700">
+              <button
+                onClick={() => setDrawerOppId(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Stage Selector inside Drawer (Accessible keyboard alternative to drag) */}
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800 space-y-2 text-xs">
-              <label className="font-semibold block">Update Commercial Stage</label>
-              <select
-                value={drawerOpp.stage}
-                onChange={(e) => initiateStageMove(drawerOpp, e.target.value as OpportunityStage)}
-                className="input-field text-xs"
+            {/* Workflow Navigation Tabs inside Drawer */}
+            <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 text-xs">
+              <button
+                onClick={() => setDrawerTab('overview')}
+                className={`flex items-center gap-1.5 px-4 py-2 font-semibold border-b-2 transition-all ${
+                  drawerTab === 'overview'
+                    ? 'border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300'
+                    : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
               >
-                {STAGES.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded border border-slate-200 dark:border-slate-800">
-                <span className="text-slate-400 block">Illustrative Opportunity Value</span>
-                <span className="font-mono text-base font-bold text-slate-900 dark:text-white mt-0.5 block">
-                  {formatINR(drawerOpp.estimatedValueLakhs)}
+                <LayoutList className="w-4 h-4" />
+                Commercial Overview
+              </button>
+              <button
+                onClick={() => setDrawerTab('committee')}
+                className={`flex items-center gap-1.5 px-4 py-2 font-semibold border-b-2 transition-all ${
+                  drawerTab === 'committee'
+                    ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300'
+                    : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                Buying Committee Intelligence
+                <span className="ml-1 px-1.5 py-0.2 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-mono">
+                  Active
                 </span>
-              </div>
-              <div className="p-3 rounded border border-slate-200 dark:border-slate-800">
-                <span className="text-slate-400 block">Assigned Specialist</span>
-                <span className="font-semibold text-slate-900 dark:text-white mt-0.5 block">
-                  {drawerOpp.assignedRepName}
-                </span>
-              </div>
+              </button>
             </div>
 
-            <div className="p-3.5 rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/30 text-xs space-y-2">
-              <p className="font-semibold text-slate-900 dark:text-white">Next Planned Action</p>
-              <p className="text-slate-600 dark:text-slate-300">{drawerOpp.nextActionSummary}</p>
-              <div className="flex gap-2 pt-1">
-                <button
-                  onClick={() => navigate(`/leads/${drawerOpp.leadId}`)}
-                  className="btn-secondary text-xs py-1"
-                >
-                  Open Lead <ExternalLink className="w-3 h-3" />
-                </button>
-                <button
-                  onClick={() => navigate(`/copilot?leadId=${drawerOpp.leadId}`)}
-                  className="btn-ai text-xs py-1"
-                >
-                  <Sparkles className="w-3 h-3" /> Prep Meeting Brief
-                </button>
-              </div>
-            </div>
+            {/* TAB CONTENT */}
+            {drawerTab === 'committee' ? (
+              <BuyingCommitteeTab
+                opportunityId={drawerOpp.id}
+                organizationName={drawerOpp.organizationName}
+              />
+            ) : (
+              <div className="space-y-5">
+                {/* Stage Selector inside Drawer (Accessible keyboard alternative to drag) */}
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800 space-y-2 text-xs">
+                  <label className="font-semibold block">Update Commercial Stage</label>
+                  <select
+                    value={drawerOpp.stage}
+                    onChange={(e) => initiateStageMove(drawerOpp, e.target.value as OpportunityStage)}
+                    className="input-field text-xs"
+                  >
+                    {STAGES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            {/* Stage History Timeline */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Stage Progression History
-              </h3>
-              <div className="space-y-3 border-l-2 border-teal-500 ml-2 pl-4 text-xs">
-                {drawerOpp.history.map((h, i) => (
-                  <div key={i} className="relative">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 bg-white dark:bg-slate-900 absolute -left-[23px] top-0.5" />
-                    <div className="flex justify-between">
-                      <span className="font-semibold text-slate-900 dark:text-white">{h.stage}</span>
-                      <span className="font-mono text-[10px] text-slate-400">{h.changedAt}</span>
-                    </div>
-                    <p className="text-slate-500">By {h.changedBy}</p>
-                    {h.note && <p className="text-slate-600 dark:text-slate-300 mt-0.5">{h.note}</p>}
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 rounded border border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-400 block">Illustrative Opportunity Value</span>
+                    <span className="font-mono text-base font-bold text-slate-900 dark:text-white mt-0.5 block">
+                      {formatINR(drawerOpp.estimatedValueLakhs)}
+                    </span>
                   </div>
-                ))}
+                  <div className="p-3 rounded border border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-400 block">Assigned Specialist</span>
+                    <span className="font-semibold text-slate-900 dark:text-white mt-0.5 block">
+                      {drawerOpp.assignedRepName}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/30 text-xs space-y-2">
+                  <p className="font-semibold text-slate-900 dark:text-white">Next Planned Action</p>
+                  <p className="text-slate-600 dark:text-slate-300">{drawerOpp.nextActionSummary}</p>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      onClick={() => navigate(`/leads/${drawerOpp.leadId}`)}
+                      className="btn-secondary text-xs py-1"
+                    >
+                      Open Lead <ExternalLink className="w-3 h-3" />
+                    </button>
+                    <button
+                      onClick={() => navigate(`/copilot?leadId=${drawerOpp.leadId}`)}
+                      className="btn-ai text-xs py-1"
+                    >
+                      <Sparkles className="w-3 h-3" /> Prep Meeting Brief
+                    </button>
+                  </div>
+                </div>
+
+                {/* Stage History Timeline */}
+                <div className="space-y-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Stage Progression History
+                  </h3>
+                  <div className="space-y-3 border-l-2 border-teal-500 ml-2 pl-4 text-xs">
+                    {drawerOpp.history.map((h, i) => (
+                      <div key={i} className="relative">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 bg-white dark:bg-slate-900 absolute -left-[23px] top-0.5" />
+                        <div className="flex justify-between">
+                          <span className="font-semibold text-slate-900 dark:text-white">{h.stage}</span>
+                          <span className="font-mono text-[10px] text-slate-400">{h.changedAt}</span>
+                        </div>
+                        <p className="text-slate-500">By {h.changedBy}</p>
+                        {h.note && <p className="text-slate-600 dark:text-slate-300 mt-0.5">{h.note}</p>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}

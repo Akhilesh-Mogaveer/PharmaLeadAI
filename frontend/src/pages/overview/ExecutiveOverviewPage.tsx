@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   Area,
   AreaChart,
@@ -31,7 +32,7 @@ import {
   computeRepWorkloadData,
   getAcquisitionTrendSeries,
 } from '@/services/analyticsService';
-import { DemoNoticeBanner, PriorityBadge, ScorePill } from '@/components/status/Badges';
+import { PriorityBadge, ScorePill } from '@/components/status/Badges';
 import { formatINR } from '@/utils/formatters';
 
 export const ExecutiveOverviewPage: React.FC = () => {
@@ -178,75 +179,95 @@ export const ExecutiveOverviewPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header & Global Dashboard Filters */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Executive Commercial Overview
-            </h1>
-            <span className="text-xs font-medium px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-              {currentRole} View
-            </span>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            {currentRole === 'Sales Representative'
-              ? 'Focused on Bengaluru Oncology & assigned institutional accounts (Ananya Rao).'
-              : currentRole === 'Business Development Manager'
-              ? 'Focused on institutional hospital networks, cold-chain distributors, and strategic partnerships.'
-              : 'Pan-India B2B pharmaceutical lead qualification, territory capacity, and commercial pipeline velocity.'}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={areaFilter}
-              onChange={(e) => setAreaFilter(e.target.value)}
-              aria-label="Filter by therapeutic area"
-              className="text-xs font-medium bg-transparent text-slate-700 dark:text-slate-200 focus:outline-none"
-            >
-              <option value="All">All Therapeutic Areas</option>
-              <option value="Oncology">Oncology</option>
-              <option value="Diagnostics">Diagnostics</option>
-              <option value="Cardiology">Cardiology</option>
-              <option value="Vaccines">Vaccines</option>
-              <option value="Neurology">Neurology</option>
-            </select>
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: 'easeOut' }}
+      className="w-full relative min-h-[calc(100vh-4rem)] text-slate-900 dark:text-slate-100"
+      style={{
+        backgroundImage: `linear-gradient(to right, rgba(11, 22, 44, 0.65) 0%, rgba(11, 22, 44, 0.45) 55%, rgba(11, 22, 44, 0.20) 100%), url('/bg_image.jpg')`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'right center',
+        backgroundRepeat: 'no-repeat',
+        backgroundAttachment: 'fixed',
+      }}
+    >
+      <div className="max-w-[1600px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        {/* Executive Commercial Overview Header Card */}
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-card">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Executive Commercial Overview
+              </h1>
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
+                {currentRole} View
+              </span>
+            </div>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+              {currentRole === 'Sales Representative'
+                ? 'Focused on Bengaluru Oncology & assigned institutional accounts (Ananya Rao).'
+                : currentRole === 'Business Development Manager'
+                ? 'Focused on institutional hospital networks, cold-chain distributors, and strategic partnerships.'
+                : 'Pan-India B2B pharmaceutical lead qualification, territory capacity, and commercial pipeline velocity.'}
+            </p>
           </div>
 
-          <div className="inline-flex rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
-            {(['7d', '30d', '90d'] as const).map((r) => (
-              <button
-                key={r}
-                onClick={() => setDateRange(r)}
-                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
-                  dateRange === r
-                    ? 'bg-navy-900 text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 shadow-xs">
+              <Filter className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+              <select
+                value={areaFilter}
+                onChange={(e) => setAreaFilter(e.target.value)}
+                aria-label="Filter by therapeutic area"
+                className="text-xs font-semibold bg-transparent text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
               >
-                {r === '7d' ? 'Last 7D' : r === '30d' ? 'Last 30D' : 'Quarter (90D)'}
-              </button>
-            ))}
+                <option value="All" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">All Therapeutic Areas</option>
+                <option value="Oncology" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Oncology</option>
+                <option value="Diagnostics" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Diagnostics</option>
+                <option value="Cardiology" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Cardiology</option>
+                <option value="Vaccines" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Vaccines</option>
+                <option value="Neurology" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Neurology</option>
+              </select>
+            </div>
+
+            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 shadow-xs">
+              {(['7d', '30d', '90d'] as const).map((r) => (
+                <button
+                  key={r}
+                  onClick={() => setDateRange(r)}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                    dateRange === r
+                      ? 'bg-teal-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {r === '7d' ? 'Last 7D' : r === '30d' ? 'Last 30D' : 'Quarter (90D)'}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
 
-      <DemoNoticeBanner message="Synthetic Demonstration Data — All KPIs, trend curves, and commercial values represent seeded Indian B2B pharmaceutical scenarios. Click any KPI or chart bar to drill into filtered records." />
+        {/* Synthetic Demonstration Data Strip */}
+        <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-card text-xs text-slate-600 dark:text-slate-300">
+          <div className="w-2 h-2 rounded-full bg-teal-500 animate-pulse shrink-0" />
+          <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+          <span className="leading-relaxed">
+            <strong className="font-semibold text-slate-900 dark:text-white">Synthetic Demonstration Data:</strong> All KPIs, trend curves, and commercial values represent seeded Indian B2B pharmaceutical scenarios. Click any KPI or chart bar to drill into filtered records.
+          </span>
+        </div>
 
-      {/* 6 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3.5">
-        {kpis.map((kpi) => (
-          <button
-            key={kpi.label}
-            onClick={kpi.onClick}
-            title={kpi.tooltip}
-            className="enterprise-card p-4 text-left hover:border-teal-500/60 transition-all group flex flex-col justify-between"
-          >
-            <div className="flex items-start justify-between gap-2">
+        {/* 6 Solid White KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3.5">
+          {kpis.map((kpi) => (
+            <button
+              key={kpi.label}
+              onClick={kpi.onClick}
+              title={kpi.tooltip}
+              className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 text-left hover:border-teal-500/80 hover:shadow-lg transition-all group flex flex-col justify-between shadow-card"
+            >
+              <div className="flex items-start justify-between gap-2">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-snug">
                 {kpi.label}
               </span>
@@ -766,5 +787,6 @@ export const ExecutiveOverviewPage: React.FC = () => {
         </div>
       </div>
     </div>
+  </motion.div>
   );
 };

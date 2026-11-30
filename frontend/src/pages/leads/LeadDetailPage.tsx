@@ -28,6 +28,9 @@ import {
   GitMerge,
   Clock,
   X,
+  Share2,
+  ExternalLink,
+  Users,
 } from 'lucide-react';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import {
@@ -37,8 +40,14 @@ import {
   ScorePill,
 } from '@/components/status/Badges';
 import { formatINR } from '@/utils/formatters';
+import { EvidenceGraphCanvas } from '@/components/evidence/EvidenceGraphCanvas';
+import { EvidenceNodeInspector } from '@/components/evidence/EvidenceNodeInspector';
+import { EvidenceMetricsSummary } from '@/components/evidence/EvidenceMetricsSummary';
+import { ConflictingEvidenceSection } from '@/components/evidence/ConflictingEvidenceSection';
+import { getLeadEvidenceGraph, verifyEvidenceNode } from '@/services/evidenceGraphService';
+import { EvidenceGraphResponse, EvidenceNode, EvidenceFilterState } from '@/types/evidenceGraph';
 
-type DetailTab = 'overview' | 'intelligence' | 'timeline' | 'opportunities' | 'governance';
+type DetailTab = 'overview' | 'intelligence' | 'timeline' | 'opportunities' | 'governance' | 'evidence';
 
 export const LeadDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -81,6 +90,30 @@ export const LeadDetailPage: React.FC = () => {
     remaining: Math.max(0, f.maxScore - f.score),
     max: f.maxScore,
   }));
+
+  const [evidenceGraphData, setEvidenceGraphData] = useState<EvidenceGraphResponse | null>(null);
+  const [selectedEvidenceNode, setSelectedEvidenceNode] = useState<EvidenceNode | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
+  const [isEvidenceMock, setIsEvidenceMock] = useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    const fetchGraph = async () => {
+      setEvidenceLoading(true);
+      const res = await getLeadEvidenceGraph(lead.id, lead);
+      if (active) {
+        setEvidenceGraphData(res.data);
+        setIsEvidenceMock(res.isMockFallback);
+        const center = res.data.nodes.find((n) => n.category === 'institution') || res.data.nodes[0];
+        setSelectedEvidenceNode(center || null);
+        setEvidenceLoading(false);
+      }
+    };
+    fetchGraph();
+    return () => {
+      active = false;
+    };
+  }, [lead.id]);
 
   const saveEdits = (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,6 +168,13 @@ export const LeadDetailPage: React.FC = () => {
           >
             <Kanban className="w-3.5 h-3.5" />
             {linkedOpps.length > 0 ? 'Open in Pipeline' : 'Convert to Opportunity'}
+          </button>
+          <button
+            onClick={() => navigate(`/leads/${lead.id}/evidence`)}
+            className="btn-secondary text-xs"
+          >
+            <Share2 className="w-3.5 h-3.5 text-teal-600" />
+            Evidence Graph
           </button>
           <button
             onClick={() => navigate(`/copilot?leadId=${lead.id}`)}
@@ -245,9 +285,10 @@ export const LeadDetailPage: React.FC = () => {
             [
               { id: 'overview', label: '1. Overview' },
               { id: 'intelligence', label: '2. Explainable Intelligence' },
-              { id: 'timeline', label: `3. Activity Timeline (${linkedActivities.length})` },
-              { id: 'opportunities', label: `4. Opportunities (${linkedOpps.length})` },
-              { id: 'governance', label: '5. Consent & Governance' },
+              { id: 'evidence', label: '3. Evidence Graph' },
+              { id: 'timeline', label: `4. Activity Timeline (${linkedActivities.length})` },
+              { id: 'opportunities', label: `5. Opportunities (${linkedOpps.length})` },
+              { id: 'governance', label: '6. Consent & Governance' },
             ] as const
           ).map((t) => (
             <button
@@ -517,6 +558,99 @@ export const LeadDetailPage: React.FC = () => {
               )}
             </div>
           </div>
+
+          {/* Evidence Graph Spotlight Card inside Tab 2 */}
+          <div className="p-4 rounded-xl bg-gradient-to-r from-navy-900 to-teal-950 border border-teal-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-teal-400" />
+                <span className="font-semibold text-xs tracking-wide uppercase text-teal-300">
+                  Advanced Qualification Provenance
+                </span>
+              </div>
+              <p className="text-xs text-slate-300">
+                Explore the interactive node-link graph connecting hospital accreditation, active clinical trials, RFP tenders, and stakeholder consent.
+              </p>
+            </div>
+            <button
+              onClick={() => setActiveTab('evidence')}
+              className="btn-teal text-xs py-1.5 shrink-0"
+            >
+              Open Evidence Graph View
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: EVIDENCE GRAPH */}
+      {activeTab === 'evidence' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-teal-600" />
+                Lead Intelligence & Evidence Graph
+              </h2>
+              <p className="text-xs text-slate-500">
+                Multi-signal provenance tracing how {lead.organizationName} was qualified through public registries, clinical trials, and procurement signals.
+              </p>
+            </div>
+            <button
+              onClick={() => navigate(`/leads/${lead.id}/evidence`)}
+              className="btn-secondary text-xs flex items-center gap-1.5"
+            >
+              Full-Screen Workspace <ExternalLink className="w-3.5 h-3.5 text-teal-600" />
+            </button>
+          </div>
+
+          {evidenceGraphData && (
+            <>
+              <EvidenceMetricsSummary
+                summary={evidenceGraphData.summary}
+                score={evidenceGraphData.qualificationScore}
+                priority={evidenceGraphData.priority}
+                isMockFallback={isEvidenceMock}
+              />
+
+              <ConflictingEvidenceSection conflicts={evidenceGraphData.conflicts || []} />
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-8">
+                  <EvidenceGraphCanvas
+                    nodes={evidenceGraphData.nodes}
+                    edges={evidenceGraphData.edges}
+                    selectedNodeId={selectedEvidenceNode?.id || null}
+                    onSelectNode={(n) => setSelectedEvidenceNode(n)}
+                    filters={{
+                      selectedCategories: [],
+                      selectedEntityTypes: [],
+                      selectedVerificationStatuses: [],
+                      minConfidence: 'All',
+                      searchQuery: '',
+                    }}
+                  />
+                </div>
+                <div className="lg:col-span-4">
+                  <EvidenceNodeInspector
+                    node={selectedEvidenceNode}
+                    onClose={() => setSelectedEvidenceNode(null)}
+                    onVerifyNode={async (nodeId, reviewer, note) => {
+                      const res = await verifyEvidenceNode(lead.id, nodeId, { reviewerName: reviewer, verificationNote: note });
+                      if (res.success && evidenceGraphData) {
+                        const nextNodes = evidenceGraphData.nodes.map((n) =>
+                          n.id === nodeId ? { ...n, verificationStatus: 'Verified' as const, verifiedBy: res.verifiedBy, verifiedAt: res.verifiedAt } : n
+                        );
+                        setEvidenceGraphData({ ...evidenceGraphData, nodes: nextNodes });
+                        if (selectedEvidenceNode) {
+                          setSelectedEvidenceNode({ ...selectedEvidenceNode, verificationStatus: 'Verified', verifiedBy: res.verifiedBy, verifiedAt: res.verifiedAt });
+                        }
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -596,6 +730,22 @@ export const LeadDetailPage: React.FC = () => {
                   <p className="text-xs text-slate-700 dark:text-slate-300 mt-2 bg-slate-50 dark:bg-slate-800 p-2 rounded">
                     Next Step: {opp.nextActionSummary}
                   </p>
+                  <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/opportunities?oppId=${opp.id}&tab=committee`);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold text-xs transition-colors"
+                    >
+                      <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      Inspect Buying Committee
+                    </button>
+                    <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1">
+                      View Pipeline <ExternalLink className="w-3 h-3" />
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
