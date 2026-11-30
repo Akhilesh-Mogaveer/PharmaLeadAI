@@ -1,0 +1,79 @@
+{
+  "report_id": "REP-MON-20261130180836",
+  "generated_at": "2026-11-30T18:08:36.316564+00:00",
+  "model_name": "conversion_model",
+  "model_version": "v1.0.0",
+  "health_status": "HEALTHY",
+  "window_description": "Standard 30-Day Window",
+  "sample_count": 25,
+  "metrics": {
+    "model_name": "conversion_model",
+    "model_version": "v1.0.0",
+    "sample_count": 25,
+    "is_sufficient_sample_size": true,
+    "insufficient_data_reason": null,
+    "accuracy": 0.88,
+    "precision": 0.9412,
+    "recall": 0.8889,
+    "f1_score": 0.9143,
+    "roc_auc": 0.873,
+    "pr_auc": 0.9166,
+    "brier_score": 0.1077,
+    "log_loss_value": null,
+    "confusion_matrix": [
+      [
+        6,
+        1
+      ],
+      [
+        2,
+        16
+      ]
+    ],
+    "confidence_distribution": {
+      "mean": 0.6344,
+      "std": 0.2706,
+      "median": 0.82,
+      "p25": 0.24,
+      "p75": 0.82
+    },
+    "class_distribution": {
+      "0": 7,
+      "1": 18
+    }
+  },
+  "comparison": {
+    "model_name": "conversion_model",
+    "model_version": "v1.0.0",
+    "status": "HEALTHY",
+    "metric_deltas": {
+      "accuracy": 0.136,
+      "precision": 0.2102,
+      "recall": 0.1069,
+      "f1_score": 0.1587,
+      "roc_auc": 0.1041,
+      "brier_score": -0.0665
+    },
+    "flagged_issues": [],
+    "recommendations": [
+      "Model continues to perform within expected tolerance boundaries."
+    ],
+    "baseline_metrics": {
+      "accuracy": 0.744,
+      "precision": 0.731,
+      "recall": 0.782,
+      "f1_score": 0.7556,
+      "roc_auc": 0.7689,
+      "brier_score": 0.1742
+    },
+    "current_metrics": {
+      "accuracy": 0.88,
+      "precision": 0.9412,
+      "recall": 0.8889,
+      "f1_score": 0.9143,
+      "roc_auc": 0.873,
+      "brier_score": 0.1077
+    }
+  },
+  "executive_summary": "Model conversion_model (v1.0.0) operates in HEALTHY state across 25 evaluated leads. F1-score is 0.9143 and ROC-AUC is 0.8730, within nominal baseline tolerance."
+}

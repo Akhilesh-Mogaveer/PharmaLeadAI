@@ -1,0 +1,103 @@
+{
+  "assessment_id": "RISK-ASSESS-20261130192925-59b4c7",
+  "lead_id": "FN-CASE-04",
+  "organization_name": "Zenith Pain Clinic",
+  "overall_risk_level": "MODERATE",
+  "review_priority": "STANDARD_VERIFICATION",
+  "dimension_scores": {
+    "organization_consistency": {
+      "dimension_name": "Organization Consistency",
+      "risk_score": 80.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 4,
+      "contradictory_points": [
+        "Declared facility type 'Private Clinic' typically lacks regulatory licensing or clinical infrastructure for requested high-risk product category: 'Controlled Substances Schedule X'."
+      ],
+      "missing_points": [
+        "Official drug license or corporate registration number was not provided in submission.",
+        "Physical operating address was not provided in submission.",
+        "Direct contact telephone and email were not provided in submission."
+      ],
+      "dimension_summary": "Insufficient organizational documentation provided. Core business attributes (registration ID, physical address, direct phone) are absent."
+    },
+    "contact_identity_consistency": {
+      "dimension_name": "Contact and Identity Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Exclusive verified contact credentials."
+    },
+    "procurement_anomaly_level": {
+      "dimension_name": "Procurement Anomaly Level",
+      "risk_score": 85.0,
+      "risk_tier": "HIGH_ANOMALY",
+      "identified_signals_count": 2,
+      "contradictory_points": [
+        "Requested quantity (1,200 units) is 8.0x higher than typical operational order volume for facility tier 'Private Clinic' (baseline cap: 150).",
+        "Product category 'Controlled Substances Schedule X' is outside typical clinical scope of facility tier 'Private Clinic'. Institutional oncology/surgical handling license required."
+      ],
+      "missing_points": [],
+      "dimension_summary": "High procurement anomaly score (85.0/100). Order volume or product selection diverges significantly from facility scale without documented commercial mitigation."
+    },
+    "requirement_consistency": {
+      "dimension_name": "Requirement and Clinical Intent Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Clinical intended use aligns with declared facility capabilities."
+    },
+    "document_consistency": {
+      "dimension_name": "Cross-Document Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Insufficient secondary sources: only single primary lead record submitted without supporting documents."
+    },
+    "evidence_completeness": {
+      "dimension_name": "Evidence Completeness",
+      "risk_score": 60.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 3,
+      "contradictory_points": [],
+      "missing_points": [
+        "Official drug license or corporate registration number was not provided in submission.",
+        "Physical operating address was not provided in submission.",
+        "Direct contact telephone and email were not provided in submission."
+      ],
+      "dimension_summary": "3 secondary documentation item(s) absent from initial submission."
+    }
+  },
+  "rule_based_qualification_score": 69.2,
+  "verification_trust_score": 75.2,
+  "conversion_probability": 0.433,
+  "primary_risk_drivers": [
+    "Organization Consistency: Insufficient organizational documentation provided. Core business attributes (registration ID, physical address, direct phone) are absent.",
+    "Procurement Anomaly Level: High procurement anomaly score (85.0/100). Order volume or product selection diverges significantly from facility scale without documented commercial mitigation.",
+    "Evidence Completeness: 3 secondary documentation item(s) absent from initial submission."
+  ],
+  "mitigating_factors": [
+    "Contact coordinates are exclusive to this registered account."
+  ],
+  "missing_critical_evidence": [
+    "Official drug license or corporate registration number was not provided in submission.",
+    "Physical operating address was not provided in submission.",
+    "Direct contact telephone and email were not provided in submission."
+  ],
+  "contradictory_evidence": [
+    "Requested quantity (1,200 units) is 8.0x higher than typical operational order volume for facility tier 'Private Clinic' (baseline cap: 150).",
+    "Declared facility type 'Private Clinic' typically lacks regulatory licensing or clinical infrastructure for requested high-risk product category: 'Controlled Substances Schedule X'.",
+    "Product category 'Controlled Substances Schedule X' is outside typical clinical scope of facility tier 'Private Clinic'. Institutional oncology/surgical handling license required."
+  ],
+  "recommended_actions": [
+    "Account Executive should request clarification on specific conflicting documentation items.",
+    "Verify institutional handling capability for the specific therapeutic category requested."
+  ],
+  "human_investigation_required": true,
+  "compliance_disclaimer": "Risk indicators are decision-support signals, not proof of fraud, criminal activity or unlawful intent. Final decisions require appropriate human investigation and verification."
+}

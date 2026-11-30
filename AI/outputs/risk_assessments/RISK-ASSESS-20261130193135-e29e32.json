@@ -1,0 +1,100 @@
+{
+  "assessment_id": "RISK-ASSESS-20261130193135-e29e32",
+  "lead_id": "LEAD-TEST-ASSESS",
+  "organization_name": "Global Care Clinic",
+  "overall_risk_level": "HIGH",
+  "review_priority": "URGENT_INVESTIGATION",
+  "dimension_scores": {
+    "organization_consistency": {
+      "dimension_name": "Organization Consistency",
+      "risk_score": 60.0,
+      "risk_tier": "HIGH",
+      "identified_signals_count": 3,
+      "contradictory_points": [
+        "Registration identifier state code prefix (07) contradicts the physical location stated in the business address (12 Main Street, Mumbai, Maharashtra)."
+      ],
+      "missing_points": [
+        "Direct contact telephone and email were not provided in submission."
+      ],
+      "dimension_summary": "Elevated risk: 1 material contradiction(s) and 2 high-severity consistency signal(s) detected across organizational identity, address, or facility authorization."
+    },
+    "contact_identity_consistency": {
+      "dimension_name": "Contact and Identity Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Exclusive verified contact credentials."
+    },
+    "procurement_anomaly_level": {
+      "dimension_name": "Procurement Anomaly Level",
+      "risk_score": 85.0,
+      "risk_tier": "HIGH_ANOMALY",
+      "identified_signals_count": 2,
+      "contradictory_points": [
+        "Requested quantity (12,000 units) is 80.0x higher than typical operational order volume for facility tier 'Private Clinic' (baseline cap: 150).",
+        "Product category 'Controlled Substance Injectable' is outside typical clinical scope of facility tier 'Private Clinic'. Institutional oncology/surgical handling license required."
+      ],
+      "missing_points": [],
+      "dimension_summary": "High procurement anomaly score (85.0/100). Order volume or product selection diverges significantly from facility scale without documented commercial mitigation."
+    },
+    "requirement_consistency": {
+      "dimension_name": "Requirement and Clinical Intent Consistency",
+      "risk_score": 50.0,
+      "risk_tier": "MODERATE",
+      "identified_signals_count": 1,
+      "contradictory_points": [
+        "Additional verification recommended: stated intended use mentioning 'oncology' conflicts with declared organizational facility type 'Private Clinic'."
+      ],
+      "missing_points": [],
+      "dimension_summary": "Procurement pattern requires review: specific clinical application requires institutional confirmation."
+    },
+    "document_consistency": {
+      "dimension_name": "Cross-Document Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Insufficient secondary sources: only single primary lead record submitted without supporting documents."
+    },
+    "evidence_completeness": {
+      "dimension_name": "Evidence Completeness",
+      "risk_score": 20.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 1,
+      "contradictory_points": [],
+      "missing_points": [
+        "Direct contact telephone and email were not provided in submission."
+      ],
+      "dimension_summary": "1 secondary documentation item(s) absent from initial submission."
+    }
+  },
+  "rule_based_qualification_score": null,
+  "verification_trust_score": null,
+  "conversion_probability": null,
+  "primary_risk_drivers": [
+    "Organization Consistency: Elevated risk: 1 material contradiction(s) and 2 high-severity consistency signal(s) detected across organizational identity, address, or facility authorization.",
+    "Procurement Anomaly Level: High procurement anomaly score (85.0/100). Order volume or product selection diverges significantly from facility scale without documented commercial mitigation."
+  ],
+  "mitigating_factors": [
+    "Contact coordinates are exclusive to this registered account."
+  ],
+  "missing_critical_evidence": [
+    "Direct contact telephone and email were not provided in submission."
+  ],
+  "contradictory_evidence": [
+    "Product category 'Controlled Substance Injectable' is outside typical clinical scope of facility tier 'Private Clinic'. Institutional oncology/surgical handling license required.",
+    "Additional verification recommended: stated intended use mentioning 'oncology' conflicts with declared organizational facility type 'Private Clinic'.",
+    "Requested quantity (12,000 units) is 80.0x higher than typical operational order volume for facility tier 'Private Clinic' (baseline cap: 150).",
+    "Registration identifier state code prefix (07) contradicts the physical location stated in the business address (12 Main Street, Mumbai, Maharashtra)."
+  ],
+  "recommended_actions": [
+    "Place account on temporary compliance review hold (prevent automated PO processing).",
+    "Assign Senior Compliance Officer to audit physical facility and legal registration validity.",
+    "Request direct video/physical meeting with Chief Medical Officer or verified Procurement Director."
+  ],
+  "human_investigation_required": true,
+  "compliance_disclaimer": "Risk indicators are decision-support signals, not proof of fraud, criminal activity or unlawful intent. Final decisions require appropriate human investigation and verification."
+}

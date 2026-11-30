@@ -1,0 +1,78 @@
+{
+  "assessment_id": "RISK-ASSESS-20261130185321-bc9175",
+  "lead_id": "PIPE-VAL-01",
+  "organization_name": "Apollo Multi-Specialty Hospital",
+  "overall_risk_level": "LOW",
+  "review_priority": "ROUTINE_ONBOARDING",
+  "dimension_scores": {
+    "organization_consistency": {
+      "dimension_name": "Organization Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Low risk: organization identity, communication channels, and facility type appear consistent with baseline."
+    },
+    "contact_identity_consistency": {
+      "dimension_name": "Contact and Identity Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Exclusive verified contact credentials."
+    },
+    "procurement_anomaly_level": {
+      "dimension_name": "Procurement Anomaly Level",
+      "risk_score": 15.0,
+      "risk_tier": "NORMAL",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Nominal procurement score (15.0/100). Purchasing metrics align with facility baseline ."
+    },
+    "requirement_consistency": {
+      "dimension_name": "Requirement and Clinical Intent Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Clinical intended use aligns with declared facility capabilities."
+    },
+    "document_consistency": {
+      "dimension_name": "Cross-Document Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Cross-record consistency confirmed: documents and account coordinates align without material conflict."
+    },
+    "evidence_completeness": {
+      "dimension_name": "Evidence Completeness",
+      "risk_score": 0.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Adequate core documentation provided."
+    }
+  },
+  "rule_based_qualification_score": null,
+  "verification_trust_score": null,
+  "conversion_probability": null,
+  "primary_risk_drivers": [],
+  "mitigating_factors": [
+    "Institutional identity and business address align with physical facility location.",
+    "Contact coordinates are exclusive to this registered account."
+  ],
+  "missing_critical_evidence": [],
+  "contradictory_evidence": [],
+  "recommended_actions": [
+    "Proceed with standard commercial credit terms and standard order processing."
+  ],
+  "human_investigation_required": false,
+  "compliance_disclaimer": "Risk indicators are decision-support signals, not proof of fraud, criminal activity or unlawful intent. Final decisions require appropriate human investigation and verification."
+}

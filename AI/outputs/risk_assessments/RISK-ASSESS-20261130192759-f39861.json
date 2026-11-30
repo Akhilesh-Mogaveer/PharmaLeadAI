@@ -1,0 +1,101 @@
+{
+  "assessment_id": "RISK-ASSESS-20261130192759-f39861",
+  "lead_id": "ADV-DOC-01",
+  "organization_name": "Ruby Hall Super Specialty Hospital",
+  "overall_risk_level": "HIGH",
+  "review_priority": "URGENT_INVESTIGATION",
+  "dimension_scores": {
+    "organization_consistency": {
+      "dimension_name": "Organization Consistency",
+      "risk_score": 70.0,
+      "risk_tier": "MODERATE",
+      "identified_signals_count": 3,
+      "contradictory_points": [
+        "Organization name in primary lead ('Ruby Hall Super Specialty Hospital') differs materially from name in supporting document DOC-REG-99 ('West Coast General Merchandise & Logistics Pvt Ltd')."
+      ],
+      "missing_points": [
+        "Official drug license or corporate registration number was not provided in submission.",
+        "Direct contact telephone and email were not provided in submission."
+      ],
+      "dimension_summary": "Moderate risk: specific organizational inconsistency or unverified institutional claim requires review."
+    },
+    "contact_identity_consistency": {
+      "dimension_name": "Contact and Identity Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Exclusive verified contact credentials."
+    },
+    "procurement_anomaly_level": {
+      "dimension_name": "Procurement Anomaly Level",
+      "risk_score": 15.0,
+      "risk_tier": "NORMAL",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Nominal procurement score (15.0/100). Purchasing metrics align with facility baseline ."
+    },
+    "requirement_consistency": {
+      "dimension_name": "Requirement and Clinical Intent Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 1,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Supporting evidence insufficient: inquiry lacks clinical context and intended use documentation."
+    },
+    "document_consistency": {
+      "dimension_name": "Cross-Document Consistency",
+      "risk_score": 55.0,
+      "risk_tier": "HIGH",
+      "identified_signals_count": 1,
+      "contradictory_points": [
+        "Organization name mismatch: Document 'Lead:ADV-DOC-01' lists 'Ruby Hall Super Specialty Hospital' whereas Document 'DOC-REG-99' lists 'West Coast General Merchandise & Logistics Pvt Ltd'."
+      ],
+      "missing_points": [],
+      "dimension_summary": "Elevated inconsistency risk: 1 high-severity material contradiction(s) detected between submitted documentation or related database submissions."
+    },
+    "evidence_completeness": {
+      "dimension_name": "Evidence Completeness",
+      "risk_score": 60.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 3,
+      "contradictory_points": [],
+      "missing_points": [
+        "Official drug license or corporate registration number was not provided in submission.",
+        "Direct contact telephone and email were not provided in submission.",
+        "Supporting evidence insufficient: inquiry did not specify intended clinical application."
+      ],
+      "dimension_summary": "3 secondary documentation item(s) absent from initial submission."
+    }
+  },
+  "rule_based_qualification_score": 69.3,
+  "verification_trust_score": 75.2,
+  "conversion_probability": 0.326,
+  "primary_risk_drivers": [
+    "Organization Consistency: Moderate risk: specific organizational inconsistency or unverified institutional claim requires review.",
+    "Cross-Document Consistency: Elevated inconsistency risk: 1 high-severity material contradiction(s) detected between submitted documentation or related database submissions.",
+    "Evidence Completeness: 3 secondary documentation item(s) absent from initial submission."
+  ],
+  "mitigating_factors": [
+    "Contact coordinates are exclusive to this registered account."
+  ],
+  "missing_critical_evidence": [
+    "Direct contact telephone and email were not provided in submission.",
+    "Official drug license or corporate registration number was not provided in submission.",
+    "Supporting evidence insufficient: inquiry did not specify intended clinical application."
+  ],
+  "contradictory_evidence": [
+    "Organization name in primary lead ('Ruby Hall Super Specialty Hospital') differs materially from name in supporting document DOC-REG-99 ('West Coast General Merchandise & Logistics Pvt Ltd').",
+    "Organization name mismatch: Document 'Lead:ADV-DOC-01' lists 'Ruby Hall Super Specialty Hospital' whereas Document 'DOC-REG-99' lists 'West Coast General Merchandise & Logistics Pvt Ltd'."
+  ],
+  "recommended_actions": [
+    "Place account on temporary compliance review hold (prevent automated PO processing).",
+    "Assign Senior Compliance Officer to audit physical facility and legal registration validity.",
+    "Request direct video/physical meeting with Chief Medical Officer or verified Procurement Director."
+  ],
+  "human_investigation_required": true,
+  "compliance_disclaimer": "Risk indicators are decision-support signals, not proof of fraud, criminal activity or unlawful intent. Final decisions require appropriate human investigation and verification."
+}
