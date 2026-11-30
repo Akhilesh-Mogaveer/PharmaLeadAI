@@ -1,0 +1,85 @@
+# PharmaLead AI - Document Intelligence Configuration
+# Subsystem: Member 3 - AI, NLP and Lead Intelligence
+
+project:
+  name: "PharmaLead AI - Document Intelligence Subsystem"
+  task: "Document Information Extraction & Key-Value Extraction"
+  seed: 42
+
+paths:
+  # Primary dataset locations (preserving existing FUNSD layout under AI/data/dataset)
+  dataset_root: "AI/data/dataset"
+  train_images: "AI/data/dataset/training_data/images"
+  train_annotations: "AI/data/dataset/training_data/annotations"
+  test_images: "AI/data/dataset/testing_data/images"
+  test_annotations: "AI/data/dataset/testing_data/annotations"
+  
+  # Alternate / standardized datasets path
+  standard_dataset_root: "AI/datasets/FUNSD"
+
+  # Outputs
+  outputs_dir: "AI/outputs"
+  models_dir: "AI/outputs/models"
+  predictions_dir: "AI/outputs/predictions"
+  visualizations_dir: "AI/outputs/visualizations"
+
+model:
+  name: "microsoft/layoutlm-base-uncased"
+  max_seq_length: 512
+  num_labels: 7
+  pad_token_box: [0, 0, 0, 0]
+
+labels:
+  classes:
+    - "O"
+    - "B-HEADER"
+    - "I-HEADER"
+    - "B-QUESTION"
+    - "I-QUESTION"
+    - "B-ANSWER"
+    - "I-ANSWER"
+  id2label:
+    0: "O"
+    1: "B-HEADER"
+    2: "I-HEADER"
+    3: "B-QUESTION"
+    4: "I-QUESTION"
+    5: "B-ANSWER"
+    6: "I-ANSWER"
+  label2id:
+    "O": 0
+    "B-HEADER": 1
+    "I-HEADER": 2
+    "B-QUESTION": 3
+    "I-QUESTION": 4
+    "B-ANSWER": 5
+    "I-ANSWER": 6
+
+training:
+  batch_size: 2
+  eval_batch_size: 2
+  learning_rate: 5.0e-5
+  num_epochs: 3
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  logging_steps: 10
+  save_steps: 50
+  eval_steps: 50
+  save_total_limit: 2
+  gradient_accumulation_steps: 2
+  fp16: false  # Auto-enabled when CUDA is detected
+
+inference:
+  confidence_threshold: 0.5
+  normalize_scale: 1000
+
+pharmalead_mapping:
+  description: "Target enterprise B2B schema for PharmaLead AI hospital & HCP onboarding"
+  target_fields:
+    - "organization_name"
+    - "contact_name"
+    - "designation"
+    - "email"
+    - "phone"
+    - "organization_type"
+    - "city"
