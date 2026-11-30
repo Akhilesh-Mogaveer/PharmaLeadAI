@@ -1,20 +1,26 @@
-"""Opportunity, pipeline, representative performance, workload, and risk analytics."""
+"""Opportunity, pipeline, funnel, rep performance, and risk analytics."""
 
 from statistics import median
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 from ..assignment.assignment_engine import AssignmentEngine
 from ..conflict_detection.conflict_detector import compute_fairness_metrics
 from ..integration.adapters import adapt_opportunity_payload
 from ..leads.lead import Lead
 from ..representatives.representative import Representative
+from .risk_analyzer import OpportunityRiskAnalyzer
 
 
 class OpportunityAnalytics:
-    """Computes operational, fairness, performance, pipeline, and risk analytics from real state."""
+    """Computes pipeline, funnel, performance, workload, and risk analytics from real records."""
 
-    def __init__(self, assignment_engine: Optional[AssignmentEngine] = None) -> None:
+    def __init__(
+        self,
+        assignment_engine: Optional[AssignmentEngine] = None,
+        risk_analyzer: Optional[OpportunityRiskAnalyzer] = None,
+    ) -> None:
         self.engine = assignment_engine or AssignmentEngine()
+        self.risk_analyzer = risk_analyzer or OpportunityRiskAnalyzer()
 
     def generate_report(
         self,
@@ -22,8 +28,11 @@ class OpportunityAnalytics:
         representatives: Sequence[Representative],
         assignment_decisions: Optional[Sequence[Dict[str, Any]]] = None,
         opportunities: Optional[Sequence[Dict[str, Any]]] = None,
+        follow_up_tasks: Optional[Sequence[Dict[str, Any]]] = None,
+        activity_events: Optional[Sequence[Dict[str, Any]]] = None,
+        reference_date: Optional[Union[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """Generate a comprehensive analytics summary without fabricating missing metrics."""
+        """Generate comprehensive analytics strictly from supplied records without inventing data."""
         total_leads = len(leads)
         assigned_leads = [lead for lead in leads if lead.is_assigned()]
         unassigned_leads = [lead for lead in leads if not lead.is_assigned()]
@@ -60,16 +69,33 @@ class OpportunityAnalytics:
                 }
             )
 
+        normalized_opps = (
+            [adapt_opportunity_payload(item) for item in opportunities]
+            if opportunities
+            else []
+        )
+
         assignment_distribution = self._build_assignment_distribution(
             assigned_leads, unassigned_leads, representatives, assigned_per_rep
         )
         matching_score_analysis = self._analyze_matching_scores(
             assigned_leads, rep_map, assignment_decisions
         )
-        representative_performance = self._analyze_representative_performance(
-            representatives, leads_by_rep, assignment_decisions
+        opportunity_pipeline = self._analyze_opportunity_pipeline(normalized_opps)
+        lead_funnel = self._analyze_lead_funnel(leads, opportunity_pipeline)
+        opportunity_risk_analysis = self.risk_analyzer.analyze(
+            normalized_opps,
+            follow_up_tasks=follow_up_tasks,
+            activity_events=activity_events,
+            reference_date=reference_date,
         )
-        opportunity_pipeline = self._analyze_opportunity_pipeline(opportunities)
+        representative_performance = self._analyze_representative_performance(
+            representatives,
+            leads_by_rep,
+            assignment_decisions,
+            normalized_opps,
+            follow_up_tasks,
+        )
         risk_indicators = self._compute_risk_indicators(
             leads,
             unassigned_leads,
@@ -78,6 +104,7 @@ class OpportunityAnalytics:
             rep_map,
             matching_score_analysis,
             opportunity_pipeline,
+            opportunity_risk_analysis,
         )
         conversion_metrics = self._compute_conversion_metrics(leads)
 
@@ -100,11 +127,13 @@ class OpportunityAnalytics:
             "leads_by_territory": leads_by_territory,
             "leads_by_product": leads_by_product,
             "leads_by_priority": leads_by_priority,
+            "lead_funnel": lead_funnel,
             "representative_workload": rep_workload,
             "representative_performance": representative_performance,
             "assignment_distribution": assignment_distribution,
             "matching_score_analysis": matching_score_analysis,
             "opportunity_pipeline": opportunity_pipeline,
+            "opportunity_risk_analysis": opportunity_risk_analysis,
             "risk_indicators": risk_indicators,
             "conversion_metrics": conversion_metrics,
         }
@@ -116,6 +145,51 @@ class OpportunityAnalytics:
             key = key_fn(lead)
             counts[key] = counts.get(key, 0) + 1
         return counts
+
+    @staticmethod
+    def _analyze_lead_funnel(
+        leads: Sequence[Lead], opportunity_pipeline: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Compute lead-to-pipeline funnel stages and conversion percentages from real records."""
+        total = len(leads)
+        scored = sum(1 for lead in leads if lead.qualification_score is not None)
+        qualified = sum(
+            1
+            for lead in leads
+            if lead.qualification_score is not None and lead.qualification_score >= 65
+        )
+        assigned = sum(1 for lead in leads if lead.is_assigned())
+        active_pipeline = opportunity_pipeline.get("active_pipeline_count", 0)
+        won = opportunity_pipeline.get("won_count", 0)
+
+        def _pct(num: int, den: int) -> Optional[float]:
+            if den <= 0:
+                return None
+            return round((num / den) * 100.0, 2)
+
+        return {
+            "total_captured": total,
+            "scored_count": scored,
+            "qualified_count": qualified,
+            "assigned_count": assigned,
+            "active_pipeline_count": active_pipeline,
+            "closed_won_count": won,
+            "conversion_rates_pct": {
+                "capture_to_qualified": _pct(qualified, total),
+                "qualified_to_assigned": _pct(assigned, qualified),
+                "capture_to_assigned": _pct(assigned, total),
+                "assigned_to_pipeline": _pct(active_pipeline, assigned),
+                "pipeline_to_won": _pct(won, active_pipeline),
+            },
+            "stages": [
+                {"stage": "Captured Leads", "count": total},
+                {"stage": "Scored", "count": scored},
+                {"stage": "Qualified (≥65)", "count": qualified},
+                {"stage": "Rep Assigned", "count": assigned},
+                {"stage": "Active Pipeline", "count": active_pipeline},
+                {"stage": "Closed Won", "count": won},
+            ],
+        }
 
     @staticmethod
     def _build_assignment_distribution(
@@ -155,8 +229,10 @@ class OpportunityAnalytics:
         representatives: Sequence[Representative],
         leads_by_rep: Dict[str, List[Lead]],
         assignment_decisions: Optional[Sequence[Dict[str, Any]]],
+        normalized_opps: Sequence[Dict[str, Any]],
+        follow_up_tasks: Optional[Sequence[Dict[str, Any]]],
     ) -> List[Dict[str, Any]]:
-        """Summarize per-rep historical performance & recorded outcomes without inventing values."""
+        """Summarize per-rep historical performance, pipeline output, tasks, and recorded outcomes."""
         decision_scores_by_rep: Dict[str, List[float]] = {}
         if assignment_decisions:
             for decision in assignment_decisions:
@@ -171,6 +247,7 @@ class OpportunityAnalytics:
                 return float(val)
             return None
 
+        tasks = list(follow_up_tasks or [])
         results: List[Dict[str, Any]] = []
         for rep in representatives:
             history = rep.performance_history if isinstance(rep.performance_history, dict) else {}
@@ -184,6 +261,21 @@ class OpportunityAnalytics:
                 ]
             avg_match = (
                 round(sum(rep_scores) / len(rep_scores), 2) if rep_scores else None
+            )
+
+            rep_opps = [
+                opp
+                for opp in normalized_opps
+                if (opp.get("assigned_rep_id") or opp.get("assignedRepId")) == rep.representative_id
+            ]
+            active_rep_opps = [opp for opp in rep_opps if opp["stage"] != "Lost"]
+            won_rep_opps = [opp for opp in rep_opps if opp["stage"] == "Won"]
+
+            overdue_rep_tasks = sum(
+                1
+                for t in tasks
+                if (t.get("assigned_rep_id") or t.get("assignedRepId")) == rep.representative_id
+                and str(t.get("status", "")) == "Overdue"
             )
 
             outcome_leads = [
@@ -232,6 +324,15 @@ class OpportunityAnalytics:
                     "reported_avg_response_hours": _optional_num(history, "avg_response_hours"),
                     "assigned_leads_count": len(rep_leads),
                     "average_match_score": avg_match,
+                    "active_pipeline_count": len(active_rep_opps),
+                    "active_pipeline_value": round(
+                        sum(opp["estimated_value"] for opp in active_rep_opps), 2
+                    ),
+                    "won_deals_count": len(won_rep_opps),
+                    "won_value": round(
+                        sum(opp["estimated_value"] for opp in won_rep_opps), 2
+                    ),
+                    "overdue_tasks_count": overdue_rep_tasks,
                     "recorded_outcomes": outcomes_block,
                 }
             )
@@ -239,38 +340,46 @@ class OpportunityAnalytics:
 
     @staticmethod
     def _analyze_opportunity_pipeline(
-        opportunities: Optional[Sequence[Dict[str, Any]]],
+        normalized: Sequence[Dict[str, Any]],
     ) -> Dict[str, Any]:
         """Compute opportunity pipeline, stage, value, ageing buckets, and stalled deals."""
-        if not opportunities:
+        if not normalized:
             return {
                 "available": False,
                 "total_opportunities": 0,
                 "active_pipeline_count": 0,
+                "open_opportunities_count": 0,
                 "won_count": 0,
                 "lost_count": 0,
                 "total_active_pipeline_value": None,
+                "open_pipeline_value": None,
+                "won_value": None,
+                "average_deal_value": None,
                 "by_stage": {},
+                "by_territory": {},
                 "ageing_buckets": [],
                 "stalled_count": 0,
                 "stalled_opportunities": [],
                 "note": "No opportunity pipeline records supplied.",
             }
 
-        normalized = [adapt_opportunity_payload(item) for item in opportunities]
         by_stage: Dict[str, int] = {}
+        by_territory: Dict[str, float] = {}
         for opp in normalized:
             by_stage[opp["stage"]] = by_stage.get(opp["stage"], 0) + 1
+            if opp["stage"] != "Lost":
+                terr = opp.get("city") or "Unspecified"
+                by_territory[terr] = round(by_territory.get(terr, 0.0) + opp["estimated_value"], 2)
 
         active_opps = [opp for opp in normalized if opp["stage"] != "Lost"]
         open_opps = [
             opp for opp in normalized if opp["stage"] not in {"Won", "Lost"}
         ]
-        won_count = sum(1 for opp in normalized if opp["stage"] == "Won")
+        won_opps = [opp for opp in normalized if opp["stage"] == "Won"]
         lost_count = sum(1 for opp in normalized if opp["stage"] == "Lost")
-        total_active_value = round(
-            sum(opp["estimated_value"] for opp in active_opps), 2
-        )
+        total_active_value = round(sum(opp["estimated_value"] for opp in active_opps), 2)
+        open_value = round(sum(opp["estimated_value"] for opp in open_opps), 2)
+        won_value = round(sum(opp["estimated_value"] for opp in won_opps), 2)
 
         ageing_buckets = [
             {
@@ -314,10 +423,16 @@ class OpportunityAnalytics:
             "total_opportunities": len(normalized),
             "active_pipeline_count": len(active_opps),
             "open_opportunities_count": len(open_opps),
-            "won_count": won_count,
+            "won_count": len(won_opps),
             "lost_count": lost_count,
             "total_active_pipeline_value": total_active_value,
+            "open_pipeline_value": open_value,
+            "won_value": won_value,
+            "average_deal_value": round(total_active_value / len(active_opps), 2)
+            if active_opps
+            else 0.0,
             "by_stage": by_stage,
+            "by_territory": by_territory,
             "ageing_buckets": ageing_buckets,
             "stalled_count": len(stalled_opportunities),
             "stalled_opportunities": stalled_opportunities,
@@ -394,6 +509,7 @@ class OpportunityAnalytics:
         rep_map: Dict[str, Representative],
         matching_score_analysis: Dict[str, Any],
         opportunity_pipeline: Dict[str, Any],
+        opportunity_risk_analysis: Dict[str, Any],
     ) -> Dict[str, Any]:
         risks: List[Dict[str, Any]] = []
 
@@ -489,6 +605,35 @@ class OpportunityAnalytics:
                     "count": len(stalled_opps),
                     "opportunity_ids": [o["opportunity_id"] for o in stalled_opps],
                     "message": f"{len(stalled_opps)} open opportunity/opportunities stalled >= 14 days.",
+                }
+            )
+
+        drivers = opportunity_risk_analysis.get("driver_counts", {})
+        if drivers.get("overdue_followups", 0) > 0:
+            risks.append(
+                {
+                    "code": "OVERDUE_FOLLOWUPS",
+                    "severity": "high",
+                    "count": drivers["overdue_followups"],
+                    "message": f"{drivers['overdue_followups']} open opportunity/opportunities have overdue follow-up tasks.",
+                }
+            )
+        if drivers.get("inactivity", 0) > 0:
+            risks.append(
+                {
+                    "code": "PROLONGED_INACTIVITY",
+                    "severity": "high",
+                    "count": drivers["inactivity"],
+                    "message": f"{drivers['inactivity']} open opportunity/opportunities show >=7 days of inactivity.",
+                }
+            )
+        if drivers.get("declining_engagement", 0) > 0:
+            risks.append(
+                {
+                    "code": "DECLINING_ENGAGEMENT",
+                    "severity": "medium",
+                    "count": drivers["declining_engagement"],
+                    "message": f"{drivers['declining_engagement']} open opportunity/opportunities show declining engagement scores.",
                 }
             )
 

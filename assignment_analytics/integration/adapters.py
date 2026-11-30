@@ -268,6 +268,38 @@ def adapt_opportunity_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     )
     city = payload.get("city")
 
+    engagement_score = payload.get("engagement_score", payload.get("engagementScore"))
+    if engagement_score is not None and (
+        isinstance(engagement_score, bool)
+        or not isinstance(engagement_score, (int, float))
+        or engagement_score < 0
+    ):
+        raise ValueError("engagement_score must be a non-negative number.")
+
+    prev_engagement = payload.get(
+        "previous_engagement_score", payload.get("previousEngagementScore")
+    )
+    if prev_engagement is not None and (
+        isinstance(prev_engagement, bool)
+        or not isinstance(prev_engagement, (int, float))
+        or prev_engagement < 0
+    ):
+        raise ValueError("previous_engagement_score must be a non-negative number.")
+
+    days_inactive = payload.get(
+        "days_since_last_activity", payload.get("daysSinceLastActivity")
+    )
+    if days_inactive is not None and (
+        isinstance(days_inactive, bool)
+        or not isinstance(days_inactive, int)
+        or days_inactive < 0
+    ):
+        raise ValueError("days_since_last_activity must be a non-negative integer.")
+
+    engagement_history = list(
+        payload.get("engagement_history") or payload.get("engagementHistory") or []
+    )
+
     return {
         "opportunity_id": opp_id.strip(),
         "id": opp_id.strip(),
@@ -290,4 +322,108 @@ def adapt_opportunity_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
         "stage": stage,
         "days_in_stage": days_in_stage,
         "daysInStage": days_in_stage,
+        "last_activity_at": payload.get("last_activity_at") or payload.get("lastActivity"),
+        "days_since_last_activity": days_inactive,
+        "next_follow_up": payload.get("next_follow_up") or payload.get("nextFollowUp"),
+        "engagement_score": float(engagement_score) if engagement_score is not None else None,
+        "previous_engagement_score": (
+            float(prev_engagement) if prev_engagement is not None else None
+        ),
+        "engagement_history": engagement_history,
+        "history": list(payload.get("history") or []),
+    }
+
+
+VALID_TASK_STATUSES = {"Upcoming", "Overdue", "Completed"}
+
+
+def adapt_task_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Normalize a FollowUpTask dict (frontend camelCase or Python snake_case)."""
+    if not isinstance(payload, dict):
+        raise TypeError("task payload must be a dictionary.")
+
+    task_id = payload.get("task_id") or payload.get("id")
+    title = payload.get("title")
+    due_date = payload.get("due_date") or payload.get("dueDate")
+    if not task_id or not isinstance(task_id, str) or not task_id.strip():
+        raise ValueError("task_id/id must be a non-empty string.")
+    if not title or not isinstance(title, str) or not title.strip():
+        raise ValueError("title must be a non-empty string.")
+    if not due_date or not isinstance(due_date, str) or not due_date.strip():
+        raise ValueError("due_date/dueDate must be a non-empty ISO date string.")
+
+    raw_status = payload.get("status", "Upcoming")
+    status_lookup = {s.lower(): s for s in VALID_TASK_STATUSES}
+    status = status_lookup.get(str(raw_status).strip().lower())
+    if status is None:
+        raise ValueError(
+            f"Invalid task status '{raw_status}'. Allowed: {', '.join(sorted(VALID_TASK_STATUSES))}."
+        )
+
+    lead_id = payload.get("lead_id") or payload.get("leadId")
+    opp_id = payload.get("opportunity_id") or payload.get("opportunityId")
+    org_name = payload.get("organization_name") or payload.get("organizationName")
+    rep_id = payload.get("assigned_rep_id") or payload.get("assignedRepId")
+    rep_name = payload.get("assigned_rep_name") or payload.get("assignedRepName")
+    task_type = payload.get("task_type") or payload.get("type") or "Follow-up Call"
+    completed_at = payload.get("completed_at") or payload.get("completedAt")
+
+    return {
+        "task_id": task_id.strip(),
+        "id": task_id.strip(),
+        "title": title.strip(),
+        "task_type": str(task_type),
+        "type": str(task_type),
+        "lead_id": lead_id,
+        "leadId": lead_id,
+        "opportunity_id": opp_id,
+        "opportunityId": opp_id,
+        "organization_name": org_name,
+        "organizationName": org_name,
+        "assigned_rep_id": rep_id,
+        "assignedRepId": rep_id,
+        "assigned_rep_name": rep_name,
+        "assignedRepName": rep_name,
+        "priority": payload.get("priority"),
+        "due_date": due_date.strip(),
+        "dueDate": due_date.strip(),
+        "status": status,
+        "notes": payload.get("notes", ""),
+        "completed_at": completed_at,
+        "completedAt": completed_at,
+    }
+
+
+def adapt_activity_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Normalize an ActivityEvent dict (frontend camelCase or Python snake_case)."""
+    if not isinstance(payload, dict):
+        raise TypeError("activity payload must be a dictionary.")
+
+    event_id = payload.get("event_id") or payload.get("id")
+    title = payload.get("title")
+    timestamp = payload.get("timestamp")
+    if not event_id or not isinstance(event_id, str) or not event_id.strip():
+        raise ValueError("event_id/id must be a non-empty string.")
+    if not title or not isinstance(title, str) or not title.strip():
+        raise ValueError("title must be a non-empty string.")
+    if not timestamp or not isinstance(timestamp, str) or not timestamp.strip():
+        raise ValueError("timestamp must be a non-empty string.")
+
+    lead_id = payload.get("lead_id") or payload.get("leadId")
+    opp_id = payload.get("opportunity_id") or payload.get("opportunityId")
+    org_name = payload.get("organization_name") or payload.get("organizationName")
+    return {
+        "event_id": event_id.strip(),
+        "id": event_id.strip(),
+        "lead_id": lead_id,
+        "leadId": lead_id,
+        "opportunity_id": opp_id,
+        "opportunityId": opp_id,
+        "organization_name": org_name,
+        "organizationName": org_name,
+        "category": str(payload.get("category", "Opportunity")),
+        "title": title.strip(),
+        "description": str(payload.get("description", "")),
+        "actor": str(payload.get("actor", "System")),
+        "timestamp": timestamp.strip(),
     }

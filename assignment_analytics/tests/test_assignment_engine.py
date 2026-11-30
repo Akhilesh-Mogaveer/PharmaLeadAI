@@ -6,9 +6,9 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from member4_assignment_analytics.assignment import AssignmentEngine, AssignmentWeights
-from member4_assignment_analytics.leads import Lead
-from member4_assignment_analytics.representatives import Representative
+from assignment_analytics.assignment import AssignmentEngine, AssignmentWeights
+from assignment_analytics.leads import Lead
+from assignment_analytics.representatives import Representative
 
 
 class TestAssignmentEngine(unittest.TestCase):

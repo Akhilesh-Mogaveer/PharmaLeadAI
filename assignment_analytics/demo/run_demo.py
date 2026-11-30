@@ -1,18 +1,19 @@
-"""Repeatable hackathon demonstration for PharmaLeadAI Member 4.
+"""Repeatable hackathon demonstration for PharmaLeadAI Assignment & Analytics.
 
-Uses clearly labelled synthetic sample data (no real customer records) to showcase:
+Uses clearly labelled synthetic sample data persisted in an in-memory SQLite database
+to showcase:
 1. Representative profiles
-2. Incoming leads & sample opportunity pipeline
+2. Incoming leads, sample opportunity pipeline & follow-up tasks
 3. Intelligent single-lead assignment & ranking
-4. Matching scores and explanations
+4. Manager approval, eligibility checks & decision audit logs
 5. Fairness and conflict detection
 6. OR-Tools / fallback multi-lead optimization
-7. Opportunity, performance, ageing & risk analytics
-8. Non-mutating scenario simulation (capacity, workload & availability overrides)
+7. Pipeline, funnel, rep performance & opportunity risk analytics (overdue, inactivity, declining engagement)
+8. Non-mutating Sales Scenario Simulator comparing current vs proposed lead allocation
 9. Dashboard-ready JSON output
 
 Run from repository root:
-    python -m member4_assignment_analytics.demo.run_demo
+    python -m assignment_analytics.demo.run_demo
 """
 
 import json
@@ -22,8 +23,8 @@ from ..services.dashboard_service import DashboardService
 
 
 def build_sample_dataset() -> Tuple[DashboardService, Dict[str, Any]]:
-    """Build a clearly labelled synthetic PharmaLeadAI demo dataset."""
-    service = DashboardService()
+    """Build a clearly labelled synthetic PharmaLeadAI demo dataset backed by SQLite."""
+    service = DashboardService(db_path=":memory:")
 
     sample_reps = [
         {
@@ -140,20 +141,38 @@ def build_sample_dataset() -> Tuple[DashboardService, Dict[str, Any]]:
             "id": "OPP-DEMO-201",
             "leadId": "LEAD-DEMO-101",
             "organizationName": "[SAMPLE] ABC Multispecialty Hospital",
+            "city": "Bengaluru",
             "stage": "Negotiation",
             "estimatedValueLakhs": 85.0,
             "daysInStage": 16,
+            "lastActivity": "2026-11-12",
+            "engagementHistory": [82, 54],
             "assignedRepId": "REP-01",
         },
         {
             "id": "OPP-DEMO-202",
             "leadId": "LEAD-DEMO-102",
             "organizationName": "[SAMPLE] Narayana Cardiac Institute",
+            "city": "Bengaluru",
             "stage": "Contacted",
             "estimatedValueLakhs": 60.0,
             "daysInStage": 3,
+            "lastActivity": "2026-11-28",
+            "engagementHistory": [65, 72],
             "assignedRepId": "REP-02",
         },
+    ]
+
+    sample_tasks = [
+        {
+            "id": "TASK-DEMO-301",
+            "title": "[SAMPLE] Follow up on Oncology NGS contract terms",
+            "leadId": "LEAD-DEMO-101",
+            "opportunityId": "OPP-DEMO-201",
+            "assignedRepId": "REP-01",
+            "dueDate": "2026-11-20",
+            "status": "Overdue",
+        }
     ]
 
     for rep in sample_reps:
@@ -162,42 +181,47 @@ def build_sample_dataset() -> Tuple[DashboardService, Dict[str, Any]]:
         service.create_lead(lead)
     for opp in sample_opportunities:
         service.add_opportunity(opp)
+    for task in sample_tasks:
+        service.add_task(task)
 
     return service, {
         "sample_reps_count": len(sample_reps),
         "sample_leads_count": len(sample_leads),
         "sample_opportunities_count": len(sample_opportunities),
+        "sample_tasks_count": len(sample_tasks),
     }
 
 
 def run_demonstration(verbose: bool = True) -> Dict[str, Any]:
-    """Execute the full 9-step Member 4 demonstration and return structured results."""
+    """Execute the full demonstration workflow and return structured results."""
     service, meta = build_sample_dataset()
 
     reps_payload = service.list_representatives()
     leads_payload = service.list_leads()
 
-    # Step 3 & 4: Recommend & approve single high-priority lead
+    # Recommend & approve single high-priority lead
     recommendation = service.recommend_assignments("LEAD-DEMO-101")
     approved = service.approve_assignment(
         "LEAD-DEMO-101",
         representative_id=recommendation["recommended_rep_id"],
+        actor="Meenakshi Iyer (Regional Sales Manager)",
     )
 
-    # Step 5: Conflict check on a deliberately problematic proposed assignment
+    # Conflict check on a deliberately problematic proposed assignment
     conflict_preview = service.get_conflict_report(
         proposed_assignments=[
             {"lead_id": "LEAD-DEMO-104", "representative_id": "REP-04"},  # On Leave rep
         ]
     )
 
-    # Step 6: Global optimization on remaining unassigned leads
+    # Global optimization on remaining unassigned leads
     optimization_result = service.optimize_assignments(commit=True)
 
-    # Step 7: Opportunity, performance, ageing & risk analytics
-    analytics_overview = service.get_analytics_overview()
+    # Pipeline, funnel, rep performance & opportunity risk analytics
+    analytics_overview = service.get_analytics_overview(reference_date="2026-11-30")
+    risk_report = service.get_opportunity_risk_report(reference_date="2026-11-30")
 
-    # Step 8: Non-mutating scenario simulation (including workload overrides)
+    # Non-mutating scenario simulation & current vs proposed allocation comparison
     simulation_comparison = service.compare_scenarios(
         scenarios_payload=[
             {"name": "Baseline Greedy", "strategy": "greedy", "include_already_assigned": True},
@@ -211,28 +235,34 @@ def run_demonstration(verbose: bool = True) -> Dict[str, Any]:
             },
         ]
     )
+    current_vs_proposed = service.compare_current_vs_proposed(
+        {"strategy": "optimized", "availability_overrides": {"REP-04": True}}
+    )
 
     output = {
-        "demo_notice": "Illustrative synthetic demonstration data only (no real customer records).",
+        "demo_notice": "Illustrative synthetic demonstration data stored in SQLite :memory: (no real customer records).",
         "dataset": meta,
         "representatives": reps_payload,
         "initial_leads": leads_payload,
         "step3_4_recommendation_and_approval": {
             "recommendation": recommendation,
             "approved_decision": approved,
+            "decision_logs": service.list_assignment_logs(),
         },
         "step5_conflict_detection_preview": conflict_preview,
         "step6_optimization_result": optimization_result,
         "step7_analytics_overview": analytics_overview,
+        "step7b_opportunity_risk_report": risk_report,
         "step8_scenario_comparison": simulation_comparison,
+        "step8b_current_vs_proposed": current_vs_proposed,
     }
 
     if verbose:
         pipe = analytics_overview["opportunity_pipeline"]
         print("=" * 72)
-        print("PHARMALEADAI MEMBER 4 — DEMONSTRATION WORKFLOW (SYNTHETIC SAMPLE DATA)")
+        print("PHARMALEADAI ASSIGNMENT & ANALYTICS — DEMONSTRATION (SYNTHETIC DATA)")
         print("=" * 72)
-        print(f"1. Representatives loaded: {reps_payload['count']}")
+        print(f"1. Representatives loaded: {reps_payload['count']} (DB source: {analytics_overview['data_source']})")
         print(f"2. Incoming sample leads:  {leads_payload['count']} | Opportunities: {pipe['total_opportunities']}")
         print(
             f"3-4. Top recommendation for LEAD-DEMO-101: {recommendation['recommended_rep_name']} "
@@ -250,11 +280,11 @@ def run_demonstration(verbose: bool = True) -> Dict[str, Any]:
             f"status={optimization_result['optimization_status']}"
         )
         print(
-            f"7. Analytics: total={analytics_overview['summary']['total_leads']}, "
+            f"7. Analytics & Risk: total={analytics_overview['summary']['total_leads']}, "
             f"assigned={analytics_overview['summary']['assigned_leads']}, "
             f"pipeline_lakhs={pipe['total_active_pipeline_value']}, "
-            f"stalled_opps={pipe['stalled_count']}, "
-            f"risk={analytics_overview['risk_indicators']['overall_risk_level']}, "
+            f"high_risk_opps={risk_report['high_or_critical_count']}, "
+            f"overall_risk={analytics_overview['risk_indicators']['overall_risk_level']}, "
             f"conversion_available={analytics_overview['conversion_metrics']['available']}"
         )
         print("8. Scenario comparison table:")
@@ -262,7 +292,7 @@ def run_demonstration(verbose: bool = True) -> Dict[str, Any]:
             print(
                 f"   - {row['scenario_name']}: assigned={row['assigned_leads']}, "
                 f"unassigned={row['unassigned_leads']}, total_score={row['total_matching_score']}, "
-                f"fairness={row['jain_fairness_index']}"
+                f"fairness={row['jain_fairness_index']}, score_delta={row['score_delta_vs_current']}"
             )
         print("9. Dashboard JSON serialization check: OK")
         print("=" * 72)

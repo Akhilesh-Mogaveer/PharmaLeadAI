@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from member4_assignment_analytics.integration import (
+from assignment_analytics.integration import (
     adapt_lead_payload,
     adapt_opportunity_payload,
     adapt_representative_payload,

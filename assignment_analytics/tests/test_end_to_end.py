@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from member4_assignment_analytics import (
+from assignment_analytics import (
     ConflictDetector,
     DashboardService,
     Lead,
@@ -15,7 +15,7 @@ from member4_assignment_analytics import (
     Representative,
     RepresentativeManager,
 )
-from member4_assignment_analytics.demo.run_demo import run_demonstration
+from assignment_analytics.demo.run_demo import run_demonstration
 
 
 class TestMember4EndToEnd(unittest.TestCase):
