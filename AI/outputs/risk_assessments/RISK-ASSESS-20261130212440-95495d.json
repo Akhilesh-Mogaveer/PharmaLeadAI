@@ -1,0 +1,101 @@
+{
+  "assessment_id": "RISK-ASSESS-20261130212440-95495d",
+  "lead_id": "TEST-SHARED-01",
+  "organization_name": "Lotus Specialty Eye Hospital",
+  "overall_risk_level": "HIGH",
+  "review_priority": "URGENT_INVESTIGATION",
+  "dimension_scores": {
+    "organization_consistency": {
+      "dimension_name": "Organization Consistency",
+      "risk_score": 70.0,
+      "risk_tier": "MODERATE",
+      "identified_signals_count": 4,
+      "contradictory_points": [
+        "Contact phone '+91-9899887766' is shared across multiple unrelated commercial entities: Care Orthopedic Institute."
+      ],
+      "missing_points": [
+        "Official drug license or corporate registration number was not provided in submission.",
+        "Physical operating address was not provided in submission."
+      ],
+      "dimension_summary": "Moderate risk: specific organizational inconsistency or unverified institutional claim requires review."
+    },
+    "contact_identity_consistency": {
+      "dimension_name": "Contact and Identity Consistency",
+      "risk_score": 55.0,
+      "risk_tier": "HIGH",
+      "identified_signals_count": 1,
+      "contradictory_points": [
+        "Contact phone '+91-9899887766' is shared across multiple unrelated commercial entities: Care Orthopedic Institute."
+      ],
+      "missing_points": [],
+      "dimension_summary": "Single contact endpoint shared across distinct commercial hospital entities."
+    },
+    "procurement_anomaly_level": {
+      "dimension_name": "Procurement Anomaly Level",
+      "risk_score": 15.0,
+      "risk_tier": "NORMAL",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Nominal procurement score (15.0/100). Purchasing metrics align with facility baseline ."
+    },
+    "requirement_consistency": {
+      "dimension_name": "Requirement and Clinical Intent Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 1,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Supporting evidence insufficient: inquiry lacks clinical context and intended use documentation."
+    },
+    "document_consistency": {
+      "dimension_name": "Cross-Document Consistency",
+      "risk_score": 30.0,
+      "risk_tier": "MODERATE",
+      "identified_signals_count": 1,
+      "contradictory_points": [
+        "Single telephone number (+91-9899887766) shared by distinct entities: 'Lotus Specialty Eye Hospital' and 'Care Orthopedic Institute'."
+      ],
+      "missing_points": [],
+      "dimension_summary": "Moderate inconsistency risk: 1 secondary discrepancy(ies) observed. Clarification recommended."
+    },
+    "evidence_completeness": {
+      "dimension_name": "Evidence Completeness",
+      "risk_score": 60.0,
+      "risk_tier": "INSUFFICIENT_EVIDENCE",
+      "identified_signals_count": 3,
+      "contradictory_points": [],
+      "missing_points": [
+        "Official drug license or corporate registration number was not provided in submission.",
+        "Physical operating address was not provided in submission.",
+        "Supporting evidence insufficient: inquiry did not specify intended clinical application."
+      ],
+      "dimension_summary": "3 secondary documentation item(s) absent from initial submission."
+    }
+  },
+  "rule_based_qualification_score": 73.2,
+  "verification_trust_score": 84.4,
+  "conversion_probability": 0.431,
+  "primary_risk_drivers": [
+    "Organization Consistency: Moderate risk: specific organizational inconsistency or unverified institutional claim requires review.",
+    "Contact and Identity Consistency: Single contact endpoint shared across distinct commercial hospital entities.",
+    "Evidence Completeness: 3 secondary documentation item(s) absent from initial submission."
+  ],
+  "mitigating_factors": [],
+  "missing_critical_evidence": [
+    "Official drug license or corporate registration number was not provided in submission.",
+    "Physical operating address was not provided in submission.",
+    "Supporting evidence insufficient: inquiry did not specify intended clinical application."
+  ],
+  "contradictory_evidence": [
+    "Contact phone '+91-9899887766' is shared across multiple unrelated commercial entities: Care Orthopedic Institute.",
+    "Single telephone number (+91-9899887766) shared by distinct entities: 'Lotus Specialty Eye Hospital' and 'Care Orthopedic Institute'."
+  ],
+  "recommended_actions": [
+    "Place account on temporary compliance review hold (prevent automated PO processing).",
+    "Assign Senior Compliance Officer to audit physical facility and legal registration validity.",
+    "Request direct video/physical meeting with Chief Medical Officer or verified Procurement Director."
+  ],
+  "human_investigation_required": true,
+  "compliance_disclaimer": "Risk indicators are decision-support signals, not proof of fraud, criminal activity or unlawful intent. Final decisions require appropriate human investigation and verification."
+}

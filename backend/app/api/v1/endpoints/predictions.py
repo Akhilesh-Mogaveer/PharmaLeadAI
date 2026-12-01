@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_intelligence_orchestrator
 from app.core.exceptions import AppException
 from app.core.permissions import get_current_user
 from app.db.session import get_db
@@ -11,10 +12,15 @@ from app.models.iam import User
 from app.models.operations import OpportunityRiskFlag, PredictionResult
 from app.models.workflow import Opportunity, Task
 from app.schemas.operations import (
+    FraudRiskScreeningRequest,
+    FraudRiskScreeningResponse,
+    LeadConversionForecastRequest,
+    LeadConversionForecastResponse,
     OpportunityRiskFlagCreateRequest,
     PredictionResultCreateRequest,
 )
 from app.services.audit_service import record_audit_event
+from app.services.intelligence_orchestrator import IntelligenceOrchestrator
 from app.utils.responses import api_response
 
 router = APIRouter()
@@ -176,3 +182,55 @@ def create_opportunity_risk_flag(
     db.commit()
     db.refresh(flag)
     return api_response(flag, message="Opportunity risk flag stored.")
+
+
+# --- Phase 6: Calibrated ML Conversion Probability & Lead Ranking ---
+
+@router.post("/lead-conversion", response_model=None)
+def predict_lead_conversion_probability(
+    payload: LeadConversionForecastRequest,
+    _user: User = Depends(get_current_user),
+    orchestrator: IntelligenceOrchestrator = Depends(get_intelligence_orchestrator),
+):
+    """
+    Phase 6: Predicts calibrated 90-day B2B pharmaceutical conversion probability (0.0..1.0).
+    Backend validation ensures scores are rigorously calibrated and grounded in real lead telemetry.
+    """
+    result = orchestrator.forecast_conversion_probability(
+        lead_id=payload.lead_id,
+        custom_features=payload.features,
+    )
+    return api_response(result, message="Lead conversion probability forecast generated.")
+
+
+@router.post("/lead-ranking", response_model=None)
+def rank_commercial_leads(
+    limit: int = 50,
+    _user: User = Depends(get_current_user),
+    orchestrator: IntelligenceOrchestrator = Depends(get_intelligence_orchestrator),
+):
+    """
+    Phase 6: Ranks active CRM leads using AI Phase 6 LeadRanker (expected commercial return
+    and statistical conversion probability without conflating rule-based qualification scores).
+    """
+    result = orchestrator.rank_active_leads(limit=max(1, min(100, limit)))
+    return api_response(result, message="Commercial lead ranking evaluated.")
+
+
+# --- Phase 8: Pharmaceutical Fraud & Procurement Risk Screening ---
+
+@router.post("/risk-screening", response_model=None)
+def screen_pharmaceutical_risk(
+    payload: FraudRiskScreeningRequest,
+    _user: User = Depends(get_current_user),
+    orchestrator: IntelligenceOrchestrator = Depends(get_intelligence_orchestrator),
+):
+    """
+    Phase 8: Screens lead for pharmaceutical misuse, diversion, abnormal procurement volumes,
+    and invalid institutional registrations. Human investigator review triage is assigned automatically.
+    """
+    result = orchestrator.screen_fraud_and_procurement_risk(
+        lead_id=payload.lead_id,
+        custom_features=payload.features,
+    )
+    return api_response(result, message="Pharmaceutical fraud and risk screening evaluated.")

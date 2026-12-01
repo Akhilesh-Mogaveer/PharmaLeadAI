@@ -1,12 +1,12 @@
 from typing import Optional
-import uuid
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session, joinedload
 
+from app.api.deps import get_opportunity_service
 from app.core.exceptions import AppException
 from app.core.permissions import ROLE_ADMIN, ROLE_SALES_MANAGER, get_current_user, require_roles
 from app.db.session import get_db
-from app.models.crm import Contact, Lead, Organization
+from app.models.crm import Contact, Lead
 from app.models.iam import User
 from app.models.workflow import Activity, Opportunity, OpportunityStageHistory, Stakeholder
 from app.schemas.workflow import (
@@ -17,20 +17,10 @@ from app.schemas.workflow import (
     StakeholderUpdateRequest,
 )
 from app.services.audit_service import record_audit_event
+from app.services.opportunity_service import VALID_STAGES, OpportunityService
 from app.utils.responses import api_response
 
 router = APIRouter()
-
-VALID_STAGES = {
-    "New",
-    "Qualified",
-    "Assigned",
-    "Contacted",
-    "Meeting Scheduled",
-    "Negotiation",
-    "Won",
-    "Lost",
-}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -38,76 +28,44 @@ def create_opportunity(
     payload: OpportunityCreateRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: OpportunityService = Depends(get_opportunity_service),
 ):
-    if payload.stage not in VALID_STAGES:
-        raise AppException(f"Invalid stage '{payload.stage}'.", status_code=400, code="INVALID_STAGE")
-
-    lead = db.query(Lead).filter(Lead.id == payload.lead_id).first()
-    if not lead:
-        raise AppException("Lead not found.", status_code=404, code="LEAD_NOT_FOUND")
-    org = db.query(Organization).filter(Organization.id == payload.organization_id).first()
-    if not org:
-        raise AppException("Organization not found.", status_code=404, code="ORGANIZATION_NOT_FOUND")
-
-    code = f"OPP-{301 + db.query(Opportunity).count()}-{uuid.uuid4().hex[:4].upper()}"
-    opp = Opportunity(opportunity_code=code, **payload.model_dump())
-    db.add(opp)
-    db.flush()
-
-    db.add(
-        OpportunityStageHistory(
-            opportunity_id=opp.id,
-            previous_stage=None,
-            new_stage=opp.stage,
-            changed_by_id=current_user.id,
-            note="Opportunity initialized",
-        )
-    )
-    record_audit_event(
-        db,
-        action="OPPORTUNITY_CREATED",
-        entity_type="Opportunity",
-        entity_id=opp.id,
-        actor=current_user,
-        metadata={"lead_id": opp.lead_id, "stage": opp.stage},
-        correlation_id=getattr(request.state, "request_id", None),
-    )
-    db.commit()
-    db.refresh(opp)
+    correlation_id = getattr(request.state, "request_id", None)
+    opp = service.create_opportunity(payload=payload, actor=current_user, correlation_id=correlation_id)
     return api_response(opp, message="Opportunity created successfully.")
 
 
 @router.get("")
 def list_opportunities(
+    lead_id: Optional[str] = None,
+    organization_id: Optional[str] = None,
     stage: Optional[str] = None,
+    assigned_rep_id: Optional[str] = None,
     therapeutic_area: Optional[str] = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
     _user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: OpportunityService = Depends(get_opportunity_service),
 ):
-    q = db.query(Opportunity).filter(Opportunity.is_archived.is_(False))
-    if stage:
-        q = q.filter(Opportunity.stage == stage)
-    if therapeutic_area:
-        q = q.filter(Opportunity.therapeutic_area == therapeutic_area)
-    items = q.order_by(Opportunity.created_at.desc()).all()
-    return api_response(items, meta={"total": len(items)})
+    items, total = service.list_opportunities(
+        lead_id=lead_id,
+        organization_id=organization_id,
+        stage=stage,
+        assigned_rep_id=assigned_rep_id,
+        therapeutic_area=therapeutic_area,
+        page=page,
+        page_size=page_size,
+    )
+    return api_response(items, meta={"total": total, "page": page, "page_size": page_size})
 
 
 @router.get("/{opportunity_id}")
 def get_opportunity(
     opportunity_id: str,
     _user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: OpportunityService = Depends(get_opportunity_service),
 ):
-    opp = (
-        db.query(Opportunity)
-        .options(joinedload(Opportunity.stage_history), joinedload(Opportunity.stakeholders))
-        .filter(Opportunity.id == opportunity_id, Opportunity.is_archived.is_(False))
-        .first()
-    )
-    if not opp:
-        raise AppException("Opportunity not found.", status_code=404, code="OPPORTUNITY_NOT_FOUND")
+    opp = service.get_opportunity(opportunity_id)
     return api_response(
         {
             "opportunity": opp,
@@ -118,30 +76,21 @@ def get_opportunity(
 
 
 @router.patch("/{opportunity_id}")
+@router.put("/{opportunity_id}")
 def update_opportunity(
     opportunity_id: str,
     payload: OpportunityUpdateRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: OpportunityService = Depends(get_opportunity_service),
 ):
-    opp = db.query(Opportunity).filter(Opportunity.id == opportunity_id, Opportunity.is_archived.is_(False)).first()
-    if not opp:
-        raise AppException("Opportunity not found.", status_code=404, code="OPPORTUNITY_NOT_FOUND")
-    updates = payload.model_dump(exclude_unset=True)
-    for k, v in updates.items():
-        setattr(opp, k, v)
-    record_audit_event(
-        db,
-        action="OPPORTUNITY_UPDATED",
-        entity_type="Opportunity",
-        entity_id=opp.id,
+    correlation_id = getattr(request.state, "request_id", None)
+    opp = service.update_opportunity(
+        opportunity_id=opportunity_id,
+        payload=payload,
         actor=current_user,
-        metadata={"updated_fields": list(updates.keys())},
-        correlation_id=getattr(request.state, "request_id", None),
+        correlation_id=correlation_id,
     )
-    db.commit()
-    db.refresh(opp)
     return api_response(opp, message="Opportunity updated.")
 
 
@@ -174,17 +123,11 @@ def transition_opportunity_stage(
     payload: OpportunityStageChangeRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
+    service: OpportunityService = Depends(get_opportunity_service),
     db: Session = Depends(get_db),
 ):
-    if payload.new_stage not in VALID_STAGES:
-        raise AppException(
-            f"Unsupported stage '{payload.new_stage}'. Allowed: {', '.join(sorted(VALID_STAGES))}",
-            status_code=400,
-            code="INVALID_STAGE",
-        )
-    opp = db.query(Opportunity).filter(Opportunity.id == opportunity_id, Opportunity.is_archived.is_(False)).first()
-    if not opp:
-        raise AppException("Opportunity not found.", status_code=404, code="OPPORTUNITY_NOT_FOUND")
+    correlation_id = getattr(request.state, "request_id", None)
+    opp = service.get_opportunity(opportunity_id)
 
     if opp.stage in ("Won", "Lost") and payload.new_stage not in ("Negotiation", opp.stage):
         raise AppException(
@@ -194,33 +137,20 @@ def transition_opportunity_stage(
         )
 
     prev = opp.stage
-    opp.stage = payload.new_stage
+    updated_opp = service.update_stage(
+        opportunity_id=opportunity_id,
+        payload=payload,
+        actor=current_user,
+        correlation_id=correlation_id,
+    )
+
     if payload.new_stage == "Won":
         lead = db.query(Lead).filter(Lead.id == opp.lead_id).first()
         if lead:
             lead.status = "Converted"
+            db.commit()
 
-    db.add(
-        OpportunityStageHistory(
-            opportunity_id=opp.id,
-            previous_stage=prev,
-            new_stage=payload.new_stage,
-            changed_by_id=current_user.id,
-            note=payload.note,
-        )
-    )
-    record_audit_event(
-        db,
-        action="OPPORTUNITY_STAGE_CHANGED",
-        entity_type="Opportunity",
-        entity_id=opp.id,
-        actor=current_user,
-        metadata={"previous_stage": prev, "new_stage": payload.new_stage},
-        correlation_id=getattr(request.state, "request_id", None),
-    )
-    db.commit()
-    db.refresh(opp)
-    return api_response(opp, message=f"Stage updated from '{prev}' to '{payload.new_stage}'.")
+    return api_response(updated_opp, message=f"Stage updated from '{prev}' to '{payload.new_stage}'.")
 
 
 @router.get("/{opportunity_id}/activities")
@@ -244,30 +174,13 @@ def list_opportunity_activities(
 def add_stakeholder(
     opportunity_id: str,
     payload: StakeholderCreateRequest,
-    _user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    service: OpportunityService = Depends(get_opportunity_service),
 ):
-    opp = db.query(Opportunity).filter(Opportunity.id == opportunity_id).first()
-    if not opp:
-        raise AppException("Opportunity not found.", status_code=404, code="OPPORTUNITY_NOT_FOUND")
-    contact = db.query(Contact).filter(Contact.id == payload.contact_id).first()
-    if not contact or contact.organization_id != payload.organization_id:
-        raise AppException(
-            "Contact does not belong to the specified organization.",
-            status_code=400,
-            code="INVALID_STAKEHOLDER_CONTACT",
-        )
-    sh = Stakeholder(
-        opportunity_id=opportunity_id,
-        organization_id=payload.organization_id,
-        contact_id=payload.contact_id,
-        stakeholder_role=payload.stakeholder_role,
-        influence_level=payload.influence_level,
-        notes=payload.notes,
-    )
-    db.add(sh)
-    db.commit()
-    db.refresh(sh)
+    correlation_id = getattr(request.state, "request_id", None)
+    payload.opportunity_id = opportunity_id
+    sh = service.add_stakeholder(payload=payload, actor=current_user, correlation_id=correlation_id)
     return api_response(sh, message="Stakeholder linked to opportunity.")
 
 
@@ -275,9 +188,9 @@ def add_stakeholder(
 def list_stakeholders(
     opportunity_id: str,
     _user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: OpportunityService = Depends(get_opportunity_service),
 ):
-    items = db.query(Stakeholder).filter(Stakeholder.opportunity_id == opportunity_id).all()
+    items = service.list_stakeholders(opportunity_id)
     return api_response(items, meta={"total": len(items)})
 
 

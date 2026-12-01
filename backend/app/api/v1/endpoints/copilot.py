@@ -296,3 +296,44 @@ def query_grounded_copilot(
             "grounding_notice": "Strictly grounded in live CRM records. Missing facts are explicitly reported.",
         }
     )
+
+
+class InquiryAnalyzeRequest(BaseModel):
+    raw_text: str = Field(..., min_length=5, max_length=10000)
+    inquiry_id: Optional[str] = None
+
+
+class SalesDossierRequest(BaseModel):
+    draft_type: str = "meeting_confirmation"
+    question: Optional[str] = None
+
+
+@router.post("/analyze-inquiry")
+def analyze_customer_inquiry(
+    payload: InquiryAnalyzeRequest,
+    _user: User = Depends(get_current_user),
+):
+    """Phase 5: Analyze incoming unstructured customer inquiry text via AI InquiryIntelligenceService."""
+    from app.ai_adapters.sales_nlp_adapter import analyze_inquiry_with_ai
+
+    result = analyze_inquiry_with_ai(raw_text=payload.raw_text, inquiry_id=payload.inquiry_id)
+    return api_response(result, message="Inquiry intent and commercial requirements analyzed.")
+
+
+@router.post("/sales-dossier/{lead_id}")
+def generate_lead_sales_dossier(
+    lead_id: str,
+    payload: SalesDossierRequest,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Phase 5: Generate executive lead summary, meeting prep brief, follow-up recommendations, and email draft."""
+    from app.services.intelligence_orchestrator import IntelligenceOrchestrator
+
+    orchestrator = IntelligenceOrchestrator(db)
+    result = orchestrator.generate_sales_intelligence(
+        lead_id=lead_id,
+        draft_type=payload.draft_type,
+        question=payload.question,
+    )
+    return api_response(result, message="AI Sales Intelligence dossier generated.")

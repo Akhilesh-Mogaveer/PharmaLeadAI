@@ -94,6 +94,10 @@ def test_23_api_and_apiv1_dual_route_unification(client):
     assert h2.status_code == 200
     assert h2.json()["success"] is True
 
+    h3 = client.get("/api/v1/health")
+    assert h3.status_code == 200
+    assert h3.json()["success"] is True
+
     # OpenAPI schema check
     openapi = client.get("/openapi.json").json()
     paths = openapi["paths"]
@@ -118,4 +122,51 @@ def test_23_api_and_apiv1_dual_route_unification(client):
     assert res_api.status_code == 200
     assert res_v1.json()["success"] is True
     assert res_api.json()["success"] is True
+
+    # Test Organizations dual route
+    org_v1 = client.get("/api/v1/organizations", headers=mgr["headers"])
+    org_api = client.get("/api/organizations", headers=mgr["headers"])
+    assert org_v1.status_code == 200
+    assert org_api.status_code == 200
+    assert org_v1.json()["success"] is True
+    assert org_api.json()["success"] is True
+
+    # Test Representatives dual route
+    rep_v1 = client.get("/api/v1/representatives", headers=mgr["headers"])
+    rep_api = client.get("/api/representatives", headers=mgr["headers"])
+    assert rep_v1.status_code == 200
+    assert rep_api.status_code == 200
+
+    # Test Territories dual route
+    terr_v1 = client.get("/api/v1/territories", headers=mgr["headers"])
+    terr_api = client.get("/api/territories", headers=mgr["headers"])
+    assert terr_v1.status_code == 200
+    assert terr_api.status_code == 200
+
+    # Test Opportunities dual route
+    opp_v1 = client.get("/api/v1/opportunities", headers=mgr["headers"])
+    opp_api = client.get("/api/opportunities", headers=mgr["headers"])
+    assert opp_v1.status_code == 200
+    assert opp_api.status_code == 200
+
+    # Test Analytics Overview dual route
+    ana_v1 = client.get("/api/v1/analytics/overview", headers=mgr["headers"])
+    ana_api = client.get("/api/analytics/overview", headers=mgr["headers"])
+    assert ana_v1.status_code == 200
+    assert ana_api.status_code == 200
+
+    # Test Demo Session provider dual route
+    demo_v1 = client.post("/api/v1/demo/session", json={"role_name": "Sales Representative"})
+    demo_api = client.post("/api/demo/session", json={"role_name": "Sales Representative"})
+    assert demo_v1.status_code == 200
+    assert demo_api.status_code == 200
+    assert demo_v1.json()["data"]["user"]["role"] == "Sales Representative"
+    assert demo_api.json()["data"]["user"]["role"] == "Sales Representative"
+
+    # Test Copilot Query dual route
+    cop_v1 = client.post("/api/v1/copilot/query", json={"query": "hospital oncology leads in Bengaluru"}, headers=mgr["headers"])
+    cop_api = client.post("/api/copilot/query", json={"query": "hospital oncology leads in Bengaluru"}, headers=mgr["headers"])
+    assert cop_v1.status_code == 200
+    assert cop_api.status_code == 200
+
 

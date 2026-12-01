@@ -13,6 +13,7 @@ from app.api.v1.endpoints import (
     imports,
     integrations,
     leads,
+    monitoring,
     notifications,
     opportunities,
     organizations,
@@ -45,6 +46,7 @@ api_router.include_router(analytics.router, prefix="/analytics", tags=["Analytic
 api_router.include_router(compliance.router, prefix="/compliance", tags=["Compliance & Consent"])
 api_router.include_router(audit.router, prefix="/audit", tags=["Immutable Audit Logs"])
 api_router.include_router(predictions.router, prefix="/predictions", tags=["Predictions & Risk Flags"])
+api_router.include_router(monitoring.router, prefix="/monitoring", tags=["AI Model Monitoring & Feedback"])
 api_router.include_router(copilot.router, prefix="/copilot", tags=["Grounded AI Copilot"])
 api_router.include_router(demo.router, prefix="/demo", tags=["Judging Demonstration Environment"])
 api_router.include_router(integrations.router, prefix="/integrations", tags=["Team Integrations & Scenarios"])

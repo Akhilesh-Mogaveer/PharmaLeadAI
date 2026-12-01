@@ -66,9 +66,10 @@ async def validate_and_store_upload(
 
     content = await upload.read()
     if len(content) > settings.max_upload_bytes:
+        status_413 = getattr(status, "HTTP_413_CONTENT_TOO_LARGE", getattr(status, "HTTP_413_REQUEST_ENTITY_TOO_LARGE", 413))
         raise AppException(
             f"File exceeds maximum allowed size of {settings.MAX_UPLOAD_SIZE_MB} MB.",
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status_413,
             code="FILE_TOO_LARGE",
         )
 

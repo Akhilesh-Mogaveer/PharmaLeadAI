@@ -1,16 +1,15 @@
 from typing import Optional
 import uuid
 from fastapi import APIRouter, Depends, Query, Request, status
-from sqlalchemy import or_
+from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
+from app.api.deps import get_intelligence_orchestrator, get_lead_service
 from app.core.exceptions import AppException
 from app.core.permissions import (
     ROLE_ADMIN,
     ROLE_BD_MANAGER,
     ROLE_SALES_MANAGER,
-    ROLE_SALES_REP,
-    enforce_lead_access,
     get_current_user,
     require_roles,
 )
@@ -26,9 +25,10 @@ from app.schemas.crm import (
 )
 from app.services.audit_service import record_audit_event
 from app.services.duplicate_service import evaluate_duplicate_candidates
+from app.services.intelligence_orchestrator import IntelligenceOrchestrator
+from app.services.lead_service import LeadService, next_lead_code
 from app.services.qualification_service import record_or_compute_qualification
 from app.utils.responses import api_response
-from pydantic import BaseModel
 
 
 class DuplicateCheckRequest(BaseModel):
@@ -41,12 +41,19 @@ class DuplicateCheckRequest(BaseModel):
     address: Optional[str] = None
     exclude_lead_id: Optional[str] = None
 
+
+class LeadNormalizeRequest(BaseModel):
+    organization_name: str
+    contact_name: Optional[str] = None
+    contact_title: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    provenance: str = "manual_entry"
+
+
 router = APIRouter()
-
-
-def _next_lead_code(db: Session) -> str:
-    count = db.query(Lead).count()
-    return f"LEAD-{1001 + count}-{uuid.uuid4().hex[:4].upper()}"
 
 
 # --- Raw Lead Submissions & Human Extraction Review (Part D §14) ---
@@ -123,37 +130,35 @@ def get_raw_submission(
     )
     if not sub:
         raise AppException("Submission not found.", status_code=404, code="SUBMISSION_NOT_FOUND")
-    return api_response(
-        {
-            "submission": sub,
-            "provenance_entries": sub.provenance_entries,
-        }
-    )
+    return api_response(sub)
 
 
+@router.patch("/submissions/{submission_id}")
 @router.patch("/submissions/{submission_id}/review")
-def review_raw_submission(
+def update_raw_submission(
     submission_id: str,
     payload: RawLeadSubmissionReview,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([ROLE_ADMIN, ROLE_SALES_MANAGER, ROLE_BD_MANAGER])),
     db: Session = Depends(get_db),
 ):
     sub = db.query(RawLeadSubmission).filter(RawLeadSubmission.id == submission_id).first()
     if not sub:
         raise AppException("Submission not found.", status_code=404, code="SUBMISSION_NOT_FOUND")
+
     if payload.extracted_fields is not None:
         sub.extracted_fields = payload.extracted_fields
     if payload.review_notes is not None:
         sub.review_notes = payload.review_notes
-    sub.extraction_status = "Reviewed"
     sub.reviewed_by_id = current_user.id
+
     record_audit_event(
         db,
-        action="SUBMISSION_REVIEWED",
+        action="SUBMISSION_REVIEW_UPDATED",
         entity_type="RawLeadSubmission",
         entity_id=sub.id,
         actor=current_user,
+        metadata={"status": sub.extraction_status},
         correlation_id=getattr(request.state, "request_id", None),
     )
     db.commit()
@@ -177,7 +182,7 @@ def approve_raw_submission(
         raise AppException("Organization not found.", status_code=404, code="ORGANIZATION_NOT_FOUND")
 
     lead = Lead(
-        lead_code=_next_lead_code(db),
+        lead_code=next_lead_code(db),
         organization_id=payload.organization_id,
         primary_contact_id=payload.primary_contact_id,
         territory_id=payload.territory_id,
@@ -244,52 +249,17 @@ def reject_raw_submission(
     return api_response(sub, message="Submission rejected.")
 
 
-# --- Core Lead CRUD (Part D §12) ---
+# --- Core Lead CRUD using Dependency Injection & Service Layer ---
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_lead(
     payload: LeadCreate,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: LeadService = Depends(get_lead_service),
 ):
-    org = db.query(Organization).filter(Organization.id == payload.organization_id).first()
-    if not org:
-        raise AppException("Organization does not exist.", status_code=404, code="ORGANIZATION_NOT_FOUND")
-    if payload.primary_contact_id:
-        contact = db.query(Contact).filter(Contact.id == payload.primary_contact_id).first()
-        if not contact or contact.organization_id != org.id:
-            raise AppException(
-                "Contact does not exist or does not belong to the specified organization.",
-                status_code=400,
-                code="INVALID_ORGANIZATION_CONTACT_LINK",
-            )
-
-    lead = Lead(
-        lead_code=_next_lead_code(db),
-        created_by_id=current_user.id,
-        **payload.model_dump(),
-    )
-    db.add(lead)
-    db.flush()
-
-    record_or_compute_qualification(db, lead)
-
-    record_audit_event(
-        db,
-        action="LEAD_CREATED",
-        entity_type="Lead",
-        entity_id=lead.id,
-        actor=current_user,
-        metadata={
-            "lead_code": lead.lead_code,
-            "organization_id": lead.organization_id,
-            "qualification_score": lead.qualification_score,
-        },
-        correlation_id=getattr(request.state, "request_id", None),
-    )
-    db.commit()
-    db.refresh(lead)
+    correlation_id = getattr(request.state, "request_id", None)
+    lead = service.create_lead(payload=payload, actor=current_user, correlation_id=correlation_id)
     return api_response(lead, message="Lead created successfully.")
 
 
@@ -310,81 +280,59 @@ def list_leads(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: LeadService = Depends(get_lead_service),
 ):
-    q = db.query(Lead).join(Organization, Lead.organization_id == Organization.id).filter(Lead.is_archived.is_(False))
-
-    role_name = current_user.role.name if current_user.role else ""
-    if role_name == ROLE_SALES_REP:
-        rep_id = current_user.representative_profile.id if current_user.representative_profile else None
-        if rep_id is not None:
-            q = q.filter(or_(Lead.assigned_rep_id == rep_id, Lead.created_by_id == current_user.id))
-        else:
-            q = q.filter(Lead.created_by_id == current_user.id)
-    elif role_name == ROLE_BD_MANAGER:
-        q = q.filter(
-            or_(
-                Lead.entity_type.in_(["Distributor", "Multispecialty Hospital", "Research Institution"]),
-                Lead.created_by_id == current_user.id,
-            )
-        )
-
-    if search:
-        pattern = f"%{search}%"
-        q = q.filter(
-            or_(
-                Lead.lead_code.ilike(pattern),
-                Organization.name.ilike(pattern),
-                Lead.city.ilike(pattern),
-                Lead.product_interest.ilike(pattern),
-            )
-        )
-    if entity_type:
-        q = q.filter(Lead.entity_type == entity_type)
-    if therapeutic_area:
-        q = q.filter(Lead.therapeutic_area == therapeutic_area)
-    if lead_source:
-        q = q.filter(Lead.lead_source == lead_source)
-    if priority:
-        q = q.filter(Lead.priority == priority)
-    if min_score is not None:
-        q = q.filter(Lead.qualification_score >= min_score)
-    if max_score is not None:
-        q = q.filter(Lead.qualification_score <= max_score)
-    if assignment_status == "assigned":
-        q = q.filter(Lead.assigned_rep_id.is_not(None))
-    elif assignment_status == "unassigned":
-        q = q.filter(Lead.assigned_rep_id.is_(None))
-    if territory_id:
-        q = q.filter(Lead.territory_id == territory_id)
-    if representative_id:
-        q = q.filter(Lead.assigned_rep_id == representative_id)
-
-    total = q.count()
-    sort_col = {
-        "qualification_score": Lead.qualification_score,
-        "created_at": Lead.created_at,
-        "city": Lead.city,
-    }.get(sort_by, Lead.qualification_score)
-    q = q.order_by(sort_col.asc() if sort_dir.lower() == "asc" else sort_col.desc())
-
-    items = q.offset((page - 1) * page_size).limit(page_size).all()
+    items, total = service.list_leads(
+        actor=current_user,
+        search=search,
+        entity_type=entity_type,
+        therapeutic_area=therapeutic_area,
+        lead_source=lead_source,
+        priority=priority,
+        min_score=min_score,
+        max_score=max_score,
+        assignment_status=assignment_status,
+        territory_id=territory_id,
+        representative_id=representative_id,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        page_size=page_size,
+    )
     return api_response(
         items,
         meta={"total": total, "page": page, "page_size": page_size},
     )
 
 
+@router.post("/normalize")
+def normalize_lead_fields(
+    payload: LeadNormalizeRequest,
+    _user: User = Depends(get_current_user),
+):
+    """Phase 1: Normalize organization, contact, email, and phone via AI Lead Intelligence."""
+    from app.ai_adapters.lead_intelligence_adapter import normalize_lead_inputs_with_ai
+
+    result = normalize_lead_inputs_with_ai(
+        organization_name=payload.organization_name,
+        contact_name=payload.contact_name,
+        contact_title=payload.contact_title,
+        email=payload.email,
+        phone=payload.phone,
+        city=payload.city,
+        state=payload.state,
+        provenance=payload.provenance,
+    )
+    return api_response(result, message="Lead attributes normalized via AI Phase 1.")
+
+
 @router.get("/{lead_id}")
 def get_lead(
     lead_id: str,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: LeadService = Depends(get_lead_service),
 ):
-    lead = db.query(Lead).filter(Lead.id == lead_id, Lead.is_archived.is_(False)).first()
-    if not lead:
-        raise AppException("Lead not found.", status_code=404, code="LEAD_NOT_FOUND")
-    enforce_lead_access(current_user, lead)
+    lead = service.get_lead(lead_id, current_user)
     return api_response(lead)
 
 
@@ -395,28 +343,15 @@ def update_lead(
     payload: LeadUpdate,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: LeadService = Depends(get_lead_service),
 ):
-    lead = db.query(Lead).filter(Lead.id == lead_id, Lead.is_archived.is_(False)).first()
-    if not lead:
-        raise AppException("Lead not found.", status_code=404, code="LEAD_NOT_FOUND")
-    enforce_lead_access(current_user, lead)
-
-    updates = payload.model_dump(exclude_unset=True)
-    for k, v in updates.items():
-        setattr(lead, k, v)
-
-    record_audit_event(
-        db,
-        action="LEAD_UPDATED",
-        entity_type="Lead",
-        entity_id=lead.id,
+    correlation_id = getattr(request.state, "request_id", None)
+    lead = service.update_lead(
+        lead_id=lead_id,
+        payload=payload,
         actor=current_user,
-        metadata={"updated_fields": list(updates.keys())},
-        correlation_id=getattr(request.state, "request_id", None),
+        correlation_id=correlation_id,
     )
-    db.commit()
-    db.refresh(lead)
     return api_response(lead, message="Lead updated successfully.")
 
 
@@ -425,22 +360,10 @@ def archive_lead(
     lead_id: str,
     request: Request,
     current_user: User = Depends(require_roles([ROLE_ADMIN, ROLE_SALES_MANAGER])),
-    db: Session = Depends(get_db),
+    service: LeadService = Depends(get_lead_service),
 ):
-    lead = db.query(Lead).filter(Lead.id == lead_id, Lead.is_archived.is_(False)).first()
-    if not lead:
-        raise AppException("Lead not found.", status_code=404, code="LEAD_NOT_FOUND")
-    lead.is_archived = True
-    lead.status = "Archived"
-    record_audit_event(
-        db,
-        action="LEAD_ARCHIVED",
-        entity_type="Lead",
-        entity_id=lead.id,
-        actor=current_user,
-        correlation_id=getattr(request.state, "request_id", None),
-    )
-    db.commit()
+    correlation_id = getattr(request.state, "request_id", None)
+    lead = service.archive_lead(lead_id=lead_id, actor=current_user, correlation_id=correlation_id)
     return api_response({"id": lead.id, "is_archived": True}, message="Lead archived (soft deleted).")
 
 
@@ -471,17 +394,42 @@ def check_lead_duplicates(
 def list_lead_field_provenance(
     lead_id: str,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: LeadService = Depends(get_lead_service),
 ):
-    lead = db.query(Lead).filter(Lead.id == lead_id).first()
-    if not lead:
-        raise AppException("Lead not found.", status_code=404, code="LEAD_NOT_FOUND")
-    enforce_lead_access(current_user, lead)
-    entries = (
-        db.query(LeadFieldProvenance)
-        .filter(LeadFieldProvenance.lead_id == lead_id)
-        .order_by(LeadFieldProvenance.created_at.desc())
-        .all()
-    )
+    entries = service.get_provenance_records(lead_id, current_user)
     return api_response(entries, meta={"total": len(entries)})
 
+
+# --- Lead Intelligence & Analysis Orchestration (Phases 3, 4) ---
+
+@router.get("/{lead_id}/evidence-graph")
+def get_lead_evidence_graph(
+    lead_id: str,
+    _user: User = Depends(get_current_user),
+    orchestrator: IntelligenceOrchestrator = Depends(get_intelligence_orchestrator),
+):
+    """Returns interactive node graph of organization, contacts, documents, and verified field provenance."""
+    graph = orchestrator.generate_evidence_graph(lead_id)
+    return api_response(graph, message="Evidence graph generated.")
+
+
+@router.post("/{lead_id}/verify")
+def evaluate_lead_trust_verification(
+    lead_id: str,
+    _user: User = Depends(get_current_user),
+    orchestrator: IntelligenceOrchestrator = Depends(get_intelligence_orchestrator),
+):
+    """Phase 3: Lead Verification Intelligence - Evaluates information trustworthiness independently from commercial deal score."""
+    result = orchestrator.evaluate_lead_verification(lead_id)
+    return api_response(result, message="Lead trust verification evaluated.")
+
+
+@router.get("/{lead_id}/evidence-gaps")
+def get_lead_evidence_gaps(
+    lead_id: str,
+    _user: User = Depends(get_current_user),
+    orchestrator: IntelligenceOrchestrator = Depends(get_intelligence_orchestrator),
+):
+    """Phase 1: Evidence Completeness & Gap Analysis independent from commercial scoring."""
+    result = orchestrator.analyze_evidence_gaps(lead_id)
+    return api_response(result, message="Evidence gap analysis generated.")

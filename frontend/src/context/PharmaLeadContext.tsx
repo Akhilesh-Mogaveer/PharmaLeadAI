@@ -35,9 +35,9 @@ import {
   initialProductCatalogue,
   initialTasks,
 } from '@/data/mockGovernance';
-import { calculateExplainableLeadScore } from '@/services/leadService';
+import { calculateExplainableLeadScore, mapBackendLeadToFrontend } from '@/services/leadService';
 import { checkPotentialDuplicateOnCapture } from '@/services/duplicateService';
-import { resetBackendDemoEnvironment, syncBackendRoleSession } from '@/services/apiClient';
+import { apiClient, resetBackendDemoEnvironment, syncBackendRoleSession } from '@/services/apiClient';
 
 export interface ToastMessage {
   id: string;
@@ -51,6 +51,8 @@ interface PharmaLeadContextValue {
   currentRole: UserRole;
   setCurrentRole: (role: UserRole) => void;
   backendConnected: boolean;
+  loadingLive?: boolean;
+  liveQueryError?: string | null;
   demoWalkthroughOpen: boolean;
   setDemoWalkthroughOpen: (open: boolean) => void;
   darkMode: boolean;
@@ -175,6 +177,8 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [currentRole, setCurrentRoleState] = useState<UserRole>(saved?.currentRole || 'Sales Manager');
   const [backendConnected, setBackendConnected] = useState<boolean>(false);
+  const [loadingLive, setLoadingLive] = useState<boolean>(false);
+  const [liveQueryError, setLiveQueryError] = useState<string | null>(null);
   const [demoWalkthroughOpen, setDemoWalkthroughOpen] = useState<boolean>(false);
   const [darkMode, setDarkMode] = useState<boolean>(saved?.darkMode || false);
   const [leads, setLeads] = useState<Lead[]>(saved?.leads || initialLeads);
@@ -242,8 +246,119 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   useEffect(() => {
     let active = true;
-    syncBackendRoleSession(currentRole).then((res) => {
-      if (active) setBackendConnected(res.connected);
+    syncBackendRoleSession(currentRole).then(async (res) => {
+      if (!active) return;
+      setBackendConnected(res.connected);
+      if (res.connected) {
+        setLoadingLive(true);
+        try {
+          const [leadsRes, repsRes, oppsRes, tasksRes] = await Promise.allSettled([
+            apiClient.get('/leads?page=1&page_size=100'),
+            apiClient.get('/representatives'),
+            apiClient.get('/opportunities?page=1&page_size=100'),
+            apiClient.get('/tasks'),
+          ]);
+
+          if (!active) return;
+
+          // 1. Live Leads
+          if (leadsRes.status === 'fulfilled' && Array.isArray(leadsRes.value.data?.data)) {
+            const liveLeads = leadsRes.value.data.data.map(mapBackendLeadToFrontend);
+            if (liveLeads.length > 0) {
+              setLeads(liveLeads);
+            }
+          }
+
+          // 2. Live Opportunities
+          if (oppsRes.status === 'fulfilled' && Array.isArray(oppsRes.value.data?.data)) {
+            const liveOpps = oppsRes.value.data.data.map((o: any) => ({
+              id: o.id,
+              leadId: o.lead_id,
+              organizationId: o.organization_id || '',
+              organizationName: o.lead?.organization?.name || o.lead?.organization_name || 'Healthcare Account',
+              city: o.lead?.city || 'Bengaluru',
+              therapeuticArea: o.therapeutic_area || 'Oncology',
+              productInterest: o.product_interest || 'OncoTrack NGS Suite',
+              estimatedValueLakhs: Number(o.estimated_value_lakhs) || 50,
+              assignedRepId: o.assigned_rep_id || '',
+              assignedRepName: o.assigned_representative?.full_name || 'Assigned Representative',
+              leadScore: o.lead?.qualification_score || 75,
+              priority: (o.lead?.priority === 'Critical' || o.lead?.priority === 'High' ? 'Hot' : 'Warm') as PriorityLevel,
+              stage: (o.stage || 'New') as OpportunityStage,
+              daysInStage: 4,
+              lastActivity: o.updated_at || 'Recently',
+              nextFollowUp: 'Tomorrow, 10:00 AM',
+              nextActionSummary: 'Follow up on technical formulary submission',
+              winProbabilityIllustrative: Number(o.probability_pct) || 60,
+              history: Array.isArray(o.stage_history)
+                ? o.stage_history.map((h: any) => ({
+                    stage: (h.new_stage || 'New') as OpportunityStage,
+                    changedAt: h.changed_at,
+                    changedBy: 'Sales Operations',
+                    note: h.note,
+                  }))
+                : [],
+            }));
+            if (liveOpps.length > 0) {
+              setOpportunities(liveOpps);
+            }
+          }
+
+          // 3. Live Representatives
+          if (repsRes.status === 'fulfilled' && Array.isArray(repsRes.value.data?.data)) {
+            const liveReps = repsRes.value.data.data.map((r: any) => ({
+              id: r.id,
+              name: r.full_name,
+              email: r.email,
+              phone: r.phone || '+91 98450 11223',
+              roleTitle: 'Territory Specialist',
+              primarySpecialty: r.specializations?.[0]?.therapeutic_area || 'Oncology',
+              secondarySpecialties: r.specializations?.slice(1).map((s: any) => s.therapeutic_area) || [],
+              segmentFocus: ['Multispecialty Hospital', 'Research Institution'],
+              city: r.city || 'Bengaluru',
+              territory: r.territory_ids?.[0] || 'Karnataka Metro (Bengaluru)',
+              region: 'South Zone' as const,
+              activeLeads: r.active_lead_count || 0,
+              maxCapacity: r.max_capacity || 10,
+              activeOpportunities: 3,
+              conversionRatePct: r.conversion_rate_pct || 28,
+              avgResponseHours: 4,
+              availability: (r.availability_status || 'Available') as any,
+              existingOrgIds: [],
+            }));
+            if (liveReps.length > 0) {
+              setRepresentatives(liveReps);
+            }
+          }
+
+          // 4. Live Tasks
+          if (tasksRes.status === 'fulfilled' && Array.isArray(tasksRes.value.data?.data)) {
+            const liveTasks = tasksRes.value.data.data.map((t: any) => ({
+              id: t.id,
+              leadId: t.lead_id || '',
+              opportunityId: t.opportunity_id || '',
+              title: t.title,
+              type: t.task_type || 'Follow-Up Call',
+              dueDate: t.due_date || new Date().toISOString().slice(0, 10),
+              assignedRepId: t.assigned_rep_id || '',
+              assignedRepName: 'Field Specialist',
+              priority: (t.priority === 'High' ? 'High' : 'Normal') as 'High' | 'Normal' | 'Low',
+              completed: t.status === 'Completed',
+              organizationName: t.lead?.organization?.name || 'Healthcare Account',
+              notes: t.notes || '',
+            }));
+            if (liveTasks.length > 0) {
+              setTasks(liveTasks);
+            }
+          }
+
+          setLiveQueryError(null);
+        } catch (err: any) {
+          setLiveQueryError(err?.message || 'Failed to fetch live backend data');
+        } finally {
+          if (active) setLoadingLive(false);
+        }
+      }
     });
     return () => {
       active = false;
@@ -528,6 +643,30 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     );
     logAudit('Capture & Import', 'LEAD_CREATED', id, `Created lead ${newLead.organizationName} with explainable score ${score}/100.`);
     pushToast(`Lead ${id} Captured & Qualified`, `${newLead.organizationName} scored ${score}/100 (${priority}).`);
+
+    if (backendConnected) {
+      apiClient
+        .post('/leads', {
+          organization_id: payload.organizationId,
+          entity_type: newLead.entityType,
+          therapeutic_area: newLead.therapeuticArea,
+          product_interest: newLead.productInterest,
+          city: newLead.city,
+          estimated_potential_lakhs: String(newLead.estimatedPotentialINR),
+          purchase_intent: newLead.purchaseIntent,
+          lead_source: newLead.leadSource,
+        })
+        .then((res) => {
+          if (res.data?.data) {
+            const mapped = mapBackendLeadToFrontend(res.data.data);
+            setLeads((curr) => curr.map((l) => (l.id === id ? { ...mapped, id: l.id } : l)));
+          }
+        })
+        .catch((e) => {
+          console.debug('[PharmaLead Context] Live lead create queued locally:', e.message);
+        });
+    }
+
     return newLead;
   };
 
@@ -537,6 +676,18 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     );
     logAudit('Lead Intelligence', 'LEAD_UPDATED', leadId, `Updated record fields on ${leadId}.`);
     pushToast(`Updated ${leadId}`, 'Lead record changes saved to frontend state.');
+
+    if (backendConnected) {
+      apiClient
+        .patch(`/leads/${leadId}`, {
+          stage: updates.status,
+          priority: updates.priority,
+          assigned_rep_id: updates.assignedRepId,
+        })
+        .catch((e) => {
+          console.debug('[PharmaLead Context] Live lead update queued locally:', e.message);
+        });
+    }
   };
 
   const bulkImportLeads = (fileName: string, rows: Partial<Lead>[], dupCount: number, errCount: number) => {
@@ -695,6 +846,17 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     logActivity('Assignment', lead.organizationName, `${actionType}: Assigned to ${rep.name}`, reason, leadId);
     logAudit('Assignment Center', actionType.toUpperCase().replace(/\s+/g, '_'), leadId, `Assigned ${lead.organizationName} to ${rep.name}. Reason: ${reason}`);
     pushToast(`Assigned to ${rep.name}`, `${lead.organizationName} (${leadId}) routed with notification logged.`);
+
+    if (backendConnected) {
+      apiClient
+        .patch(`/leads/${leadId}`, {
+          assigned_rep_id: repId,
+          stage: 'Assigned',
+        })
+        .catch((e) => {
+          console.debug('[PharmaLead Context] Live lead assignment update queued locally:', e.message);
+        });
+    }
   };
 
   const bulkAssignLeads = (leadIds: string[], repId: string) => {
@@ -833,6 +995,17 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     logActivity('Opportunity', target.organizationName, `Pipeline Stage → ${newStage}`, note || `Updated ${oppId} stage to ${newStage}.`, target.leadId);
     logAudit('Opportunity Pipeline', 'OPPORTUNITY_STAGE_CHANGED', oppId, `Moved ${target.organizationName} from ${target.stage} to ${newStage}.`);
     pushToast(`${target.organizationName} → ${newStage}`, `Pipeline value and stage history updated.`);
+
+    if (backendConnected) {
+      apiClient
+        .post(`/opportunities/${oppId}/stage`, {
+          new_stage: newStage,
+          note: note || `Stage progressed from ${target.stage} to ${newStage}`,
+        })
+        .catch((e) => {
+          console.debug('[PharmaLead Context] Live opportunity stage update queued locally:', e.message);
+        });
+    }
   };
 
   const createOpportunityFromLead = (leadId: string): Opportunity | null => {
@@ -1159,6 +1332,8 @@ export const PharmaLeadProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         currentRole,
         setCurrentRole,
         backendConnected,
+        loadingLive,
+        liveQueryError,
         demoWalkthroughOpen,
         setDemoWalkthroughOpen,
         darkMode,

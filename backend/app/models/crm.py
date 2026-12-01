@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -58,7 +59,17 @@ class Organization(Base, TimestampUUIDMixin):
     website: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     scale_indicator: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     existing_relationship: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    branch_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    parent_organization_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
+    parent_organization: Mapped[Optional["Organization"]] = relationship(
+        "Organization", remote_side=lambda: [Organization.id], back_populates="branches"
+    )
+    branches: Mapped[List["Organization"]] = relationship(
+        "Organization", back_populates="parent_organization"
+    )
     contacts: Mapped[List["Contact"]] = relationship(
         "Contact", back_populates="organization", cascade="all, delete-orphan"
     )
@@ -164,7 +175,17 @@ class Lead(Base, TimestampUUIDMixin):
             "qualification_score >= 0 AND qualification_score <= 100",
             name="ck_lead_score_range",
         ),
+        CheckConstraint(
+            "verification_trust_score IS NULL OR (verification_trust_score >= 0 AND verification_trust_score <= 100)",
+            name="ck_leads_verification_trust_score",
+        ),
+        CheckConstraint(
+            "conversion_probability IS NULL OR (conversion_probability >= 0.0 AND conversion_probability <= 1.0)",
+            name="ck_leads_conversion_probability",
+        ),
         Index("ix_leads_filter_Main", "status", "priority", "therapeutic_area", "is_archived"),
+        Index("ix_leads_compliance_triage", "compliance_risk_level", "review_priority_queue"),
+        Index("ix_leads_conversion_rank", "conversion_probability", "qualification_score"),
     )
 
     lead_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
@@ -196,6 +217,11 @@ class Lead(Base, TimestampUUIDMixin):
     priority: Mapped[str] = mapped_column(String(20), default="Warm", nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(40), default="New", nullable=False, index=True)
     consent_status: Mapped[str] = mapped_column(String(50), default="Granted", nullable=False)
+    verification_trust_score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    verification_tier: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    conversion_probability: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    compliance_risk_level: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    review_priority_queue: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_by_id: Mapped[Optional[str]] = mapped_column(
@@ -212,6 +238,9 @@ class Lead(Base, TimestampUUIDMixin):
         "Assignment", back_populates="lead", cascade="all, delete-orphan"
     )
     opportunities: Mapped[List["Opportunity"]] = relationship("Opportunity", back_populates="lead")
+    provenance_records: Mapped[List["LeadFieldProvenance"]] = relationship(
+        "LeadFieldProvenance", back_populates="lead", cascade="all, delete-orphan"
+    )
 
 
 class UploadedDocument(Base, TimestampUUIDMixin):
@@ -275,4 +304,7 @@ class LeadFieldProvenance(Base, TimestampUUIDMixin):
 
     submission: Mapped[Optional["RawLeadSubmission"]] = relationship(
         "RawLeadSubmission", back_populates="provenance_entries"
+    )
+    lead: Mapped[Optional["Lead"]] = relationship(
+        "Lead", back_populates="provenance_records"
     )

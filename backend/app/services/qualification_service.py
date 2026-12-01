@@ -49,7 +49,22 @@ def record_or_compute_qualification(
         "has_territory": bool(lead.territory_id),
     }
 
-    is_rule_based = source_service in ("rule_based_fallback", "configurable_rule_engine") or total_score is None
+    is_rule_based = source_service in ("rule_based_fallback", "configurable_rule_engine", "AI.src.lead_qualification.service") or total_score is None
+    priority = None
+
+    if total_score is None:
+        from app.ai_adapters.qualification_adapter import qualify_lead_with_ai
+
+        ai_res = qualify_lead_with_ai(lead=lead, weights=weights)
+        if not ai_res.get("is_fallback") and ai_res.get("total_score") is not None:
+            total_score = ai_res["total_score"]
+            priority = ai_res["priority"]
+            components = ai_res["components"]
+            scoring_version = ai_res["scoring_version"]
+            explanation = ai_res["explanation"]
+            data_completeness = ai_res["data_completeness"]
+            source_service = ai_res["source_service"]
+            is_rule_based = True
 
     if total_score is None:
         cfg = {**DEFAULT_QUALIFICATION_WEIGHTS, **(weights or {})}
@@ -141,7 +156,8 @@ def record_or_compute_qualification(
         source_service = "configurable_rule_engine"
         is_rule_based = True
 
-    priority = "Hot" if total_score >= 80 else ("Warm" if total_score >= 60 else "Cold")
+    if priority is None:
+        priority = "Hot" if total_score >= 80 else ("Warm" if total_score >= 60 else "Cold")
 
     score_row = QualificationScore(
         lead_id=lead.id,

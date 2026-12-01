@@ -1,14 +1,11 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, Request, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, Query, Request, status
 
-from app.core.exceptions import AppException
+from app.api.deps import get_organization_service
 from app.core.permissions import get_current_user
-from app.db.session import get_db
-from app.models.crm import Organization
 from app.models.iam import User
 from app.schemas.crm import OrganizationCreate, OrganizationUpdate
-from app.services.audit_service import record_audit_event
+from app.services.organization_service import OrganizationService
 from app.utils.responses import api_response
 
 router = APIRouter()
@@ -19,34 +16,10 @@ def create_organization(
     payload: OrganizationCreate,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: OrganizationService = Depends(get_organization_service),
 ):
-    if payload.registration_number:
-        dup = (
-            db.query(Organization)
-            .filter(Organization.registration_number == payload.registration_number)
-            .first()
-        )
-        if dup:
-            raise AppException(
-                f"Organization registration_number '{payload.registration_number}' already exists.",
-                status_code=status.HTTP_409_CONFLICT,
-                code="DUPLICATE_REGISTRATION_NUMBER",
-            )
-    org = Organization(**payload.model_dump())
-    db.add(org)
-    db.flush()
-    record_audit_event(
-        db,
-        action="ORGANIZATION_CREATED",
-        entity_type="Organization",
-        entity_id=org.id,
-        actor=current_user,
-        metadata={"name": org.name, "city": org.city},
-        correlation_id=getattr(request.state, "request_id", None),
-    )
-    db.commit()
-    db.refresh(org)
+    correlation_id = getattr(request.state, "request_id", None)
+    org = service.create_organization(payload=payload, actor=current_user, correlation_id=correlation_id)
     return api_response(org, message="Organization created successfully.")
 
 
@@ -55,55 +28,47 @@ def list_organizations(
     city: Optional[str] = None,
     entity_type: Optional[str] = None,
     search: Optional[str] = None,
+    parent_organization_id: Optional[str] = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
     _user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: OrganizationService = Depends(get_organization_service),
 ):
-    q = db.query(Organization)
-    if city:
-        q = q.filter(Organization.city.ilike(f"%{city}%"))
-    if entity_type:
-        q = q.filter(Organization.entity_type == entity_type)
-    if search:
-        q = q.filter(Organization.name.ilike(f"%{search}%"))
-    items = q.order_by(Organization.created_at.desc()).all()
-    return api_response(items, meta={"total": len(items)})
+    items, total = service.list_organizations(
+        city=city,
+        entity_type=entity_type,
+        search=search,
+        parent_organization_id=parent_organization_id,
+        page=page,
+        page_size=page_size,
+    )
+    return api_response(items, meta={"total": total, "page": page, "page_size": page_size})
 
 
 @router.get("/{organization_id}")
 def get_organization(
     organization_id: str,
     _user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: OrganizationService = Depends(get_organization_service),
 ):
-    org = db.query(Organization).filter(Organization.id == organization_id).first()
-    if not org:
-        raise AppException("Organization not found.", status_code=404, code="ORGANIZATION_NOT_FOUND")
+    org = service.get_organization(organization_id)
     return api_response(org)
 
 
 @router.patch("/{organization_id}")
+@router.put("/{organization_id}")
 def update_organization(
     organization_id: str,
     payload: OrganizationUpdate,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: OrganizationService = Depends(get_organization_service),
 ):
-    org = db.query(Organization).filter(Organization.id == organization_id).first()
-    if not org:
-        raise AppException("Organization not found.", status_code=404, code="ORGANIZATION_NOT_FOUND")
-    updates = payload.model_dump(exclude_unset=True)
-    for k, v in updates.items():
-        setattr(org, k, v)
-    record_audit_event(
-        db,
-        action="ORGANIZATION_UPDATED",
-        entity_type="Organization",
-        entity_id=org.id,
+    correlation_id = getattr(request.state, "request_id", None)
+    org = service.update_organization(
+        organization_id=organization_id,
+        payload=payload,
         actor=current_user,
-        metadata={"updated_fields": list(updates.keys())},
-        correlation_id=getattr(request.state, "request_id", None),
+        correlation_id=correlation_id,
     )
-    db.commit()
-    db.refresh(org)
     return api_response(org, message="Organization updated successfully.")

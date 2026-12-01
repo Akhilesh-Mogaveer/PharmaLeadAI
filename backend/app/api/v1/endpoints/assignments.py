@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import AppException
@@ -95,6 +95,8 @@ def create_assignment(
 def list_assignments(
     lead_id: Optional[str] = None,
     assignment_status: Optional[str] = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
     _user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -103,8 +105,14 @@ def list_assignments(
         q = q.filter(Assignment.lead_id == lead_id)
     if assignment_status:
         q = q.filter(Assignment.assignment_status == assignment_status)
-    items = q.order_by(Assignment.created_at.desc()).all()
-    return api_response(items, meta={"total": len(items)})
+    total = q.count()
+    items = (
+        q.order_by(Assignment.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    return api_response(items, meta={"total": total, "page": page, "page_size": page_size})
 
 
 @router.get("/{assignment_id}")

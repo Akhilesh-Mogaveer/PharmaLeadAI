@@ -355,3 +355,116 @@ export async function extractLeadFieldsWithProvenance(
       'Pattern-based extraction preview. Uncertain fields (<85% confidence) are highlighted for mandatory human review and are never auto-verified.',
   };
 }
+
+/**
+ * Maps a backend Lead model/schema to the frontend Lead interface.
+ */
+export function mapBackendLeadToFrontend(bLead: any): Lead {
+  const city = bLead.city || bLead.organization?.city || 'Bengaluru';
+  const orgName = bLead.organization?.name || bLead.organization_name || 'Healthcare Organization';
+  const score = Number(bLead.qualification_score ?? 0);
+  const qualPriority: PriorityLevel =
+    bLead.priority === 'Critical' || bLead.priority === 'High'
+      ? 'Hot'
+      : bLead.priority === 'Medium'
+      ? 'Warm'
+      : 'Cold';
+
+  const defaultWeights: LeadScoringWeightConfig = {
+    organizationFit: 30,
+    purchaseIntent: 30,
+    engagement: 15,
+    businessPotential: 15,
+    sourceAndHistory: 10,
+  };
+
+  const calculated = calculateExplainableLeadScore(
+    {
+      entityType: bLead.entity_type || bLead.organization?.entity_type,
+      therapeuticArea: bLead.therapeutic_area,
+      purchaseIntent: bLead.purchase_intent,
+      productInterest: bLead.product_interest,
+      leadSource: bLead.lead_source,
+      estimatedPotentialINR: Number(bLead.estimated_potential_lakhs) || 45,
+      city,
+    },
+    defaultWeights
+  );
+
+  return {
+    id: bLead.lead_code || bLead.id,
+    organizationId: bLead.organization_id || `ORG-${bLead.id?.slice(0, 6)}`,
+    organizationName: orgName,
+    registrationId: bLead.organization?.registration_number || undefined,
+    contactName: bLead.primary_contact?.full_name || bLead.contact_name || 'Clinical Lead',
+    contactTitle: bLead.primary_contact?.job_title || bLead.contact_title || 'Procurement Lead',
+    contactEmail: bLead.primary_contact?.email || bLead.contact_email || 'procurement@hospital.in',
+    contactPhone: bLead.primary_contact?.phone || bLead.contact_phone || '+91 80 4000 1000',
+    department: bLead.department || 'Clinical Services',
+    entityType: bLead.entity_type || bLead.organization?.entity_type || 'Multispecialty Hospital',
+    therapeuticArea: bLead.therapeutic_area || 'Oncology',
+    productInterest: bLead.product_interest || 'OncoTrack Comprehensive NGS Assay Suite',
+    city,
+    state: bLead.organization?.state || bLead.state || 'Karnataka',
+    territory: bLead.territory_id || bLead.territory || city,
+    address: bLead.organization?.address || `${city}, India`,
+    leadSource: bLead.lead_source || 'Product Demo Request',
+    purchaseIntent: bLead.purchase_intent || 'High - Immediate Evaluation',
+    estimatedPotentialINR: Number(bLead.estimated_potential_lakhs) || 45,
+    qualificationScore: score || calculated.score,
+    scoreDetails: calculated.details,
+    priority: qualPriority,
+    assignedRepId: bLead.assigned_rep_id || null,
+    assignedRepName: bLead.assigned_representative?.user?.full_name || null,
+    status: bLead.stage || bLead.status || 'New',
+    consentStatus: bLead.primary_contact?.consent_status || bLead.consent_status || 'Granted',
+    createdAt: bLead.created_at || new Date().toISOString(),
+    lastActivity: bLead.updated_at || bLead.created_at || 'Recently',
+    notes: bLead.clinical_need || '',
+    bedCapacityOrScale: bLead.bed_capacity_or_scale || undefined,
+    procurementCycle: bLead.procurement_cycle || undefined,
+  };
+}
+
+/**
+ * Live API: Fetch leads from backend with pagination and filtering
+ */
+export async function fetchLiveLeads(page = 1, pageSize = 100): Promise<Lead[] | null> {
+  try {
+    const res = await apiClient.get(`/leads?page=${page}&page_size=${pageSize}`);
+    const items = res.data?.data;
+    if (Array.isArray(items)) {
+      return items.map(mapBackendLeadToFrontend);
+    }
+  } catch (err) {
+    // fallback to null when offline
+  }
+  return null;
+}
+
+/**
+ * Live API: Create lead on backend with server-authoritative scoring
+ */
+export async function createLiveLead(leadPayload: Partial<Lead>): Promise<Lead | null> {
+  try {
+    const backendBody = {
+      organization_id: leadPayload.organizationId,
+      primary_contact_id: leadPayload.contactName ? undefined : undefined,
+      entity_type: leadPayload.entityType,
+      therapeutic_area: leadPayload.therapeuticArea,
+      product_interest: leadPayload.productInterest,
+      city: leadPayload.city,
+      estimated_potential_lakhs: String(leadPayload.estimatedPotentialINR || 45),
+      purchase_intent: leadPayload.purchaseIntent,
+      lead_source: leadPayload.leadSource || 'Product Demo Request',
+    };
+    const res = await apiClient.post('/leads', backendBody);
+    if (res.data?.data) {
+      return mapBackendLeadToFrontend(res.data.data);
+    }
+  } catch (err) {
+    // fallback when offline
+  }
+  return null;
+}
+

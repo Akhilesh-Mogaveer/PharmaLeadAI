@@ -167,3 +167,23 @@ export function evaluateRepCandidatesForLead(
       return b.totalMatchScore - a.totalMatchScore;
     });
 }
+
+/**
+ * Phase 7: Live Backend Integration
+ * Fetches server-side constrained assignment recommendations from the backend.
+ */
+export async function fetchAssignmentRecommendationsFromBackend(
+  leadId: string
+): Promise<any[] | null> {
+  try {
+    const { apiClient } = await import('./apiClient');
+    const res = await apiClient.post('/assignments/recommend', { lead_id: leadId });
+    if (res.data?.data) {
+      return Array.isArray(res.data.data) ? res.data.data : res.data.data.recommendations || [];
+    }
+  } catch (err) {
+    // Graceful offline fallback
+  }
+  return null;
+}
+

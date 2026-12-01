@@ -53,9 +53,28 @@ def evaluate_duplicate_candidates(
     threshold_pct: int = 72,
 ) -> List[Dict[str, Any]]:
     """
-    Compares candidate lead attributes against active CRM leads and returns explainable
-    duplicate or multi-campus branch matches above threshold_pct. Never auto-merges.
+    Compares candidate lead attributes against active CRM leads using AI Phase 1
+    duplicate_detector (`compare_leads`), with explicit fallback only if AI execution fails.
+    Never auto-merges.
     """
+    try:
+        from app.ai_adapters.lead_intelligence_adapter import detect_duplicates_with_ai
+
+        return detect_duplicates_with_ai(
+            db=db,
+            organization_name=organization_name,
+            registration_number=registration_number,
+            contact_name=contact_name,
+            contact_email=contact_email,
+            contact_phone=contact_phone,
+            city=city,
+            address=address,
+            exclude_lead_id=exclude_lead_id,
+            threshold_pct=threshold_pct,
+        )
+    except Exception:
+        pass
+
     leads = (
         db.query(Lead)
         .options(joinedload(Lead.organization), joinedload(Lead.primary_contact))

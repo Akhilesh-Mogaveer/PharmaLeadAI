@@ -1,20 +1,15 @@
-from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, Request, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, Query, Request, status
 
-from app.core.exceptions import AppException
+from app.api.deps import get_compliance_service
 from app.core.permissions import ROLE_ADMIN, ROLE_SALES_MANAGER, get_current_user, require_roles
-from app.db.session import get_db
-from app.models.crm import Contact
 from app.models.iam import User
-from app.models.operations import ApprovedContent, ConsentRecord
 from app.schemas.operations import (
     ApprovedContentCreateRequest,
     ApprovedContentReviewRequest,
     ConsentCreateRequest,
 )
-from app.services.audit_service import record_audit_event
+from app.services.compliance_service import ComplianceService
 from app.utils.responses import api_response
 
 router = APIRouter()
@@ -25,43 +20,23 @@ def record_consent(
     payload: ConsentCreateRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: ComplianceService = Depends(get_compliance_service),
 ):
-    contact = db.query(Contact).filter(Contact.id == payload.contact_id).first()
-    if not contact:
-        raise AppException("Contact not found.", status_code=404, code="CONTACT_NOT_FOUND")
-
-    rec = ConsentRecord(recorded_by_id=current_user.id, **payload.model_dump())
-    db.add(rec)
-    contact.consent_status = payload.consent_status
-    contact.preferred_channel = payload.channel
-    db.flush()
-
-    record_audit_event(
-        db,
-        action="CONSENT_RECORDED",
-        entity_type="ConsentRecord",
-        entity_id=rec.id,
-        actor=current_user,
-        metadata={"contact_id": contact.id, "consent_status": rec.consent_status},
-        correlation_id=getattr(request.state, "request_id", None),
-    )
-    db.commit()
-    db.refresh(rec)
+    correlation_id = getattr(request.state, "request_id", None)
+    rec = service.record_consent(payload=payload, actor=current_user, correlation_id=correlation_id)
     return api_response(rec, message="Consent event stored in historical ledger.")
 
 
 @router.get("/consents")
 def list_consents(
     contact_id: Optional[str] = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
     _user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: ComplianceService = Depends(get_compliance_service),
 ):
-    q = db.query(ConsentRecord)
-    if contact_id:
-        q = q.filter(ConsentRecord.contact_id == contact_id)
-    items = q.order_by(ConsentRecord.created_at.desc()).all()
-    return api_response(items, meta={"total": len(items)})
+    items, total = service.list_consents(contact_id=contact_id, page=page, page_size=page_size)
+    return api_response(items, meta={"total": total, "page": page, "page_size": page_size})
 
 
 @router.post("/approved-content", status_code=status.HTTP_201_CREATED)
@@ -69,51 +44,29 @@ def submit_content_for_compliance(
     payload: ApprovedContentCreateRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: ComplianceService = Depends(get_compliance_service),
 ):
-    flagged = bool(payload.compliance_flags) or "100% guarantee" in payload.body.lower()
-    initial_status = "Blocked - Pending Review" if flagged else "Pending Review"
-    flags = dict(payload.compliance_flags)
-    if "100% guarantee" in payload.body.lower():
-        flags["auto_gate_rule"] = "Unqualified superlative clinical guarantee detected"
-
-    content = ApprovedContent(
-        lead_id=payload.lead_id,
-        content_type=payload.content_type,
-        subject=payload.subject,
-        body=payload.body,
-        status=initial_status,
-        compliance_flags=flags,
-        created_by_id=current_user.id,
-    )
-    db.add(content)
-    db.flush()
-
-    record_audit_event(
-        db,
-        action="CONTENT_SUBMITTED_FOR_COMPLIANCE",
-        entity_type="ApprovedContent",
-        entity_id=content.id,
-        actor=current_user,
-        metadata={"status": initial_status},
-        correlation_id=getattr(request.state, "request_id", None),
-    )
-    db.commit()
-    db.refresh(content)
+    correlation_id = getattr(request.state, "request_id", None)
+    content = service.submit_approved_content(payload=payload, actor=current_user, correlation_id=correlation_id)
     return api_response(content, message="Content submitted to governance review queue.")
 
 
 @router.get("/approved-content")
 def list_approved_content(
     status_filter: Optional[str] = None,
+    lead_id: Optional[str] = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
     _user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: ComplianceService = Depends(get_compliance_service),
 ):
-    q = db.query(ApprovedContent)
-    if status_filter:
-        q = q.filter(ApprovedContent.status == status_filter)
-    items = q.order_by(ApprovedContent.created_at.desc()).all()
-    return api_response(items, meta={"total": len(items)})
+    items, total = service.list_approved_content(
+        status_filter=status_filter,
+        lead_id=lead_id,
+        page=page,
+        page_size=page_size,
+    )
+    return api_response(items, meta={"total": total, "page": page, "page_size": page_size})
 
 
 @router.patch("/approved-content/{content_id}/review")
@@ -122,27 +75,13 @@ def review_approved_content(
     payload: ApprovedContentReviewRequest,
     request: Request,
     current_user: User = Depends(require_roles([ROLE_ADMIN, ROLE_SALES_MANAGER])),
-    db: Session = Depends(get_db),
+    service: ComplianceService = Depends(get_compliance_service),
 ):
-    content = db.query(ApprovedContent).filter(ApprovedContent.id == content_id).first()
-    if not content:
-        raise AppException("Content item not found.", status_code=404, code="CONTENT_NOT_FOUND")
-    if payload.body is not None:
-        content.body = payload.body
-    content.status = payload.status
-    content.review_notes = payload.review_notes
-    content.reviewed_by_id = current_user.id
-    content.reviewed_at = datetime.now(timezone.utc)
-
-    record_audit_event(
-        db,
-        action=f"CONTENT_REVIEW_{payload.status.upper()}",
-        entity_type="ApprovedContent",
-        entity_id=content.id,
+    correlation_id = getattr(request.state, "request_id", None)
+    content = service.review_approved_content(
+        content_id=content_id,
+        payload=payload,
         actor=current_user,
-        metadata={"status": payload.status},
-        correlation_id=getattr(request.state, "request_id", None),
+        correlation_id=correlation_id,
     )
-    db.commit()
-    db.refresh(content)
     return api_response(content, message="Compliance review decision recorded.")

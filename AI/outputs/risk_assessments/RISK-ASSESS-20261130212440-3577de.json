@@ -1,0 +1,101 @@
+{
+  "assessment_id": "RISK-ASSESS-20261130212440-3577de",
+  "lead_id": "PIPE-VAL-04",
+  "organization_name": "Capital Diagnostic Labs",
+  "overall_risk_level": "HIGH",
+  "review_priority": "URGENT_INVESTIGATION",
+  "dimension_scores": {
+    "organization_consistency": {
+      "dimension_name": "Organization Consistency",
+      "risk_score": 95.0,
+      "risk_tier": "HIGH",
+      "identified_signals_count": 4,
+      "contradictory_points": [
+        "Registration identifier state code prefix (27) contradicts the physical location stated in the business address (Connaught Place, Central Delhi, Delhi - 110001).",
+        "Declared facility type 'Diagnostic Center' typically lacks regulatory licensing or clinical infrastructure for requested high-risk product category: 'Controlled Substances Schedule X'.",
+        "Organization name in primary lead ('Capital Diagnostic Labs') differs materially from name in supporting document DOC-INV-01 ('Unrelated Chemical Wholesaler LLP').",
+        "Contact phone '+91-9899887766' is shared across multiple unrelated commercial entities: Sunrise Orthopedic Center."
+      ],
+      "missing_points": [],
+      "dimension_summary": "Elevated risk: 4 material contradiction(s) and 4 high-severity consistency signal(s) detected across organizational identity, address, or facility authorization."
+    },
+    "contact_identity_consistency": {
+      "dimension_name": "Contact and Identity Consistency",
+      "risk_score": 55.0,
+      "risk_tier": "HIGH",
+      "identified_signals_count": 1,
+      "contradictory_points": [
+        "Contact phone '+91-9899887766' is shared across multiple unrelated commercial entities: Sunrise Orthopedic Center."
+      ],
+      "missing_points": [],
+      "dimension_summary": "Single contact endpoint shared across distinct commercial hospital entities."
+    },
+    "procurement_anomaly_level": {
+      "dimension_name": "Procurement Anomaly Level",
+      "risk_score": 50.0,
+      "risk_tier": "REVIEW_RECOMMENDED",
+      "identified_signals_count": 1,
+      "contradictory_points": [
+        "Requested quantity (5,000 units) is 10.0x higher than typical operational order volume for facility tier 'Diagnostic Center' (baseline cap: 500)."
+      ],
+      "missing_points": [],
+      "dimension_summary": "Moderate procurement anomaly score (50.0/100). Specific purchasing volume or product pattern warrants account executive discovery."
+    },
+    "requirement_consistency": {
+      "dimension_name": "Requirement and Clinical Intent Consistency",
+      "risk_score": 15.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Clinical intended use aligns with declared facility capabilities."
+    },
+    "document_consistency": {
+      "dimension_name": "Cross-Document Consistency",
+      "risk_score": 70.0,
+      "risk_tier": "HIGH",
+      "identified_signals_count": 2,
+      "contradictory_points": [
+        "Organization name mismatch: Document 'Lead:PIPE-VAL-04' lists 'Capital Diagnostic Labs' whereas Document 'DOC-INV-01' lists 'Unrelated Chemical Wholesaler LLP'.",
+        "Single telephone number (+91-9899887766) shared by distinct entities: 'Capital Diagnostic Labs' and 'Sunrise Orthopedic Center'."
+      ],
+      "missing_points": [],
+      "dimension_summary": "Elevated inconsistency risk: 1 high-severity material contradiction(s) detected between submitted documentation or related database submissions."
+    },
+    "evidence_completeness": {
+      "dimension_name": "Evidence Completeness",
+      "risk_score": 0.0,
+      "risk_tier": "LOW",
+      "identified_signals_count": 0,
+      "contradictory_points": [],
+      "missing_points": [],
+      "dimension_summary": "Adequate core documentation provided."
+    }
+  },
+  "rule_based_qualification_score": 76.3,
+  "verification_trust_score": 88.4,
+  "conversion_probability": 0.733,
+  "primary_risk_drivers": [
+    "Organization Consistency: Elevated risk: 4 material contradiction(s) and 4 high-severity consistency signal(s) detected across organizational identity, address, or facility authorization.",
+    "Contact and Identity Consistency: Single contact endpoint shared across distinct commercial hospital entities.",
+    "Cross-Document Consistency: Elevated inconsistency risk: 1 high-severity material contradiction(s) detected between submitted documentation or related database submissions."
+  ],
+  "mitigating_factors": [],
+  "missing_critical_evidence": [],
+  "contradictory_evidence": [
+    "Declared facility type 'Diagnostic Center' typically lacks regulatory licensing or clinical infrastructure for requested high-risk product category: 'Controlled Substances Schedule X'.",
+    "Single telephone number (+91-9899887766) shared by distinct entities: 'Capital Diagnostic Labs' and 'Sunrise Orthopedic Center'.",
+    "Registration identifier state code prefix (27) contradicts the physical location stated in the business address (Connaught Place, Central Delhi, Delhi - 110001).",
+    "Organization name in primary lead ('Capital Diagnostic Labs') differs materially from name in supporting document DOC-INV-01 ('Unrelated Chemical Wholesaler LLP').",
+    "Requested quantity (5,000 units) is 10.0x higher than typical operational order volume for facility tier 'Diagnostic Center' (baseline cap: 500).",
+    "Organization name mismatch: Document 'Lead:PIPE-VAL-04' lists 'Capital Diagnostic Labs' whereas Document 'DOC-INV-01' lists 'Unrelated Chemical Wholesaler LLP'.",
+    "Contact phone '+91-9899887766' is shared across multiple unrelated commercial entities: Sunrise Orthopedic Center."
+  ],
+  "recommended_actions": [
+    "Place account on temporary compliance review hold (prevent automated PO processing).",
+    "Assign Senior Compliance Officer to audit physical facility and legal registration validity.",
+    "Request direct video/physical meeting with Chief Medical Officer or verified Procurement Director."
+  ],
+  "human_investigation_required": true,
+  "compliance_disclaimer": "Risk indicators are decision-support signals, not proof of fraud, criminal activity or unlawful intent. Final decisions require appropriate human investigation and verification."
+}

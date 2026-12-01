@@ -57,10 +57,20 @@ def extract_lead_fields_with_provenance(
     source_reference: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Parses unstructured text into candidate B2B pharmaceutical lead fields and constructs
-    a field-level provenance manifest. Uncertain fields (< 0.85 confidence) are flagged
-    as 'Needs Human Review'; nothing is marked verified until human sign-off.
+    Delegates extraction to AI Phase 4 (`AI.src.document_intelligence`) and falls back
+    explicitly only if the AI subsystem times out or raises an error. Uncertain fields
+    (< 0.85 confidence) are flagged as 'Needs Human Review'.
     """
+    from app.ai_adapters.document_adapter import extract_text_with_document_ai
+
+    ai_res = extract_text_with_document_ai(
+        raw_text=raw_text,
+        source_channel=source_channel,
+        source_reference=source_reference,
+    )
+    if not ai_res.get("is_fallback") and ai_res.get("extracted_fields"):
+        return ai_res
+
     text = (raw_text or "").strip()
     lower = text.lower()
     src_ref = source_reference or source_channel
