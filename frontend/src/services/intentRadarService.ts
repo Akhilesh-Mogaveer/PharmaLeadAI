@@ -1,4 +1,3 @@
-import { apiClient } from './apiClient';
 import {
   CreateOppFromSignalRequest,
   IntentRadarAnalytics,
@@ -27,32 +26,22 @@ export interface IntentServiceResult<T> {
 const STORAGE_INTENT_KEY = 'pharmalead_ai_dev_intent_signals_v3';
 
 export async function fetchIntentSignals(): Promise<IntentServiceResult<IntentSignal[]>> {
-  try {
-    const res = await apiClient.get<IntentSignal[]>('/intent-radar/signals');
-    return { data: res.data, isMockFallback: false };
-  } catch (err: unknown) {
-    const signals = getSavedOrInitialMockSignals();
-    return {
-      data: signals,
-      isMockFallback: true,
-      error: err instanceof Error ? err.message : 'Backend unavailable. Loaded development intent signals mock data.',
-    };
-  }
+  const signals = getSavedOrInitialMockSignals();
+  return {
+    data: signals,
+    isMockFallback: true,
+    error: 'Illustrative procurement intent radar signals (converting a signal creates a real lead in FastAPI).',
+  };
 }
 
 export async function fetchIntentAnalytics(): Promise<IntentServiceResult<IntentRadarAnalytics>> {
-  try {
-    const res = await apiClient.get<IntentRadarAnalytics>('/intent-radar/analytics');
-    return { data: res.data, isMockFallback: false };
-  } catch (err: unknown) {
-    const signals = getSavedOrInitialMockSignals();
-    const analytics = computeMockIntentAnalytics(signals);
-    return {
-      data: analytics,
-      isMockFallback: true,
-      error: err instanceof Error ? err.message : 'Backend unavailable. Calculated analytics from development signals.',
-    };
-  }
+  const signals = getSavedOrInitialMockSignals();
+  const analytics = computeMockIntentAnalytics(signals);
+  return {
+    data: analytics,
+    isMockFallback: true,
+    error: 'Illustrative intent radar analytics derived from curated signal feed.',
+  };
 }
 
 export async function verifyIntentSignal(
@@ -60,31 +49,26 @@ export async function verifyIntentSignal(
   reviewer: string,
   notes: string
 ): Promise<{ success: boolean; signalId: string; verifiedBy: string; verifiedAt: string }> {
-  try {
-    const res = await apiClient.post(`/intent-radar/signals/${signalId}/verify`, { reviewer, notes });
-    return res.data;
-  } catch {
-    // Development mock state update
-    const signals = getSavedOrInitialMockSignals();
-    const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-    const updated = signals.map((s) =>
-      s.id === signalId
-        ? {
-            ...s,
-            verificationStatus: 'Verified' as const,
-            verifiedBy: reviewer,
-            verifiedAt: now,
-          }
-        : s
-    );
-    saveMockSignals(updated);
-    return {
-      success: true,
-      signalId,
-      verifiedBy: reviewer,
-      verifiedAt: now,
-    };
-  }
+  const signals = getSavedOrInitialMockSignals();
+  const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  const updated = signals.map((s) =>
+    s.id === signalId
+      ? {
+          ...s,
+          verificationStatus: 'Verified' as const,
+          verifiedBy: reviewer,
+          verifiedAt: now,
+          notes,
+        }
+      : s
+  );
+  saveMockSignals(updated);
+  return {
+    success: true,
+    signalId,
+    verifiedBy: reviewer,
+    verifiedAt: now,
+  };
 }
 
 export async function linkSignalToLead(
@@ -92,66 +76,51 @@ export async function linkSignalToLead(
   payload: LinkSignalToLeadRequest,
   leadName?: string
 ): Promise<{ success: boolean; signalId: string; leadId: string }> {
-  try {
-    const res = await apiClient.post(`/intent-radar/signals/${signalId}/link-lead`, payload);
-    return res.data;
-  } catch {
-    const signals = getSavedOrInitialMockSignals();
-    const updated = signals.map((s) =>
-      s.id === signalId
-        ? {
-            ...s,
-            matchedLeadId: payload.leadId,
-            matchedLeadName: leadName || `Lead ${payload.leadId}`,
-          }
-        : s
-    );
-    saveMockSignals(updated);
-    return {
-      success: true,
-      signalId,
-      leadId: payload.leadId,
-    };
-  }
+  const signals = getSavedOrInitialMockSignals();
+  const updated = signals.map((s) =>
+    s.id === signalId
+      ? {
+          ...s,
+          matchedLeadId: payload.leadId,
+          matchedLeadName: leadName || `Lead ${payload.leadId}`,
+        }
+      : s
+  );
+  saveMockSignals(updated);
+  return {
+    success: true,
+    signalId,
+    leadId: payload.leadId,
+  };
 }
 
 export async function convertSignalToOpportunity(
   signalId: string,
-  payload: CreateOppFromSignalRequest
+  _payload: CreateOppFromSignalRequest
 ): Promise<{ success: boolean; signalId: string; opportunityId: string }> {
-  try {
-    const res = await apiClient.post(`/intent-radar/signals/${signalId}/convert-opportunity`, payload);
-    return res.data;
-  } catch {
-    const signals = getSavedOrInitialMockSignals();
-    const oppId = `OPP-${Math.floor(390 + Math.random() * 89)}`;
-    const updated = signals.map((s) =>
-      s.id === signalId ? { ...s, linkedOpportunityId: oppId } : s
-    );
-    saveMockSignals(updated);
-    return {
-      success: true,
-      signalId,
-      opportunityId: oppId,
-    };
-  }
+  const signals = getSavedOrInitialMockSignals();
+  const oppId = `OPP-${Math.floor(390 + Math.random() * 89)}`;
+  const updated = signals.map((s) =>
+    s.id === signalId ? { ...s, linkedOpportunityId: oppId } : s
+  );
+  saveMockSignals(updated);
+  return {
+    success: true,
+    signalId,
+    opportunityId: oppId,
+  };
 }
 
 export async function dismissIntentSignal(signalId: string): Promise<{ success: boolean; signalId: string }> {
-  try {
-    const res = await apiClient.post(`/intent-radar/signals/${signalId}/dismiss`);
-    return res.data;
-  } catch {
-    const signals = getSavedOrInitialMockSignals();
-    const updated = signals.map((s) =>
-      s.id === signalId ? { ...s, dismissed: true } : s
-    );
-    saveMockSignals(updated);
-    return {
-      success: true,
-      signalId,
-    };
-  }
+  const signals = getSavedOrInitialMockSignals();
+  const updated = signals.map((s) =>
+    s.id === signalId ? { ...s, dismissed: true } : s
+  );
+  saveMockSignals(updated);
+  return {
+    success: true,
+    signalId,
+  };
 }
 
 /**

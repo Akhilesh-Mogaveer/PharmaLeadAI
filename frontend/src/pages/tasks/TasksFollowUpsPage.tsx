@@ -18,7 +18,6 @@ const TASK_TYPES: TaskType[] = [
   'Compliance Verification',
 ];
 const PRIORITIES: PriorityLevel[] = ['Hot', 'Warm', 'Cold'];
-const MY_REP_ID = 'REP-01'; // demo persona for "Mine" (Ananya Rao)
 type Tab = 'all' | 'my' | 'Overdue' | 'Upcoming' | 'Completed';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -28,7 +27,8 @@ export const TasksFollowUpsPage: React.FC = () => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const ts = (group: string, v: string) => t(`status.${group}.${v}`, { defaultValue: v });
-  const { tasks, leads, representatives, createTask, updateTask, toggleTaskComplete } = usePharmaLead();
+  const { authUser, tasks, leads, representatives, createTask, updateTask, toggleTaskComplete } = usePharmaLead();
+  const MY_REP_ID = authUser?.representative_id || representatives[0]?.id || '';
 
   const [tab, setTab] = useState<Tab>('all');
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');

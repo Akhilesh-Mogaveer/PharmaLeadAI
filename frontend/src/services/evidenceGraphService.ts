@@ -20,9 +20,28 @@ export async function getLeadEvidenceGraph(
   leadContext?: Lead
 ): Promise<EvidenceServiceResult> {
   try {
-    const response = await apiClient.get<EvidenceGraphResponse>(`/leads/${leadId}/evidence-graph`);
+    const response = await apiClient.get<{ data?: EvidenceGraphResponse } | EvidenceGraphResponse>(
+      `/leads/${leadId}/evidence-graph`
+    );
+    const raw = response.data as { data?: EvidenceGraphResponse } & EvidenceGraphResponse;
+    const payload = raw?.data ?? raw;
+    if (!payload || !Array.isArray(payload.nodes)) {
+      throw new Error('Invalid evidence graph response format.');
+    }
     return {
-      data: response.data,
+      data: {
+        ...payload,
+        edges: Array.isArray(payload.edges) ? payload.edges : [],
+        conflicts: Array.isArray(payload.conflicts) ? payload.conflicts : [],
+        summary: payload.summary ?? {
+          totalSignals: payload.nodes.length,
+          verifiedCount: payload.nodes.filter((n) => n.verificationStatus === 'Verified').length,
+          corroboratedCount: payload.nodes.filter((n) => n.verificationStatus === 'Corroborated').length,
+          missingCount: 0,
+          conflictCount: 0,
+          lastSynchronizedAt: new Date().toISOString(),
+        },
+      },
       isMockFallback: false,
     };
   } catch (err: unknown) {
@@ -30,7 +49,7 @@ export async function getLeadEvidenceGraph(
     return {
       data: fallbackData,
       isMockFallback: true,
-      error: err instanceof Error ? err.message : 'Loaded development mock evidence graph.',
+      error: err instanceof Error ? err.message : 'Backend unavailable — showing offline preview graph.',
     };
   }
 }

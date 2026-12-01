@@ -119,6 +119,14 @@ export interface Lead {
   createdAt: string;
   lastActivity: string;
   notes: string;
+  leadCode?: string;
+  primaryContactId?: string | null;
+  territoryId?: string | null;
+  verificationTrustScore?: number | null;
+  verificationTier?: string | null;
+  conversionProbability?: number | null;
+  complianceRiskLevel?: string | null;
+  reviewPriorityQueue?: string | null;
   bedCapacityOrScale?: string;
   procurementCycle?: string;
   provenance?: FieldProvenanceEntry[];

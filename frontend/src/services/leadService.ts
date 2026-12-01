@@ -1,13 +1,21 @@
 import {
+  BackendContactSummary,
+  BackendLeadRecord,
+  BackendOrganizationSummary,
   ConsentStatus,
   EntityType,
+  EvidenceGapResult,
   ExplainableScore,
   FieldProvenanceEntry,
   Lead,
   LeadScoringWeightConfig,
+  LeadVerificationResult,
   PriorityLevel,
+  RawSubmissionRecord,
   TherapeuticArea,
+  UploadedDocumentRecord,
 } from '@/types';
+import { ApiEnvelope, ApiPaginationMeta } from '@/types/api';
 import { apiClient } from './apiClient';
 
 /**
@@ -358,15 +366,16 @@ export async function extractLeadFieldsWithProvenance(
 
 /**
  * Maps a backend Lead model/schema to the frontend Lead interface.
+ * Preserves the authoritative backend UUID in `id` and human-readable code in `leadCode`.
  */
 export function mapBackendLeadToFrontend(bLead: any): Lead {
   const city = bLead.city || bLead.organization?.city || 'Bengaluru';
   const orgName = bLead.organization?.name || bLead.organization_name || 'Healthcare Organization';
   const score = Number(bLead.qualification_score ?? 0);
   const qualPriority: PriorityLevel =
-    bLead.priority === 'Critical' || bLead.priority === 'High'
+    bLead.priority === 'Hot' || bLead.priority === 'Critical' || bLead.priority === 'High'
       ? 'Hot'
-      : bLead.priority === 'Medium'
+      : bLead.priority === 'Warm' || bLead.priority === 'Medium'
       ? 'Warm'
       : 'Cold';
 
@@ -387,42 +396,95 @@ export function mapBackendLeadToFrontend(bLead: any): Lead {
       leadSource: bLead.lead_source,
       estimatedPotentialINR: Number(bLead.estimated_potential_lakhs) || 45,
       city,
+      consentStatus: bLead.consent_status || bLead.primary_contact?.consent_status || 'Granted',
+      registrationId: bLead.organization?.registration_number || undefined,
+      contactPhone: bLead.primary_contact?.phone || undefined,
+      department: bLead.primary_contact?.department || undefined,
     },
     defaultWeights
   );
 
+  const provenance: FieldProvenanceEntry[] | undefined = Array.isArray(bLead.provenance_records)
+    ? bLead.provenance_records.map((p: any) => ({
+        fieldName: p.field_name,
+        extractedValue: p.extracted_value || '',
+        originalSource: p.source_reference || 'Uploaded Document / Submission',
+        extractionMethod: p.source_service || 'document_intelligence',
+        confidence: Number(p.confidence ?? 0.85),
+        verificationStatus: p.verified_by_human ? 'Verified' : 'Needs Human Review',
+        reviewTimestamp: p.verified_at || p.created_at || null,
+      }))
+    : undefined;
+
   return {
-    id: bLead.lead_code || bLead.id,
-    organizationId: bLead.organization_id || `ORG-${bLead.id?.slice(0, 6)}`,
+    id: bLead.id || bLead.lead_code,
+    leadCode: bLead.lead_code || bLead.id,
+    organizationId: bLead.organization_id || '',
     organizationName: orgName,
     registrationId: bLead.organization?.registration_number || undefined,
-    contactName: bLead.primary_contact?.full_name || bLead.contact_name || 'Clinical Lead',
+    primaryContactId: bLead.primary_contact_id || null,
+    contactName: bLead.primary_contact?.full_name || bLead.contact_name || 'Institutional Contact',
     contactTitle: bLead.primary_contact?.job_title || bLead.contact_title || 'Procurement Lead',
-    contactEmail: bLead.primary_contact?.email || bLead.contact_email || 'procurement@hospital.in',
-    contactPhone: bLead.primary_contact?.phone || bLead.contact_phone || '+91 80 4000 1000',
-    department: bLead.department || 'Clinical Services',
+    contactEmail: bLead.primary_contact?.email || bLead.contact_email || '',
+    contactPhone: bLead.primary_contact?.phone || bLead.contact_phone || '',
+    department: bLead.primary_contact?.department || bLead.department || 'Clinical Services',
     entityType: bLead.entity_type || bLead.organization?.entity_type || 'Multispecialty Hospital',
     therapeuticArea: bLead.therapeutic_area || 'Oncology',
     productInterest: bLead.product_interest || 'OncoTrack Comprehensive NGS Assay Suite',
     city,
     state: bLead.organization?.state || bLead.state || 'Karnataka',
     territory: bLead.territory_id || bLead.territory || city,
+    territoryId: bLead.territory_id || null,
     address: bLead.organization?.address || `${city}, India`,
     leadSource: bLead.lead_source || 'Product Demo Request',
     purchaseIntent: bLead.purchase_intent || 'High - Immediate Evaluation',
-    estimatedPotentialINR: Number(bLead.estimated_potential_lakhs) || 45,
+    estimatedPotentialINR: Number(bLead.estimated_potential_lakhs) || 0,
     qualificationScore: score || calculated.score,
     scoreDetails: calculated.details,
     priority: qualPriority,
     assignedRepId: bLead.assigned_rep_id || null,
-    assignedRepName: bLead.assigned_representative?.user?.full_name || null,
-    status: bLead.stage || bLead.status || 'New',
-    consentStatus: bLead.primary_contact?.consent_status || bLead.consent_status || 'Granted',
+    assignedRepName: bLead.assigned_rep?.full_name || bLead.assigned_representative?.full_name || bLead.assigned_representative?.user?.full_name || null,
+    status: (bLead.stage || bLead.status || 'New') as Lead['status'],
+    consentStatus: (bLead.consent_status || bLead.primary_contact?.consent_status || 'Granted') as ConsentStatus,
+    verificationTrustScore: bLead.verification_trust_score ?? bLead.verificationTrustScore ?? null,
+    verificationTier: bLead.verification_tier ?? bLead.verificationTier ?? null,
+    conversionProbability: bLead.conversion_probability ?? bLead.conversionProbability ?? null,
+    complianceRiskLevel: bLead.compliance_risk_level ?? bLead.complianceRiskLevel ?? null,
+    reviewPriorityQueue: bLead.review_priority_queue ?? bLead.reviewPriorityQueue ?? null,
     createdAt: bLead.created_at || new Date().toISOString(),
     lastActivity: bLead.updated_at || bLead.created_at || 'Recently',
-    notes: bLead.clinical_need || '',
-    bedCapacityOrScale: bLead.bed_capacity_or_scale || undefined,
+    notes: bLead.notes || bLead.clinical_need || '',
+    bedCapacityOrScale: bLead.organization?.scale_indicator || bLead.bed_capacity_or_scale || undefined,
     procurementCycle: bLead.procurement_cycle || undefined,
+    provenance,
+  };
+}
+
+export interface LeadQueryParams {
+  search?: string;
+  entity_type?: string;
+  therapeutic_area?: string;
+  lead_source?: string;
+  priority?: string;
+  min_score?: number;
+  max_score?: number;
+  assignment_status?: 'assigned' | 'unassigned';
+  territory_id?: string;
+  representative_id?: string;
+  sort_by?: string;
+  sort_dir?: 'asc' | 'desc';
+  page?: number;
+  page_size?: number;
+}
+
+export async function fetchPaginatedLeads(
+  params: LeadQueryParams = {}
+): Promise<{ items: Lead[]; meta: ApiPaginationMeta }> {
+  const res = await apiClient.get<ApiEnvelope<BackendLeadRecord[]>>('/leads', { params });
+  const raw = Array.isArray(res.data?.data) ? res.data.data : [];
+  return {
+    items: raw.map(mapBackendLeadToFrontend),
+    meta: res.data?.meta || { total: raw.length, page: params.page || 1, page_size: params.page_size || 20 },
   };
 }
 
@@ -431,40 +493,238 @@ export function mapBackendLeadToFrontend(bLead: any): Lead {
  */
 export async function fetchLiveLeads(page = 1, pageSize = 100): Promise<Lead[] | null> {
   try {
-    const res = await apiClient.get(`/leads?page=${page}&page_size=${pageSize}`);
-    const items = res.data?.data;
-    if (Array.isArray(items)) {
-      return items.map(mapBackendLeadToFrontend);
-    }
-  } catch (err) {
-    // fallback to null when offline
+    const res = await fetchPaginatedLeads({ page, page_size: pageSize });
+    return res.items;
+  } catch {
+    return null;
   }
-  return null;
+}
+
+export async function fetchLeadByIdApi(leadId: string): Promise<Lead> {
+  const res = await apiClient.get<ApiEnvelope<BackendLeadRecord>>(`/leads/${leadId}`);
+  return mapBackendLeadToFrontend(res.data.data);
 }
 
 /**
  * Live API: Create lead on backend with server-authoritative scoring
  */
 export async function createLiveLead(leadPayload: Partial<Lead>): Promise<Lead | null> {
-  try {
-    const backendBody = {
-      organization_id: leadPayload.organizationId,
-      primary_contact_id: leadPayload.contactName ? undefined : undefined,
-      entity_type: leadPayload.entityType,
-      therapeutic_area: leadPayload.therapeuticArea,
-      product_interest: leadPayload.productInterest,
-      city: leadPayload.city,
-      estimated_potential_lakhs: String(leadPayload.estimatedPotentialINR || 45),
-      purchase_intent: leadPayload.purchaseIntent,
-      lead_source: leadPayload.leadSource || 'Product Demo Request',
-    };
-    const res = await apiClient.post('/leads', backendBody);
-    if (res.data?.data) {
-      return mapBackendLeadToFrontend(res.data.data);
-    }
-  } catch (err) {
-    // fallback when offline
+  const backendBody = {
+    organization_id: leadPayload.organizationId,
+    primary_contact_id: leadPayload.primaryContactId || undefined,
+    territory_id: leadPayload.territoryId || undefined,
+    entity_type: leadPayload.entityType,
+    therapeutic_area: leadPayload.therapeuticArea,
+    product_interest: leadPayload.productInterest,
+    city: leadPayload.city,
+    estimated_potential_lakhs: String(leadPayload.estimatedPotentialINR || 45),
+    purchase_intent: leadPayload.purchaseIntent,
+    lead_source: leadPayload.leadSource || 'Product Demo Request',
+    consent_status: leadPayload.consentStatus || 'Granted',
+    notes: leadPayload.notes,
+  };
+  const res = await apiClient.post<ApiEnvelope<BackendLeadRecord>>('/leads', backendBody);
+  return mapBackendLeadToFrontend(res.data.data);
+}
+
+export async function updateLiveLeadApi(
+  leadId: string,
+  updates: Record<string, unknown>
+): Promise<Lead> {
+  const res = await apiClient.patch<ApiEnvelope<BackendLeadRecord>>(`/leads/${leadId}`, updates);
+  return mapBackendLeadToFrontend(res.data.data);
+}
+
+export async function listOrganizationsApi(params: { search?: string; page?: number; page_size?: number } = {}) {
+  const res = await apiClient.get<ApiEnvelope<BackendOrganizationSummary[]>>('/organizations', {
+    params: { page: 1, page_size: 100, ...params },
+  });
+  return { items: res.data.data || [], meta: res.data.meta || {} };
+}
+
+export async function createOrganizationApi(payload: {
+  name: string;
+  entity_type: string;
+  registration_number?: string;
+  city: string;
+  state?: string;
+  territory_id?: string;
+  address?: string;
+  scale_indicator?: string;
+  existing_relationship?: boolean;
+}) {
+  const res = await apiClient.post<ApiEnvelope<BackendOrganizationSummary>>('/organizations', payload);
+  return res.data.data;
+}
+
+export async function listContactsApi(params: { organization_id?: string; search?: string; page?: number; page_size?: number } = {}) {
+  const res = await apiClient.get<ApiEnvelope<BackendContactSummary[]>>('/contacts', {
+    params: { page: 1, page_size: 100, ...params },
+  });
+  return { items: res.data.data || [], meta: res.data.meta || {} };
+}
+
+export async function createContactApi(payload: {
+  organization_id: string;
+  full_name: string;
+  job_title?: string;
+  department?: string;
+  email: string;
+  phone?: string;
+  consent_status?: string;
+  preferred_channel?: string;
+}) {
+  const res = await apiClient.post<ApiEnvelope<BackendContactSummary>>('/contacts', payload);
+  return res.data.data;
+}
+
+export async function verifyLeadTrustApi(leadId: string): Promise<LeadVerificationResult> {
+  const res = await apiClient.post<ApiEnvelope<any>>(`/leads/${leadId}/verify`);
+  const d = res.data.data || {};
+  return {
+    lead_id: d.lead_id ?? d.leadId ?? leadId,
+    verification_trust_score: Number(d.verification_trust_score ?? d.verificationTrustScore ?? 0),
+    verification_tier: d.verification_tier ?? d.verificationTier ?? 'UNVERIFIED',
+    verification_factors: Array.isArray(d.verification_factors ?? d.verificationFactors)
+      ? (d.verification_factors ?? d.verificationFactors)
+      : [],
+    domain_analysis: d.domain_analysis ?? d.domainAnalysis,
+    checks: d.checks,
+    recommended_actions: Array.isArray(d.recommended_actions ?? d.recommendedActions)
+      ? (d.recommended_actions ?? d.recommendedActions)
+      : [],
+    model_version: d.model_version ?? d.modelVersion ?? 'v1.0',
+    source_service: d.source_service ?? d.sourceService ?? 'phase3_verification',
+    is_fallback: Boolean(d.is_fallback ?? d.isFallback ?? false),
+    fallback_reason: d.fallback_reason ?? d.fallbackReason ?? null,
+    evaluated_at: d.evaluated_at ?? d.evaluatedAt ?? new Date().toISOString(),
+  };
+}
+
+export async function fetchLeadEvidenceGapsApi(leadId: string): Promise<EvidenceGapResult> {
+  const res = await apiClient.get<ApiEnvelope<any>>(`/leads/${leadId}/evidence-gaps`);
+  const d = res.data.data || {};
+  return {
+    lead_id: d.lead_id ?? d.leadId ?? leadId,
+    completeness_score: Number(d.completeness_score ?? d.completenessScore ?? 0),
+    completeness_pct: d.completeness_pct ?? d.completenessPct,
+    missing_fields: Array.isArray(d.missing_fields ?? d.missingFields)
+      ? (d.missing_fields ?? d.missingFields)
+      : [],
+    recommendations: Array.isArray(d.recommendations) ? d.recommendations : [],
+    is_fallback: Boolean(d.is_fallback ?? d.isFallback ?? false),
+    source_service: d.source_service ?? d.sourceService,
+  };
+}
+
+export async function fetchLeadQualificationLatestApi(leadId: string): Promise<any> {
+  const res = await apiClient.get<ApiEnvelope<any>>(`/leads/${leadId}/score`);
+  return res.data.data;
+}
+
+export async function fetchLeadScoresHistoryApi(leadId: string): Promise<any[]> {
+  const res = await apiClient.get<ApiEnvelope<any[]>>(`/leads/${leadId}/scores`);
+  return res.data.data || [];
+}
+
+export async function overrideLeadQualificationApi(
+  leadId: string,
+  payload: { new_score: number; new_priority: PriorityLevel; new_status?: string; reason: string }
+) {
+  const res = await apiClient.post<ApiEnvelope<any>>(`/leads/${leadId}/qualification/override`, payload);
+  return res.data.data;
+}
+
+export async function normalizeLeadFieldsApi(payload: {
+  organization_name: string;
+  contact_name?: string;
+  contact_title?: string;
+  email?: string;
+  phone?: string;
+  city?: string;
+  state?: string;
+}) {
+  const res = await apiClient.post<ApiEnvelope<any>>('/leads/normalize', payload);
+  return res.data.data;
+}
+
+export async function checkLeadDuplicatesApi(payload: {
+  organization_name: string;
+  registration_number?: string;
+  contact_name?: string;
+  contact_email?: string;
+  contact_phone?: string;
+  city?: string;
+  address?: string;
+  exclude_lead_id?: string;
+}) {
+  const res = await apiClient.post<ApiEnvelope<{ matches: any[]; auto_merged: boolean }>>(
+    '/leads/duplicates/check',
+    payload
+  );
+  return res.data.data;
+}
+
+export async function uploadDocumentFileApi(file: File): Promise<UploadedDocumentRecord> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await apiClient.post<ApiEnvelope<UploadedDocumentRecord>>('/imports/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 30000,
+  });
+  return res.data.data;
+}
+
+export async function processDocumentFileApi(documentId: string, persistSubmission = true): Promise<any> {
+  const res = await apiClient.post<ApiEnvelope<any>>(
+    `/imports/documents/${documentId}/process`,
+    null,
+    { params: { persist_submission: persistSubmission }, timeout: 30000 }
+  );
+  return res.data.data;
+}
+
+export async function listUploadedDocumentsApi(page = 1, pageSize = 20) {
+  const res = await apiClient.get<ApiEnvelope<UploadedDocumentRecord[]>>('/imports/documents', {
+    params: { page, page_size: pageSize },
+  });
+  return { items: res.data.data || [], meta: res.data.meta || {} };
+}
+
+export async function listRawSubmissionsApi(extractionStatus?: string): Promise<RawSubmissionRecord[]> {
+  const res = await apiClient.get<ApiEnvelope<RawSubmissionRecord[]>>('/leads/submissions', {
+    params: extractionStatus ? { extraction_status: extractionStatus } : undefined,
+  });
+  return res.data.data || [];
+}
+
+export async function approveRawSubmissionApi(
+  submissionId: string,
+  payload: {
+    organization_id: string;
+    primary_contact_id?: string;
+    territory_id?: string;
+    entity_type: string;
+    therapeutic_area: string;
+    city: string;
+    lead_source?: string;
+    product_interest?: string;
+    estimated_potential_lakhs?: string;
+    review_notes?: string;
   }
-  return null;
+) {
+  const res = await apiClient.post<ApiEnvelope<BackendLeadRecord>>(
+    `/leads/submissions/${submissionId}/approve`,
+    payload
+  );
+  return mapBackendLeadToFrontend(res.data.data);
+}
+
+export async function rejectRawSubmissionApi(submissionId: string, reviewNotes: string) {
+  const res = await apiClient.post<ApiEnvelope<RawSubmissionRecord>>(
+    `/leads/submissions/${submissionId}/reject`,
+    { review_notes: reviewNotes }
+  );
+  return res.data.data;
 }
 

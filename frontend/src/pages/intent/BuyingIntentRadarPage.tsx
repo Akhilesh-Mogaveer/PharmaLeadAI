@@ -163,8 +163,8 @@ export const BuyingIntentRadarPage: React.FC = () => {
     }
   };
 
-  const handleCreateNewLeadAndLink = (signal: IntentSignal) => {
-    const created = createLead({
+  const handleCreateNewLeadAndLink = async (signal: IntentSignal) => {
+    const created = await createLead({
       organizationName: signal.organizationName,
       city: signal.city,
       therapeuticArea: (signal.inferred.targetTherapeuticArea as any) || 'Oncology',
@@ -174,8 +174,10 @@ export const BuyingIntentRadarPage: React.FC = () => {
       estimatedPotentialINR: signal.inferred.estimatedBudgetINR,
       notes: `Intake from Buying Intent Radar: ${signal.headline} (${signal.observed.sourceName}).`,
     });
-    handleLinkLead(signal.id, created.id, created.organizationName);
-    pushToast(tx('auto.1wkgrwp', { v0: created.id }), tx('auto.1b5cx6o', { v0: created.organizationName }), 'success');
+    if (created) {
+      await handleLinkLead(signal.id, created.id, created.organizationName);
+      pushToast(tx('auto.1wkgrwp', { v0: created.id }), tx('auto.1b5cx6o', { v0: created.organizationName }), 'success');
+    }
   };
 
   const handleConvertOpportunity = async (

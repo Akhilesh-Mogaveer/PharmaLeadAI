@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { tx } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,6 +14,9 @@ import {
 } from 'lucide-react';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import { Representative, UserRole } from '@/types';
+import { AuthUser } from '@/types/api';
+import { fetchUsersList, setUserActivationApi } from '@/services/authService';
+import { extractApiErrorMessage } from '@/services/apiClient';
 
 const ROLE_PREVIEWS: {
   role: UserRole;
@@ -41,6 +44,7 @@ export const AdministrationPage: React.FC = () => {
   const { t } = useTranslation();
   const {
     currentRole,
+    isDemoSession,
     setCurrentRole,
     scoringWeights,
     assignmentWeights,
@@ -56,6 +60,36 @@ export const AdministrationPage: React.FC = () => {
   } = usePharmaLead();
 
   const [tab, setTab] = useState<'weights' | 'users' | 'catalogue' | 'audit'>('weights');
+  const [platformUsers, setPlatformUsers] = useState<AuthUser[]>([]);
+  const [usersError, setUsersError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (tab !== 'users') return;
+    let active = true;
+    fetchUsersList()
+      .then((list) => {
+        if (active) {
+          setPlatformUsers(list);
+          setUsersError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) setUsersError(extractApiErrorMessage(err));
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab]);
+
+  const handleToggleUserActive = async (u: AuthUser) => {
+    try {
+      const updated = await setUserActivationApi(u.id, !u.is_active);
+      setPlatformUsers((prev) => prev.map((x) => (x.id === u.id ? updated : x)));
+      pushToast('User Status Updated', `${u.email} is now ${updated.is_active ? 'Active' : 'Inactive'}.`);
+    } catch (err) {
+      pushToast('Update Blocked', extractApiErrorMessage(err), 'error');
+    }
+  };
 
   // Editable Scoring & Assignment Weights
   const [sWeights, setSWeights] = useState(scoringWeights);
@@ -313,14 +347,74 @@ export const AdministrationPage: React.FC = () => {
                       </ul>
                     </div>
                     <button
+                      disabled={!isDemoSession && !active}
                       onClick={() => setCurrentRole(rp.role)}
-                      className={active ? 'btn-teal text-xs w-full' : 'btn-secondary text-xs w-full'}
+                      className={active ? 'btn-teal text-xs w-full' : 'btn-secondary text-xs w-full disabled:opacity-50'}
                     >
-                      {active ? tx('auto.8falyz') : tx('auto.178vtrr', { v0: rp.role })}
+                      {active ? tx('auto.8falyz') : isDemoSession ? tx('auto.178vtrr', { v0: rp.role }) : 'Sign in as Role'}
                     </button>
                   </div>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Backend IAM Platform Users Table */}
+          <div className="enterprise-card overflow-hidden">
+            <div className="p-4 border-b flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-teal-600" />
+                <h2 className="text-sm font-bold">Registered IAM Accounts (`/api/v1/users`)</h2>
+              </div>
+              {usersError && <span className="text-xs text-rose-600">{usersError}</span>}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800 text-[11px] uppercase text-slate-500 border-b">
+                  <tr>
+                    <th className="py-2.5 px-4">User</th>
+                    <th className="py-2.5 px-3">Role</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-4 text-right">Admin Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {platformUsers.map((u) => (
+                    <tr key={u.id}>
+                      <td className="py-2.5 px-4">
+                        <div className="font-semibold">{u.full_name}</div>
+                        <div className="text-[11px] text-slate-500">{u.email}</div>
+                      </td>
+                      <td className="py-2.5 px-3">{u.role}</td>
+                      <td className="py-2.5 px-3">
+                        <span className={u.is_active ? 'badge-success' : 'badge-danger'}>
+                          {u.is_active ? 'Active' : 'Deactivated'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        {currentRole === 'Administrator' ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleUserActive(u)}
+                            className="btn-secondary text-xs py-1 px-2.5"
+                          >
+                            {u.is_active ? 'Deactivate' : 'Activate'}
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Admin only</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {platformUsers.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="py-6 text-center text-slate-500">
+                        No IAM user records returned.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 

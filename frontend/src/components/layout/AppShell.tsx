@@ -105,6 +105,9 @@ function useDismiss(open: boolean, onClose: () => void) {
 
 export const AppShell: React.FC = () => {
   const {
+    authUser,
+    isDemoSession,
+    logout,
     currentRole,
     setCurrentRole,
     darkMode,
@@ -116,6 +119,10 @@ export const AppShell: React.FC = () => {
     tasks,
     flaggedDrafts,
     activities,
+    notifications,
+    unreadNotificationCount,
+    markNotificationRead,
+    markAllNotificationsRead,
   } = usePharmaLead();
 
   const { t, i18n } = useTranslation();
@@ -249,7 +256,10 @@ export const AppShell: React.FC = () => {
     allItems.find((i) => location.pathname === i.path) ||
     allItems.find((i) => location.pathname.startsWith(i.path + '/'));
   const activeGroup = navGroups.find((g) => activeItem && g.items.includes(activeItem));
-  const persona = rolePersonaMeta[currentRole];
+  const persona = {
+    name: authUser?.full_name || rolePersonaMeta[currentRole].name,
+    subtitle: authUser?.email || rolePersonaMeta[currentRole].subtitle,
+  };
 
   const badgeClass = (tone?: BadgeTone) =>
     cn(
@@ -361,9 +371,11 @@ export const AppShell: React.FC = () => {
                   </p>
                 ))}
               <ul className="space-y-0.5">
-                {group.items.map((item) => {
+                {group.items
+                  .filter((item) => item.roles.includes(currentRole))
+                  .map((item) => {
                   const Icon = item.icon;
-                  const roleScoped = item.roles.includes(currentRole);
+                  const roleScoped = true;
                   return (
                     <li key={item.path}>
                       <NavLink
@@ -581,23 +593,31 @@ export const AppShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            {/* Role selector (demo persona — authorization is enforced by the backend) */}
-            <label htmlFor="demo-role-switcher" className="sr-only">
-              {t('shell.role')}
-            </label>
-            <select
-              id="demo-role-switcher"
-              value={currentRole}
-              onChange={(e) => setCurrentRole(e.target.value as UserRole)}
-              className="hidden sm:block h-8 text-[12px] font-medium text-ink bg-surface border border-line hover:border-line-strong rounded-md pl-2.5 pr-7 max-w-[190px] truncate focus:outline-none focus:border-intel-500 cursor-pointer mr-1"
-              title={t('shell.roleTitle')}
-            >
-              {ROLES.map((role) => (
-                <option key={role} value={role}>
-                  {t(`roles.${role}`)}
-                </option>
-              ))}
-            </select>
+            {/* Role indicator / Demo role switcher */}
+            {isDemoSession ? (
+              <>
+                <label htmlFor="demo-role-switcher" className="sr-only">
+                  {t('shell.role')}
+                </label>
+                <select
+                  id="demo-role-switcher"
+                  value={currentRole}
+                  onChange={(e) => setCurrentRole(e.target.value as UserRole)}
+                  className="hidden sm:block h-8 text-[12px] font-medium text-ink bg-surface border border-line hover:border-line-strong rounded-md pl-2.5 pr-7 max-w-[190px] truncate focus:outline-none focus:border-intel-500 cursor-pointer mr-1"
+                  title={`${t('shell.roleTitle')} (Non-Production Demo Session)`}
+                >
+                  {ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {t(`roles.${role}`)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : (
+              <span className="hidden sm:inline-flex items-center h-7 px-2.5 mr-1 rounded-md text-[11.5px] font-medium bg-surface-subtle border border-line text-ink-secondary">
+                {t(`roles.${currentRole}`)}
+              </span>
+            )}
 
             {/* Notifications */}
             <div className="relative" ref={notifRef}>
@@ -605,19 +625,30 @@ export const AppShell: React.FC = () => {
                 type="button"
                 onClick={() => setOpenMenu((m) => (m === 'notif' ? null : 'notif'))}
                 className={iconButton}
-                aria-label={`${t('shell.notifications')}${attentionCount ? ` · ${t('shell.openItems', { count: attentionCount })}` : ''}`}
+                aria-label={`${t('shell.notifications')}${attentionCount + unreadNotificationCount ? ` · ${t('shell.openItems', { count: attentionCount + unreadNotificationCount })}` : ''}`}
                 aria-expanded={openMenu === 'notif'}
               >
                 <Bell className="w-4 h-4" />
-                {attentionCount > 0 && (
+                {(attentionCount > 0 || unreadNotificationCount > 0) && (
                   <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-intel-500 ring-2 ring-surface" />
                 )}
               </button>
               {openMenu === 'notif' && (
                 <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-2rem))] popover z-40 overflow-hidden">
-                  <div className="px-4 py-3 border-b border-line flex items-center justify-between">
+                  <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
                     <span className="card-title">{t('shell.needsAttention')}</span>
-                    <span className="text-meta text-ink-secondary">{t('shell.openItems', { count: attentionCount })}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-meta text-ink-secondary">{t('shell.openItems', { count: attentionCount })}</span>
+                      {unreadNotificationCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void markAllNotificationsRead()}
+                          className="text-[11px] font-medium text-intel-600 hover:underline"
+                        >
+                          Mark read ({unreadNotificationCount})
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-px bg-line border-b border-line">
                     {[
@@ -637,8 +668,33 @@ export const AppShell: React.FC = () => {
                       </button>
                     ))}
                   </div>
+                  {notifications.length > 0 && (
+                    <>
+                      <p className="eyebrow px-4 pt-3 pb-1">User Alerts</p>
+                      <ul className="max-h-36 overflow-y-auto border-b border-line pb-1">
+                        {notifications.slice(0, 5).map((nt) => (
+                          <li key={nt.id}>
+                            <button
+                              type="button"
+                              onClick={() => void markNotificationRead(nt.id)}
+                              className={cn(
+                                'w-full text-left px-4 py-2 hover:bg-surface-muted',
+                                !nt.is_read && 'bg-intel-50/40 dark:bg-intel-950/20'
+                              )}
+                            >
+                              <span className="flex items-center justify-between gap-2">
+                                <span className="text-[12px] font-medium text-ink truncate">{nt.title}</span>
+                                {!nt.is_read && <span className="w-1.5 h-1.5 rounded-full bg-intel-500 shrink-0" />}
+                              </span>
+                              <span className="block text-meta text-ink-secondary truncate">{nt.message}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                   <p className="eyebrow px-4 pt-3 pb-1">{t('shell.recentActivity')}</p>
-                  <ul className="max-h-64 overflow-y-auto pb-1.5">
+                  <ul className="max-h-48 overflow-y-auto pb-1.5">
                     {activities.slice(0, 5).map((act) => (
                       <li key={act.id}>
                         <button
@@ -654,6 +710,9 @@ export const AppShell: React.FC = () => {
                         </button>
                       </li>
                     ))}
+                    {activities.length === 0 && (
+                      <li className="px-4 py-2 text-meta text-ink-tertiary">No recent activity logged.</li>
+                    )}
                   </ul>
                 </div>
               )}
@@ -689,7 +748,11 @@ export const AppShell: React.FC = () => {
                   <div>
                     <p className="card-title">{t('shell.guidedDemo')}</p>
                     <p className="text-label font-normal text-ink-secondary mt-1 leading-relaxed">{t('shell.guidedDemoBody')}</p>
-                    <button type="button" onClick={() => navigate('/leads/LEAD-1001')} className="btn-teal w-full mt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => navigate(leads[0] ? `/leads/${leads[0].id}` : '/leads')}
+                      className="btn-teal w-full mt-2.5"
+                    >
                       {t('shell.openLead')}
                     </button>
                   </div>
@@ -757,8 +820,15 @@ export const AppShell: React.FC = () => {
                   <button type="button" onClick={() => { closeMenu(); resetDemoState(); }} className="menu-item">
                     <RotateCcw className="w-3.5 h-3.5" /> {t('shell.resetDemo')}
                   </button>
-                  <button type="button" onClick={() => navigate('/')} className="menu-item">
-                    <LogOut className="w-3.5 h-3.5" /> {t('shell.exitWebsite')}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMenu();
+                      void logout().then(() => navigate('/'));
+                    }}
+                    className="menu-item text-rose-600 dark:text-rose-400"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Sign Out
                   </button>
                 </div>
               )}

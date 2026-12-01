@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -21,7 +21,13 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
-import { computeFunnelMetrics, computeOpportunityRiskIntelligence } from '@/services/analyticsService';
+import {
+  computeFunnelMetrics,
+  computeOpportunityRiskIntelligence,
+  fetchAnalyticsOverviewApi,
+  fetchOpportunityRiskIntelligenceApi,
+} from '@/services/analyticsService';
+import { AnalyticsOverviewResult, OpportunityIntelligenceResult } from '@/types/api';
 import { PriorityBadge, ScorePill } from '@/components/status/Badges';
 import {
   Card,
@@ -70,7 +76,10 @@ export const ExecutiveOverviewPage: React.FC = () => {
   const { t } = useTranslation();
   const ts = (group: string, v: string) => t(`status.${group}.${v}`, { defaultValue: v });
   const {
+    authUser,
     currentRole,
+    loadingLive,
+    liveQueryError,
     leads,
     opportunities,
     tasks,
@@ -83,12 +92,38 @@ export const ExecutiveOverviewPage: React.FC = () => {
 
   const [areaFilter, setAreaFilter] = useState<(typeof AREAS)[number]>('All');
   const [priorityTab, setPriorityTab] = useState<'top' | 'pending' | 'stalled'>('top');
+  const [backendOverview, setBackendOverview] = useState<AnalyticsOverviewResult | null>(null);
+  const [backendRiskIntel, setBackendRiskIntel] = useState<OpportunityIntelligenceResult | null>(null);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
 
-  /* ---------- Role + therapeutic scoping (unchanged business rules) ---------- */
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      fetchAnalyticsOverviewApi(),
+      fetchOpportunityRiskIntelligenceApi(),
+    ]).then(([ovRes, riskRes]) => {
+      if (!active) return;
+      if (ovRes.status === 'fulfilled') {
+        setBackendOverview(ovRes.value);
+        setOverviewError(null);
+      } else {
+        setOverviewError('Unable to load backend analytics overview.');
+      }
+      if (riskRes.status === 'fulfilled') {
+        setBackendRiskIntel(riskRes.value);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [leads.length, opportunities.length]);
+
+  /* ---------- Role + therapeutic scoping ---------- */
+  const myRepId = authUser?.representative_id || null;
   const scopedLeads = useMemo(() => {
     let base = leads;
-    if (currentRole === 'Sales Representative') {
-      base = leads.filter((l) => l.assignedRepId === 'REP-01' || (!l.assignedRepId && l.city === 'Bengaluru'));
+    if (currentRole === 'Sales Representative' && myRepId) {
+      base = leads.filter((l) => l.assignedRepId === myRepId);
     } else if (currentRole === 'Business Development Manager') {
       base = leads.filter(
         (l) =>
@@ -99,7 +134,7 @@ export const ExecutiveOverviewPage: React.FC = () => {
     }
     if (areaFilter !== 'All') base = base.filter((l) => l.therapeuticArea === areaFilter);
     return base;
-  }, [leads, currentRole, areaFilter]);
+  }, [leads, currentRole, myRepId, areaFilter]);
 
   const scopedLeadIds = useMemo(() => new Set(scopedLeads.map((l) => l.id)), [scopedLeads]);
 
@@ -107,11 +142,13 @@ export const ExecutiveOverviewPage: React.FC = () => {
     () =>
       opportunities.filter((o) => {
         if (areaFilter !== 'All' && o.therapeuticArea !== areaFilter) return false;
-        if (currentRole === 'Sales Representative') return o.assignedRepId === 'REP-01' || scopedLeadIds.has(o.leadId);
+        if (currentRole === 'Sales Representative' && myRepId) {
+          return o.assignedRepId === myRepId || scopedLeadIds.has(o.leadId);
+        }
         if (currentRole === 'Business Development Manager') return scopedLeadIds.has(o.leadId);
         return true;
       }),
-    [opportunities, currentRole, areaFilter, scopedLeadIds]
+    [opportunities, currentRole, myRepId, areaFilter, scopedLeadIds]
   );
 
   const scopedTasks = useMemo(
@@ -119,15 +156,23 @@ export const ExecutiveOverviewPage: React.FC = () => {
     [tasks, scopedLeadIds, scopedOpportunities]
   );
 
-  /* ---------- KPIs ---------- */
-  const totalLeads = scopedLeads.length;
-  const qualifiedLeads = scopedLeads.filter(
-    (l) => l.qualificationScore >= QUALIFIED_THRESHOLD && l.status !== 'Duplicate Review'
-  ).length;
-  const hotLeads = scopedLeads.filter((l) => l.priority === 'Hot').length;
+  /* ---------- KPIs (backed by /analytics/overview when viewing All unfiltered) ---------- */
+  const useBackendTotals =
+    Boolean(backendOverview) &&
+    areaFilter === 'All' &&
+    (currentRole === 'Administrator' || currentRole === 'Sales Manager');
+  const totalLeads = useBackendTotals ? backendOverview!.total_leads : scopedLeads.length;
+  const qualifiedLeads = useBackendTotals
+    ? backendOverview!.qualified_leads
+    : scopedLeads.filter((l) => l.qualificationScore >= QUALIFIED_THRESHOLD && l.status !== 'Duplicate Review').length;
+  const hotLeads = useBackendTotals
+    ? backendOverview!.high_priority_leads
+    : scopedLeads.filter((l) => l.priority === 'Hot').length;
   const pendingAssignment = scopedLeads.filter((l) => !l.assignedRepId && l.status === 'Qualified');
   const activeOpps = scopedOpportunities.filter((o) => o.stage !== 'Won' && o.stage !== 'Lost');
-  const pipelineLakhs = activeOpps.reduce((s, o) => s + o.estimatedValueLakhs, 0);
+  const pipelineLakhs = useBackendTotals
+    ? backendOverview!.pipeline_value_lakhs
+    : activeOpps.reduce((s, o) => s + o.estimatedValueLakhs, 0);
   const wonLakhs = scopedOpportunities.filter((o) => o.stage === 'Won').reduce((s, o) => s + o.estimatedValueLakhs, 0);
   const stalled = activeOpps.filter((o) => o.daysInStage >= STALL_DAYS);
   const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
@@ -277,6 +322,21 @@ export const ExecutiveOverviewPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {(liveQueryError || overviewError) && (
+        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          {liveQueryError || overviewError}
+        </div>
+      )}
+      {loadingLive && leads.length === 0 && (
+        <div className="enterprise-card p-6 text-xs text-ink-secondary">
+          Synchronizing live CRM metrics, funnel statistics, and opportunity intelligence from FastAPI...
+        </div>
+      )}
+      {backendRiskIntel?.methodology_notice && (
+        <p className="text-[11px] text-ink-tertiary">
+          Backend Intelligence: {backendRiskIntel.engine_mode} — {backendRiskIntel.overdue_task_count} overdue task(s) monitored.
+        </p>
+      )}
       <PageHeader
         eyebrow={t('nav.overview')}
         title={t('overview.title')}

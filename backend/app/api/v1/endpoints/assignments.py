@@ -15,17 +15,25 @@ from app.db.session import get_db
 from app.models.crm import Lead
 from app.models.iam import User
 from app.models.workflow import Assignment
+
 from app.schemas.workflow import (
+    AssignmentConflictAuditResponse,
     AssignmentCreateRequest,
     AssignmentDecisionRequest,
+    AssignmentOptimizeRequest,
+    AssignmentOptimizeResponse,
     AssignmentReassignRequest,
     AssignmentRecommendRequest,
+    AssignmentRecommendationResponse,
     AssignmentUpdateRequest,
 )
+from app.services.assignment_adapter import check_lead_completeness_and_quarantine
 from app.services.assignment_service import (
     approve_assignment_record,
     create_assignment_record,
     evaluate_candidates_for_lead,
+    get_assignment_conflicts_and_fairness,
+    run_batch_assignment_optimization,
 )
 from app.services.audit_service import record_audit_event
 from app.utils.responses import api_response
@@ -48,16 +56,101 @@ def recommend_assignments(
     if not lead:
         raise AppException("Lead not found.", status_code=404, code="LEAD_NOT_FOUND")
 
-    candidates = evaluate_candidates_for_lead(db, lead)
+    weights_dict = payload.weights.model_dump() if payload.weights else None
+    incomplete_reasons = check_lead_completeness_and_quarantine(lead)
+    candidates = evaluate_candidates_for_lead(
+        db,
+        lead,
+        weights=weights_dict,
+        strict_territory=payload.strict_territory,
+        require_product_match=payload.require_product_match,
+    )
     top = next((c for c in candidates if c["eligible"]), None)
+    infeasible = top is None
+    if incomplete_reasons:
+        infeasibility_reason = "; ".join(incomplete_reasons)
+    elif infeasible:
+        infeasibility_reason = (
+            "No eligible sales representative satisfies territory, capacity, "
+            "availability, and product/customer constraints."
+        )
+    else:
+        infeasibility_reason = None
+
+    strategy = (
+        candidates[0].get("source_service", "assignment_analytics.assignment.assignment_engine")
+        if candidates
+        else "assignment_analytics.assignment.assignment_engine"
+    )
+    evaluated_at = datetime.now(timezone.utc)
+    AssignmentRecommendationResponse.model_validate(
+        {
+            "lead_id": lead.id,
+            "recommended_representative": top,
+            "ranked_candidates": candidates,
+            "optimization_strategy": strategy,
+            "evaluated_at": evaluated_at,
+            "infeasible": infeasible,
+            "infeasibility_reason": infeasibility_reason,
+            "incomplete_reasons": incomplete_reasons,
+        }
+    )
     return api_response(
         {
             "lead_id": lead.id,
             "recommended_representative": top,
             "ranked_candidates": candidates,
+            "optimization_strategy": strategy,
+            "evaluated_at": evaluated_at.isoformat(),
+            "infeasible": infeasible,
+            "infeasibility_reason": infeasibility_reason,
+            "incomplete_reasons": incomplete_reasons,
         },
-        message="Assignment recommendations generated.",
+        message=(
+            "No eligible assignment recommendation found (infeasible)."
+            if infeasible
+            else "Assignment recommendations generated."
+        ),
     )
+
+
+@router.post("/optimize")
+def optimize_assignments(
+    payload: AssignmentOptimizeRequest,
+    request: Request,
+    current_user: User = Depends(require_roles([ROLE_ADMIN, ROLE_SALES_MANAGER, ROLE_BD_MANAGER])),
+    db: Session = Depends(get_db),
+):
+    weights_dict = payload.weights.model_dump() if payload.weights else None
+    result = run_batch_assignment_optimization(
+        db=db,
+        actor=current_user,
+        lead_ids=payload.lead_ids,
+        weights=weights_dict,
+        prioritize_high_priority=payload.prioritize_high_priority,
+        strict_territory=payload.strict_territory,
+        require_product_match=payload.require_product_match,
+        force_fallback=payload.force_fallback,
+        persist_recommendations=payload.persist_recommendations,
+        auto_approve=payload.auto_approve,
+        correlation_id=getattr(request.state, "request_id", None),
+    )
+    db.commit()
+    AssignmentOptimizeResponse.model_validate(result)
+    return api_response(
+        result,
+        message=f"Batch assignment optimization finished ({result['optimization_status']}).",
+    )
+
+
+@router.get("/conflicts")
+def list_assignment_conflicts_and_fairness(
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = get_assignment_conflicts_and_fairness(db)
+    AssignmentConflictAuditResponse.model_validate(result)
+    return api_response(result, message="Assignment conflict & fairness audit completed.")
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

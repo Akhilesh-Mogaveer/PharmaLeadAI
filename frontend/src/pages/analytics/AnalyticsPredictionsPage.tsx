@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bar,
@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, Gauge, Kanban, PieChart, Timer, UserCheck, Wallet } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Gauge, Kanban, Loader2, PieChart, RefreshCw, Sparkles, Timer, UserCheck, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import { intlLocale } from '@/i18n';
@@ -19,7 +19,21 @@ import {
   computeOpportunityRiskIntelligence,
   computeRepWorkloadData,
   computeSourceAttribution,
+  fetchAnalyticsOverviewApi,
+  fetchMonitoringHealthApi,
+  fetchMonitoringPerformanceApi,
+  fetchOpportunityRiskIntelligenceApi,
+  rankCommercialLeadsApi,
+  runMonitoringDriftApi,
 } from '@/services/analyticsService';
+import {
+  AnalyticsOverviewResult,
+  DriftReportResult,
+  LeadRankingResult,
+  MonitoringPerformanceResult,
+  OpportunityIntelligenceResult,
+} from '@/types/api';
+import { extractApiErrorMessage } from '@/services/apiClient';
 import {
   Card,
   CardHeader,
@@ -50,8 +64,66 @@ export const AnalyticsPredictionsPage: React.FC = () => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const ts = (group: string, v: string) => t(`status.${group}.${v}`, { defaultValue: v });
-  const { leads, opportunities, representatives, territories, tasks, assignmentLogs } = usePharmaLead();
+  const { leads, opportunities, representatives, territories, tasks, assignmentLogs, pushToast } = usePharmaLead();
   const [acqMode, setAcqMode] = useState<'daily' | 'cumulative'>('cumulative');
+
+  const [backendOverview, setBackendOverview] = useState<AnalyticsOverviewResult | null>(null);
+  const [backendRiskIntel, setBackendRiskIntel] = useState<OpportunityIntelligenceResult | null>(null);
+  const [mlRanking, setMlRanking] = useState<LeadRankingResult | null>(null);
+  const [rankingLoading, setRankingLoading] = useState(false);
+  const [healthReport, setHealthReport] = useState<any | null>(null);
+  const [perfReport, setPerfReport] = useState<MonitoringPerformanceResult | null>(null);
+  const [driftReport, setDriftReport] = useState<DriftReportResult | null>(null);
+  const [driftLoading, setDriftLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      fetchAnalyticsOverviewApi(),
+      fetchOpportunityRiskIntelligenceApi(),
+      fetchMonitoringHealthApi(),
+      fetchMonitoringPerformanceApi(),
+      rankCommercialLeadsApi(25),
+    ]).then(([ov, rsk, hlt, prf, rnk]) => {
+      if (!active) return;
+      if (ov.status === 'fulfilled') setBackendOverview(ov.value);
+      else setAnalyticsError(extractApiErrorMessage(ov.reason));
+      if (rsk.status === 'fulfilled') setBackendRiskIntel(rsk.value);
+      if (hlt.status === 'fulfilled') setHealthReport(hlt.value);
+      if (prf.status === 'fulfilled') setPerfReport(prf.value);
+      if (rnk.status === 'fulfilled') setMlRanking(rnk.value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [leads.length]);
+
+  const handleRunRanking = async () => {
+    setRankingLoading(true);
+    try {
+      const rnk = await rankCommercialLeadsApi(50);
+      setMlRanking(rnk);
+      pushToast('ML Lead Ranking Refreshed', `Evaluated ${rnk.ranked_leads?.length ?? 0} leads.`);
+    } catch (err) {
+      pushToast('Ranking Failed', extractApiErrorMessage(err), 'error');
+    } finally {
+      setRankingLoading(false);
+    }
+  };
+
+  const handleRunDrift = async () => {
+    setDriftLoading(true);
+    try {
+      const dr = await runMonitoringDriftApi(50);
+      setDriftReport(dr);
+      pushToast('Drift Check Complete', dr.drift_detected ? 'Drift alerts detected.' : 'No covariate drift detected.');
+    } catch (err) {
+      pushToast('Drift Check Failed', extractApiErrorMessage(err), 'error');
+    } finally {
+      setDriftLoading(false);
+    }
+  };
 
   /* ---------- Headline metrics ---------- */
   const open = opportunities.filter((o) => o.stage !== 'Won' && o.stage !== 'Lost');
@@ -416,8 +488,150 @@ export const AnalyticsPredictionsPage: React.FC = () => {
           </div>
         )}
         <p className="px-5 py-3 border-t border-line text-meta text-ink-secondary">
-          {t('analytics.risk.footnote')}
+          {backendRiskIntel?.methodology_notice || t('analytics.risk.footnote')}
         </p>
+      </Card>
+
+      {analyticsError && (
+        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          {analyticsError}
+        </div>
+      )}
+
+      {/* Phase 6: Calibrated ML Lead Ranking & Expected Commercial Return */}
+      <Card className="overflow-hidden">
+        <CardHeader
+          icon={Sparkles}
+          title="Phase 6 — ML Conversion Ranking & Commercial Prioritization"
+          description={
+            <>
+              Authoritative backend ranking from <span className="font-mono">/api/v1/predictions/lead-ranking</span>
+              {mlRanking?.model_version ? ` (${mlRanking.model_version})` : ''}.
+              {mlRanking?.is_fallback && (
+                <span className="ml-2 badge-warning">Fallback: {mlRanking.fallback_reason || 'Heuristic'}</span>
+              )}
+              {backendOverview && (
+                <span className="ml-2 text-ink-tertiary">
+                  · Overview: {backendOverview.total_leads} leads, {backendOverview.lead_to_opportunity_rate_pct}% conv.
+                </span>
+              )}
+            </>
+          }
+          action={
+            <button
+              type="button"
+              disabled={rankingLoading}
+              onClick={handleRunRanking}
+              className="btn-secondary text-xs py-1.5"
+            >
+              {rankingLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              Refresh Ranking
+            </button>
+          }
+        />
+        {!mlRanking || mlRanking.ranked_leads.length === 0 ? (
+          <EmptyState compact title="No ranked leads returned yet. Create or seed leads to run ML prioritization." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table min-w-[680px]">
+              <thead>
+                <tr>
+                  <th scope="col" className="pl-5">Rank</th>
+                  <th scope="col">Account / Lead</th>
+                  <th scope="col" className="text-right">90d Conv. Prob</th>
+                  <th scope="col">Tier</th>
+                  <th scope="col" className="text-right">Expected Potential</th>
+                  <th scope="col" className="pr-5">Recommended Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mlRanking.ranked_leads.slice(0, 12).map((item) => (
+                  <tr
+                    key={item.lead_id}
+                    className="cursor-pointer"
+                    onClick={() => navigate(`/leads/${item.lead_id}`)}
+                  >
+                    <td className="pl-5 font-mono font-semibold">#{item.rank}</td>
+                    <td>
+                      <p className="font-medium text-ink">{item.organization_name || item.lead_id}</p>
+                      <p className="text-meta text-ink-secondary font-mono">{item.lead_code || item.lead_id}</p>
+                    </td>
+                    <td className="text-right font-mono font-semibold text-teal-700 dark:text-teal-400">
+                      {Math.round(Number(item.conversion_probability || 0) * 100)}%
+                    </td>
+                    <td>
+                      <span className="badge-teal">{item.tier || 'Evaluated'}</span>
+                    </td>
+                    <td className="text-right font-mono">
+                      {item.expected_value_lakhs !== undefined ? formatINR(Number(item.expected_value_lakhs)) : '—'}
+                    </td>
+                    <td className="pr-5 text-meta text-ink-secondary max-w-[260px]">
+                      {item.recommended_action || 'Review account details'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {/* Phase 7: AI Model Monitoring, Artifact Readiness & Drift Detection */}
+      <Card>
+        <CardHeader
+          icon={Activity}
+          title="Phase 7 — AI Model Monitoring, Artifact Health & Covariate Drift"
+          description="Live telemetry from /api/v1/monitoring/health, /performance, and /drift."
+          action={
+            <button
+              type="button"
+              disabled={driftLoading}
+              onClick={handleRunDrift}
+              className="btn-secondary text-xs py-1.5"
+            >
+              {driftLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
+              Run Drift Check
+            </button>
+          }
+        />
+        <div className="px-5 pb-5 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="p-3.5 rounded-lg border border-line bg-surface-subtle space-y-1">
+            <p className="eyebrow">AI Subsystem Readiness</p>
+            <p className="text-sm font-semibold text-ink flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-teal-600" />
+              Status: {healthReport?.status || 'Checking...'}
+            </p>
+            <p className="text-meta text-ink-secondary">
+              Artifacts: {healthReport?.artifacts?.valid ? 'Verified (.joblib valid)' : 'Inspection pending'} · Version {healthReport?.artifacts?.model_version || 'v1.0.0'}
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg border border-line bg-surface-subtle space-y-1">
+            <p className="eyebrow">Prediction Feedback Ledger</p>
+            <p className="text-sm font-semibold text-ink">
+              {perfReport?.verified_feedback_count ?? 0} Verified · {perfReport?.subjective_feedback_count ?? 0} Subjective
+            </p>
+            <p className="text-meta text-ink-secondary">
+              Ground-truth outcomes segregated from subjective rep notes ({perfReport?.model_name || 'conversion_model'}).
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg border border-line bg-surface-subtle space-y-1">
+            <p className="eyebrow">Covariate & Prediction Drift</p>
+            {driftReport ? (
+              <>
+                <p className="text-sm font-semibold text-ink">
+                  {driftReport.drift_detected ? `Drift Alert (${driftReport.overall_drift_severity || 'Moderate'})` : 'No Significant Drift'}
+                </p>
+                <p className="text-meta text-ink-secondary">
+                  Evaluated {driftReport.sample_size ?? leads.length} active CRM leads.
+                </p>
+              </>
+            ) : (
+              <p className="text-meta text-ink-secondary">Click “Run Drift Check” to evaluate active CRM features against training baseline.</p>
+            )}
+          </div>
+        </div>
       </Card>
     </div>
   );

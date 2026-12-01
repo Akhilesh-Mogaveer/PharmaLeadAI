@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -13,10 +13,22 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  Loader2,
+  Cpu,
+  Scale,
 } from 'lucide-react';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
-import { evaluateRepCandidatesForLead } from '@/services/assignmentService';
+import {
+  evaluateRepCandidatesForLead,
+  fetchAssignmentConflictsApi,
+  fetchAssignmentRecommendationsFromBackend,
+  optimizeBatchAssignmentsApi,
+} from '@/services/assignmentService';
 import { PriorityBadge, ScorePill } from '@/components/status/Badges';
+import { EmptyState } from '@/components/ui/primitives';
+import { extractApiErrorMessage } from '@/services/apiClient';
+import { RepCandidateEvaluation } from '@/types';
+import { AssignmentConflictAuditResult, AssignmentOptimizeResult } from '@/types/api';
 import { formatINR } from '@/utils/formatters';
 
 export const AssignmentCenterPage: React.FC = () => {
@@ -26,40 +38,172 @@ export const AssignmentCenterPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const {
+    currentRole,
     leads,
     representatives,
     assignmentWeights,
     assignmentLogs,
+    assignments,
     assignLeadToRep,
+    approvePendingAssignment,
+    rejectPendingAssignment,
     escalateAssignmentToQueue,
+    refreshWorkspaceData,
     pushToast,
+    loadingLive,
   } = usePharmaLead();
 
   const unassignedLeads = leads.filter((l) => !l.assignedRepId && l.status !== 'Duplicate Review');
-  const initialId = searchParams.get('leadId') || unassignedLeads[0]?.id || 'LEAD-1001';
+  const initialId = searchParams.get('leadId') || unassignedLeads[0]?.id || leads[0]?.id || '';
   const [selectedLeadId, setSelectedLeadId] = useState(initialId);
   const [showAssignedDemo, setShowAssignedDemo] = useState(Boolean(searchParams.get('leadId')));
   const [weightsOpen, setWeightsOpen] = useState(false);
 
   const [overrideModalOpen, setOverrideModalOpen] = useState(false);
-  const [overrideRepId, setOverrideRepId] = useState('REP-01');
-  // Empty by default: an override must carry the reviewer's own justification for the audit log.
+  const [overrideRepId, setOverrideRepId] = useState(representatives[0]?.id || '');
   const [overrideReason, setOverrideReason] = useState('');
+
+  // Live Backend Canonical Recommendation, Optimization & Conflict State
+  const [liveCandidates, setLiveCandidates] = useState<RepCandidateEvaluation[] | null>(null);
+  const [recLoading, setRecLoading] = useState(false);
+  const [infeasibleInfo, setInfeasibleInfo] = useState<{ infeasible: boolean; reason?: string | null; incomplete?: string[] }>({ infeasible: false });
+  const [strategyLabel, setStrategyLabel] = useState<string>('assignment_analytics.assignment.assignment_engine');
+  const [batchOptimizing, setBatchOptimizing] = useState(false);
+  const [batchResult, setBatchResult] = useState<AssignmentOptimizeResult | null>(null);
+  const [conflictAudit, setConflictAudit] = useState<AssignmentConflictAuditResult | null>(null);
+
+  useEffect(() => {
+    if (!selectedLeadId && leads.length > 0) {
+      setSelectedLeadId(unassignedLeads[0]?.id || leads[0].id);
+    }
+  }, [selectedLeadId, leads.length]);
+
+  useEffect(() => {
+    if (!overrideRepId && representatives.length > 0) {
+      setOverrideRepId(representatives[0].id);
+    }
+  }, [overrideRepId, representatives.length]);
 
   const queueList = useMemo(() => {
     const active = leads.filter((l) => l.status !== 'Duplicate Review');
     const sorted = [...active].sort((a, b) => Number(Boolean(a.assignedRepId)) - Number(Boolean(b.assignedRepId)));
-    return showAssignedDemo ? sorted.slice(0, 3) : (unassignedLeads.length >= 3 ? unassignedLeads.slice(0, 3) : sorted.slice(0, 3));
+    return showAssignedDemo ? sorted.slice(0, 8) : (unassignedLeads.length > 0 ? unassignedLeads.slice(0, 8) : sorted.slice(0, 8));
   }, [leads, unassignedLeads, showAssignedDemo]);
 
-  const selectedLead = leads.find((l) => l.id === selectedLeadId) || queueList[0] || leads[0];
+  const selectedLead = leads.find((l) => l.id === selectedLeadId || l.leadCode === selectedLeadId) || queueList[0] || leads[0];
 
-  const rankedCandidates = useMemo(
-    () => evaluateRepCandidatesForLead(selectedLead, representatives, assignmentWeights).slice(0, 3),
-    [selectedLead, representatives, assignmentWeights]
-  );
+  useEffect(() => {
+    if (!selectedLead) return;
+    let active = true;
+    setRecLoading(true);
+    fetchAssignmentRecommendationsFromBackend(selectedLead.id)
+      .then((res) => {
+        if (!active || !res) return;
+        const mapped: RepCandidateEvaluation[] = (res.ranked_candidates || []).map((c) => ({
+          repId: c.representative_id,
+          repName: c.full_name,
+          city: c.city,
+          territory: c.territory,
+          specialty: (c.specialty || 'Oncology') as any,
+          eligible: c.eligible,
+          totalMatchScore: c.total_match_score ?? c.match_score,
+          conversionRatePct: Number(c.conversion_rate_pct ?? 0),
+          whyThisRepresentative: {
+            territoryMatch: c.why_this_representative?.territory_match || c.territory,
+            therapeuticExpertise: c.why_this_representative?.therapeutic_expertise || '',
+            segmentExpertise: c.why_this_representative?.segment_expertise || '',
+            productExpertise: c.why_this_representative?.product_expertise || '',
+            availableCapacity: c.why_this_representative?.available_capacity || `${c.spare_capacity} open`,
+            relationshipHistory: c.why_this_representative?.relationship_history || '',
+          },
+          breakdown: {
+            therapeuticSpecialization: Number(c.score_breakdown?.product_specialization ?? 0),
+            customerSegmentExpertise: Number(c.score_breakdown?.customer_expertise ?? 0),
+            spareCapacity: Number(c.score_breakdown?.capacity ?? 0),
+            previousRelationship: Number(c.score_breakdown?.previous_relationship ?? 0),
+            recentPerformance: Number(c.score_breakdown?.performance ?? 0),
+          },
+          matchReasons: c.match_reasons || [],
+          constraintFailures: c.constraint_failures || [],
+          currentLoad: c.active_lead_count,
+          maxCapacity: c.max_capacity,
+        }));
+        setLiveCandidates(mapped);
+        setInfeasibleInfo({
+          infeasible: Boolean(res.infeasible),
+          reason: res.infeasibility_reason,
+          incomplete: res.incomplete_reasons,
+        });
+        if (res.optimization_strategy) setStrategyLabel(res.optimization_strategy);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLiveCandidates(null);
+      })
+      .finally(() => {
+        if (active) setRecLoading(false);
+      });
 
-  const topRecommended = rankedCandidates[0];
+    fetchAssignmentConflictsApi()
+      .then((aud) => {
+        if (active) setConflictAudit(aud);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [selectedLead?.id, assignments.length]);
+
+  const rankedCandidates = useMemo(() => {
+    if (!selectedLead) return [];
+    if (liveCandidates) return liveCandidates.slice(0, 5);
+    return evaluateRepCandidatesForLead(selectedLead, representatives, assignmentWeights).slice(0, 5);
+  }, [liveCandidates, selectedLead, representatives, assignmentWeights]);
+
+  const topRecommended = rankedCandidates.find((c) => c.eligible) || rankedCandidates[0];
+  const pendingApprovals = assignments.filter((a) => a.assignment_status === 'Pending Approval');
+  const canApprove = currentRole !== 'Sales Representative';
+
+  const handleBatchOptimize = async () => {
+    setBatchOptimizing(true);
+    try {
+      const targetIds = unassignedLeads.map((l) => l.id);
+      const res = await optimizeBatchAssignmentsApi({
+        lead_ids: targetIds.length > 0 ? targetIds : undefined,
+        persist_recommendations: true,
+        auto_approve: false,
+      });
+      setBatchResult(res);
+      pushToast(
+        `Batch Optimization: ${res.optimization_status}`,
+        `${res.assigned_count} recommendation(s) queued (${res.solver_used}).`
+      );
+      await refreshWorkspaceData();
+    } catch (err) {
+      pushToast('Batch Optimization Failed', extractApiErrorMessage(err), 'error');
+    } finally {
+      setBatchOptimizing(false);
+    }
+  };
+
+  if (!selectedLead) {
+    return (
+      <div className="py-12">
+        <EmptyState
+          title={loadingLive ? 'Loading Assignment Center...' : 'No Leads Available for Assignment'}
+          description="Create or capture leads first to generate canonical representative recommendations."
+          action={
+            !loadingLive ? (
+              <button type="button" onClick={() => navigate('/capture')} className="btn-teal text-xs">
+                Capture Lead
+              </button>
+            ) : undefined
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -71,10 +215,21 @@ export const AssignmentCenterPage: React.FC = () => {
           <p className="page-subtitle">{t('pages.assignment.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {canApprove && (
+            <button
+              type="button"
+              disabled={batchOptimizing}
+              onClick={handleBatchOptimize}
+              className="btn-teal text-xs py-1.5"
+            >
+              {batchOptimizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Cpu className="w-3.5 h-3.5" />}
+              Run Batch Optimizer
+            </button>
+          )}
           <button
             onClick={() => {
               setShowAssignedDemo((v) => !v);
-              if (!showAssignedDemo) setSelectedLeadId('LEAD-1001');
+              if (!showAssignedDemo && leads[0]) setSelectedLeadId(leads[0].id);
             }}
             className="btn-secondary text-xs py-1.5"
           >
@@ -188,6 +343,21 @@ export const AssignmentCenterPage: React.FC = () => {
                 {t('assign.openLead')} <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            {/* Infeasibility / Strategy Status Banner */}
+            {recLoading && (
+              <p className="text-xs text-ink-secondary flex items-center gap-1.5">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Evaluating canonical constraints via {strategyLabel}...
+              </p>
+            )}
+            {infeasibleInfo.infeasible && (
+              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs space-y-1">
+                <p className="font-semibold text-amber-900 dark:text-amber-200">
+                  Optimization Infeasible — No Eligible Representative
+                </p>
+                <p className="text-amber-800 dark:text-amber-300">{infeasibleInfo.reason}</p>
+              </div>
+            )}
 
             {/* Top Recommendation Banner */}
             {topRecommended && (
@@ -358,6 +528,86 @@ export const AssignmentCenterPage: React.FC = () => {
               ))}
             </div>
           </div>
+
+          {/* Batch Optimization Result & Pending Manager Approvals Queue */}
+          {(batchResult || pendingApprovals.length > 0 || conflictAudit) && (
+            <div className="enterprise-card p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="card-title flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-teal-600" />
+                  Governance Queue, Batch Solver & Conflict Audit
+                </h3>
+                {conflictAudit && (
+                  <span className="text-xs font-mono text-ink-secondary">
+                    Jain Fairness: {conflictAudit.fairness_metrics?.jain_fairness_index?.toFixed(2) ?? '—'} · Conflicts: {conflictAudit.total_conflicts}
+                  </span>
+                )}
+              </div>
+
+              {batchResult && (
+                <div className="p-3.5 rounded-lg bg-surface-subtle border border-line text-xs space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-ink">
+                      Batch Solver: {batchResult.optimization_status} ({batchResult.assigned_count} recommended, {batchResult.unassigned_count} unassigned)
+                    </span>
+                    <span className="badge-teal font-mono">{batchResult.solver_used}</span>
+                  </div>
+                  {batchResult.is_fallback && batchResult.fallback_reason && (
+                    <p className="text-amber-700 dark:text-amber-300">{batchResult.fallback_reason}</p>
+                  )}
+                  {batchResult.unassigned.length > 0 && (
+                    <p className="text-ink-secondary">
+                      Unassigned reasons: {batchResult.unassigned.map((u) => `${u.lead_code || u.lead_id}: ${u.reason}`).join(' | ')}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {pendingApprovals.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                    Pending Manager Approvals ({pendingApprovals.length})
+                  </p>
+                  <div className="divide-y divide-line border border-line rounded-lg overflow-hidden">
+                    {pendingApprovals.map((pa) => {
+                      const ld = leads.find((l) => l.id === pa.lead_id);
+                      const rp = representatives.find((r) => r.id === pa.representative_id);
+                      return (
+                        <div key={pa.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-surface">
+                          <div>
+                            <p className="font-semibold text-ink">
+                              {ld?.organizationName || pa.lead_id} → {rp?.name || pa.representative_id}
+                            </p>
+                            <p className="text-ink-secondary font-mono">
+                              Score: {pa.match_score}/100 · Status: {pa.assignment_status}
+                            </p>
+                          </div>
+                          {canApprove && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void approvePendingAssignment(pa.id, 'Approved via Assignment Center queue')}
+                                className="btn-teal text-xs py-1 px-2.5"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void rejectPendingAssignment(pa.id, 'Rejected via Assignment Center queue')}
+                                className="btn-secondary text-xs py-1 px-2.5 text-rose-600"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Assignment Audit Log */}
           <div className="enterprise-card p-5 space-y-3">

@@ -17,12 +17,18 @@ import {
 } from 'lucide-react';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import {
+  analyzeCustomerInquiryApi,
   CopilotEmailDraft,
   CopilotResponsePayload,
   generateGroundedEmailDraft,
+  generateSalesDossierApi,
+  queryGroundedCopilotApi,
   runGroundedCopilotQuery,
   scanDraftForComplianceIssues,
 } from '@/services/copilotService';
+import { EmptyState } from '@/components/ui/primitives';
+import { extractApiErrorMessage } from '@/services/apiClient';
+import { InquiryAnalysisResult, SalesDossierResult } from '@/types/api';
 import { ConsentBadge, PriorityBadge, ScorePill } from '@/components/status/Badges';
 import { SUPPORTED_LANGUAGES } from '@/i18n';
 
@@ -42,49 +48,151 @@ export const SalesCopilotPage: React.FC = () => {
     representatives,
     submitDraftToComplianceQueue,
     pushToast,
+    loadingLive,
   } = usePharmaLead();
 
-  const initialLeadId = searchParams.get('leadId') || 'LEAD-1001';
+  const initialLeadId = searchParams.get('leadId') || leads[0]?.id || '';
   const [contextLeadId, setContextLeadId] = useState(initialLeadId);
-  const selectedLead = leads.find((l) => l.id === contextLeadId) || leads[0];
+  const selectedLead = leads.find((l) => l.id === contextLeadId || l.leadCode === contextLeadId) || leads[0];
+
+  useEffect(() => {
+    if (!contextLeadId && leads.length > 0) {
+      setContextLeadId(leads[0].id);
+    }
+  }, [contextLeadId, leads.length]);
 
   const [input, setInput] = useState('');
   const [expandedEvidenceIds, setExpandedEvidenceIds] = useState<Record<string, boolean>>({});
-  const [responses, setResponses] = useState<CopilotResponsePayload[]>(() => [
-    runGroundedCopilotQuery(
-      t('copilot.suggested.brief'),
-      leads.find((l) => l.id === initialLeadId) || leads[0],
-      leads,
-      opportunities,
-      representatives
-    ),
-  ]);
+  const [queryBusy, setQueryBusy] = useState(false);
+  const [responses, setResponses] = useState<CopilotResponsePayload[]>([]);
+  const [inquiryText, setInquiryText] = useState('');
+  const [inquiryResult, setInquiryResult] = useState<InquiryAnalysisResult | null>(null);
+  const [inquiryBusy, setInquiryBusy] = useState(false);
+  const [dossierResult, setDossierResult] = useState<SalesDossierResult | null>(null);
+  const [dossierBusy, setDossierBusy] = useState(false);
 
   const [draft, setDraft] = useState<CopilotEmailDraft>(() =>
-    generateGroundedEmailDraft(leads.find((l) => l.id === initialLeadId) || leads[0])
+    selectedLead
+      ? generateGroundedEmailDraft(selectedLead)
+      : {
+          recipientName: '',
+          recipientEmail: '',
+          subject: '',
+          body: '',
+          consentCheck: 'Restricted - Action Gated',
+          complianceClean: false,
+          complianceNote: '',
+          supportingFacts: [],
+        }
   );
   const [draftApproved, setDraftApproved] = useState(false);
 
   useEffect(() => {
+    if (!selectedLead) return;
     setDraft(generateGroundedEmailDraft(selectedLead));
     setDraftApproved(false);
-  }, [selectedLead]);
+    setDossierResult(null);
+  }, [selectedLead?.id]);
 
-  const executePrompt = (promptText: string) => {
-    if (!promptText.trim()) return;
-    const res = runGroundedCopilotQuery(
-      promptText,
-      selectedLead,
-      leads,
-      opportunities,
-      representatives
+  if (!selectedLead) {
+    return (
+      <div className="py-12">
+        <EmptyState
+          title={loadingLive ? 'Loading AI Sales Copilot...' : 'No Lead Records Available'}
+          description="Create or import a lead to query grounded CRM intelligence, analyze inquiries, and draft compliant outreach."
+        />
+      </div>
     );
-    setResponses((prev) => [res, ...prev]);
-    if (res.emailDraft) {
-      setDraft(res.emailDraft);
-      setDraftApproved(false);
+  }
+
+  const executePrompt = async (promptText: string) => {
+    if (!promptText.trim()) return;
+    setQueryBusy(true);
+    try {
+      const apiRes = await queryGroundedCopilotApi({
+        query: promptText,
+        lead_id: selectedLead.id,
+      });
+      const payload: CopilotResponsePayload = {
+        id: `COP-${Date.now()}`,
+        workflowLabel: apiRes.workflow,
+        prompt: promptText,
+        narrative: apiRes.narrative,
+        cards: apiRes.cards || [],
+        referencedIds: apiRes.referenced_ids || [],
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        emailDraft: apiRes.email_draft
+          ? {
+              recipientName: apiRes.email_draft.recipient_name,
+              recipientEmail: apiRes.email_draft.recipient_email,
+              subject: apiRes.email_draft.subject,
+              body: apiRes.email_draft.body,
+              consentCheck: apiRes.email_draft.consent_verified ? 'Verified' : 'Restricted - Action Gated',
+              complianceClean: apiRes.email_draft.consent_verified,
+              complianceNote: apiRes.email_draft.compliance_note,
+              supportingFacts: apiRes.referenced_ids || [],
+            }
+          : undefined,
+      };
+      setResponses((prev) => [payload, ...prev]);
+      if (payload.emailDraft) {
+        setDraft(payload.emailDraft);
+        setDraftApproved(false);
+      }
+      setInput('');
+    } catch {
+      const res = runGroundedCopilotQuery(
+        promptText,
+        selectedLead,
+        leads,
+        opportunities,
+        representatives
+      );
+      setResponses((prev) => [res, ...prev]);
+      if (res.emailDraft) {
+        setDraft(res.emailDraft);
+        setDraftApproved(false);
+      }
+      setInput('');
+    } finally {
+      setQueryBusy(false);
     }
-    setInput('');
+  };
+
+  const handleAnalyzeInquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inquiryText.trim()) return;
+    setInquiryBusy(true);
+    try {
+      const res = await analyzeCustomerInquiryApi(inquiryText.trim(), selectedLead.id);
+      setInquiryResult(res);
+      pushToast('Inquiry Analyzed', `Intent: ${res.primary_intent || 'Evaluated'}`);
+    } catch (err) {
+      pushToast('Inquiry Analysis Failed', extractApiErrorMessage(err), 'error');
+    } finally {
+      setInquiryBusy(false);
+    }
+  };
+
+  const handleGenerateDossier = async () => {
+    setDossierBusy(true);
+    try {
+      const res = await generateSalesDossierApi(selectedLead.id);
+      setDossierResult(res);
+      if (res.email_draft) {
+        setDraft((prev) => ({
+          ...prev,
+          subject: res.email_draft!.subject || prev.subject,
+          body: res.email_draft!.body || prev.body,
+        }));
+        setDraftApproved(false);
+      }
+      pushToast('AI Sales Dossier Generated', `Source: ${res.source_service || 'Phase 5 NLP'}`);
+    } catch (err) {
+      pushToast('Dossier Generation Failed', extractApiErrorMessage(err), 'error');
+    } finally {
+      setDossierBusy(false);
+    }
   };
 
   const liveComplianceScan = scanDraftForComplianceIssues(draft.body, selectedLead.consentStatus);
@@ -165,8 +273,17 @@ export const SalesCopilotPage: React.FC = () => {
                 lang={i18n.resolvedLanguage}
                 className="input-field text-xs flex-1"
               />
-              <button type="submit" className="btn-ai text-xs shrink-0">
-                <Send className="w-3.5 h-3.5" /> {t('copilot.ask')}
+              <button type="submit" disabled={queryBusy} className="btn-ai text-xs shrink-0">
+                <Send className="w-3.5 h-3.5" /> {queryBusy ? 'Querying...' : t('copilot.ask')}
+              </button>
+              <button
+                type="button"
+                disabled={dossierBusy}
+                onClick={() => void handleGenerateDossier()}
+                className="btn-secondary text-xs shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-teal-600" />
+                {dossierBusy ? 'Building...' : 'Sales Dossier'}
               </button>
             </form>
 
@@ -188,6 +305,53 @@ export const SalesCopilotPage: React.FC = () => {
             {t('copilot.languageNote', { language: languageName })}
             {!isEnglish && <> {t('copilot.narrativeNote')}</>}
           </p>
+
+          {/* Phase 5: Live Unstructured Inquiry Intelligence & Sales Dossier */}
+          <div className="enterprise-card p-4 space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <p className="font-semibold text-ink">Phase 5 — Analyze Incoming Customer Inquiry (`/copilot/analyze-inquiry`)</p>
+              {inquiryResult?.source_service && (
+                <span className="font-mono text-[10px] text-ink-tertiary">{inquiryResult.source_service}</span>
+              )}
+            </div>
+            <form onSubmit={handleAnalyzeInquiry} className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={inquiryText}
+                onChange={(e) => setInquiryText(e.target.value)}
+                placeholder="Paste RFP text or physician email inquiry (e.g., Need OncoTrack NGS evaluation before Q2 committee)"
+                className="input-field text-xs flex-1"
+              />
+              <button type="submit" disabled={inquiryBusy} className="btn-teal text-xs shrink-0">
+                {inquiryBusy ? 'Analyzing...' : 'Analyze Inquiry'}
+              </button>
+            </form>
+            {inquiryResult && (
+              <div className="p-3 rounded-lg bg-surface-subtle border border-line space-y-1">
+                <p className="font-semibold text-ink">
+                  Intent: {inquiryResult.primary_intent || 'Detected'} · Urgency: {inquiryResult.urgency_level || 'Standard'} · Stage: {inquiryResult.buying_stage || 'Evaluation'}
+                </p>
+                {inquiryResult.recommended_next_steps && inquiryResult.recommended_next_steps.length > 0 && (
+                  <p className="text-ink-secondary">
+                    Recommended Steps: {inquiryResult.recommended_next_steps.join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
+            {dossierResult && (
+              <div className="p-3 rounded-lg bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800 space-y-1">
+                <p className="font-semibold text-teal-900 dark:text-teal-200">AI Sales Intelligence Dossier</p>
+                {dossierResult.executive_summary && (
+                  <p className="text-ink-secondary leading-relaxed">{dossierResult.executive_summary}</p>
+                )}
+                {dossierResult.recommended_next_actions && dossierResult.recommended_next_actions.length > 0 && (
+                  <p className="text-teal-800 dark:text-teal-300">
+                    Next Actions: {dossierResult.recommended_next_actions.join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Structured output: summary, supporting records, sources */}
           <div className="space-y-4">

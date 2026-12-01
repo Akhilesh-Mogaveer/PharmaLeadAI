@@ -1,3 +1,12 @@
+"""Enterprise Assignment Service Layer (Phase 4).
+
+Delegates candidate evaluation, optimization, and conflict/fairness analytics directly
+to `assignment_analytics` via `assignment_adapter.py`, enforcing human-in-the-loop
+governance, strict recommendation-vs-approval separation, conflict/duplicate prevention,
+and immutable audit trails.
+"""
+from __future__ import annotations
+
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from fastapi import status
@@ -7,154 +16,157 @@ from app.core.exceptions import AppException
 from app.models.crm import Lead, SalesRepresentative
 from app.models.iam import User
 from app.models.workflow import Assignment
+from app.services.assignment_adapter import (
+    evaluate_crm_conflicts_and_fairness,
+    evaluate_lead_candidates_canonical,
+    optimize_batch_assignments_canonical,
+)
 from app.services.audit_service import create_notification, record_audit_event
-
-
-DEFAULT_ASSIGNMENT_WEIGHTS: Dict[str, float] = {
-    "therapeutic_specialization": 35.0,
-    "customer_segment_expertise": 20.0,
-    "spare_capacity": 20.0,
-    "existing_relationship": 15.0,
-    "recent_performance": 10.0,
-}
 
 
 def evaluate_candidates_for_lead(
     db: Session,
     lead: Lead,
     weights: Optional[Dict[str, float]] = None,
+    strict_territory: bool = True,
+    require_product_match: bool = False,
 ) -> List[Dict[str, Any]]:
     """
-    Separates hard eligibility constraints (Territory coverage, Availability, Capacity limit,
-    Consent/Duplicate restriction) from configurable weighted ranking criteria and generates
-    a structured 'why_this_representative' explanation for every candidate.
+    Delegate single-lead candidate evaluation to canonical `assignment_analytics.AssignmentEngine`
+    via `assignment_adapter`. Never duplicates scoring or eligibility algorithms.
     """
-    cfg = {**DEFAULT_ASSIGNMENT_WEIGHTS, **(weights or {})}
-    weight_total = sum(max(0.0, float(v)) for v in cfg.values()) or 100.0
-    norm = {k: (max(0.0, float(v)) / weight_total) * 100.0 for k, v in cfg.items()}
-
-    reps = (
-        db.query(SalesRepresentative)
-        .options(
-            joinedload(SalesRepresentative.territories),
-            joinedload(SalesRepresentative.specializations),
-        )
-        .filter(SalesRepresentative.is_active.is_(True))
-        .all()
+    return evaluate_lead_candidates_canonical(
+        db=db,
+        lead=lead,
+        weights=weights,
+        strict_territory=strict_territory,
+        require_product_match=require_product_match,
     )
 
-    org_existing_rel = bool(lead.organization and lead.organization.existing_relationship)
-    results: List[Dict[str, Any]] = []
 
-    for rep in reps:
-        constraint_failures: List[str] = []
-        match_reasons: List[str] = []
+def run_batch_assignment_optimization(
+    db: Session,
+    actor: User,
+    lead_ids: Optional[List[str]] = None,
+    weights: Optional[Dict[str, float]] = None,
+    prioritize_high_priority: bool = True,
+    strict_territory: bool = True,
+    require_product_match: bool = False,
+    force_fallback: bool = False,
+    persist_recommendations: bool = True,
+    auto_approve: bool = False,
+    correlation_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Execute global multi-lead optimization using canonical `AssignmentOptimizer`
+    (OR-Tools CP-SAT with automatic pure-Python Min-Cost Max-Flow fallback).
+    Separates recommendations (`Pending Approval`) from approved assignments unless
+    explicitly auto-approved by an authorized manager with zero constraint conflicts.
+    """
+    q = (
+        db.query(Lead)
+        .options(joinedload(Lead.organization), joinedload(Lead.primary_contact))
+        .filter(Lead.is_archived.is_(False))
+    )
+    if lead_ids:
+        q = q.filter(Lead.id.in_(lead_ids))
+    else:
+        q = q.filter(Lead.assigned_rep_id.is_(None))
 
-        # Hard constraint 1: Lead quarantine check
-        if lead.status == "Duplicate Review":
-            constraint_failures.append("Lead is quarantined in Duplicate Review")
+    target_leads = q.all()
+    lead_map = {l.id: l for l in target_leads}
 
-        # Hard constraint 2: Territory or City match
-        rep_territory_ids = {rt.territory_id for rt in rep.territories}
-        territory_ok = (
-            (lead.territory_id and lead.territory_id in rep_territory_ids)
-            or rep.city.lower() == (lead.city or "").lower()
-        )
-        if not territory_ok:
-            constraint_failures.append(f"Outside assigned territory ({rep.city} vs {lead.city})")
-        else:
-            match_reasons.append(f"Territory coverage verified ({lead.city})")
+    # Skip leads that already have an active Pending Approval assignment to prevent duplicates
+    pending_lead_ids = {
+        row[0]
+        for row in db.query(Assignment.lead_id)
+        .filter(Assignment.assignment_status == "Pending Approval")
+        .all()
+    }
 
-        # Hard constraint 3: Availability & capacity
-        if rep.availability_status in ("On Leave", "Inactive"):
-            constraint_failures.append(f"Representative unavailable ({rep.availability_status})")
-        if rep.active_lead_count >= rep.max_capacity or rep.availability_status == "At Capacity":
-            constraint_failures.append(
-                f"Capacity limit reached ({rep.active_lead_count}/{rep.max_capacity})"
+    opt_result = optimize_batch_assignments_canonical(
+        db=db,
+        leads=target_leads,
+        weights=weights,
+        prioritize_high_priority=prioritize_high_priority,
+        strict_territory=strict_territory,
+        require_product_match=require_product_match,
+        force_fallback=force_fallback,
+    )
+
+    created_assignments: List[Dict[str, Any]] = []
+    skipped_existing_pending: List[Dict[str, Any]] = []
+
+    if persist_recommendations:
+        for item in opt_result.get("assignments", []):
+            l_id = item["lead_id"]
+            r_id = item["representative_id"]
+            lead_obj = lead_map.get(l_id)
+            if not lead_obj:
+                continue
+
+            if l_id in pending_lead_ids:
+                skipped_existing_pending.append(
+                    {
+                        "lead_id": l_id,
+                        "representative_id": r_id,
+                        "reason": "Lead already has a Pending Approval assignment awaiting review.",
+                    }
+                )
+                continue
+
+            assignment = Assignment(
+                lead_id=l_id,
+                representative_id=r_id,
+                recommended_rep_id=r_id,
+                assignment_status="Approved" if auto_approve else "Pending Approval",
+                eligibility_passed=True,
+                match_score=int(round(float(item.get("match_score", 0)))),
+                score_breakdown=item.get("breakdown", {}),
+                recommendation_reason="; ".join(item.get("reasons", [])) or item.get("explanation", "Optimized batch recommendation"),
+                source_service=opt_result.get("source_service", "assignment_analytics.optimization"),
+                created_by_id=actor.id,
+                approved_by_id=actor.id if auto_approve else None,
+                decided_at=datetime.now(timezone.utc) if auto_approve else None,
+            )
+            db.add(assignment)
+            db.flush()
+            pending_lead_ids.add(l_id)
+
+            if auto_approve:
+                _apply_approved_assignment(db, assignment, lead_obj, actor, correlation_id)
+
+            created_assignments.append(
+                {
+                    "assignment_id": assignment.id,
+                    "lead_id": l_id,
+                    "representative_id": r_id,
+                    "assignment_status": assignment.assignment_status,
+                    "match_score": assignment.match_score,
+                }
             )
 
-        # Weighted component 1: Therapeutic & product specialization
-        spec_areas = {sp.therapeutic_area.lower(): sp for sp in rep.specializations}
-        target_area = (lead.therapeutic_area or "").lower()
-        if target_area in spec_areas and spec_areas[target_area].is_primary:
-            spec_ratio = 1.0
-            ther_explain = f"Primary {lead.therapeutic_area} specialist"
-            match_reasons.append(f"Primary {lead.therapeutic_area} specialization")
-        elif target_area in spec_areas:
-            spec_ratio = 0.72
-            ther_explain = f"Secondary {lead.therapeutic_area} coverage"
-            match_reasons.append(f"Secondary {lead.therapeutic_area} specialization")
-        else:
-            spec_ratio = 0.28
-            ther_explain = f"Cross-therapy fallback for {lead.therapeutic_area}"
-
-        # Weighted component 2: Customer segment experience
-        seg_match = any(
-            sp.segment_focus and lead.entity_type.lower() in sp.segment_focus.lower()
-            for sp in rep.specializations
-        )
-        seg_ratio = 1.0 if seg_match else 0.50
-        if seg_match:
-            match_reasons.append(f"{lead.entity_type} segment focus")
-
-        # Weighted component 3: Available capacity / workload balance
-        spare = max(0, rep.max_capacity - rep.active_lead_count)
-        cap_ratio = min(1.0, spare / max(1.0, rep.max_capacity * 0.5))
-        if spare > 0:
-            match_reasons.append(f"{spare} open capacity slot(s) ({rep.active_lead_count}/{rep.max_capacity})")
-
-        # Weighted component 4: Previous account relationship
-        rel_ok = bool(org_existing_rel and territory_ok)
-        rel_ratio = 1.0 if rel_ok else 0.25
-        if rel_ok:
-            match_reasons.append("Existing institutional account relationship in territory")
-
-        # Weighted component 5: Historical conversion performance
-        perf_ratio = min(1.0, float(rep.conversion_rate_pct or 30) / 42.0)
-
-        spec_pts = round(norm["therapeutic_specialization"] * spec_ratio)
-        seg_pts = round(norm["customer_segment_expertise"] * seg_ratio)
-        cap_pts = round(norm["spare_capacity"] * cap_ratio)
-        rel_pts = round(norm["existing_relationship"] * rel_ratio)
-        perf_pts = round(norm["recent_performance"] * perf_ratio)
-
-        raw_score = min(100, spec_pts + seg_pts + cap_pts + rel_pts + perf_pts)
-        eligible = len(constraint_failures) == 0
-
-        results.append(
-            {
-                "representative_id": rep.id,
-                "employee_code": rep.employee_code,
-                "full_name": rep.full_name,
-                "city": rep.city,
-                "eligible": eligible,
-                "match_score": raw_score if eligible else min(50, int(raw_score * 0.5)),
-                "active_lead_count": rep.active_lead_count,
-                "max_capacity": rep.max_capacity,
-                "spare_capacity": spare,
-                "availability_status": rep.availability_status,
-                "conversion_rate_pct": float(rep.conversion_rate_pct or 0),
-                "match_reasons": match_reasons,
-                "constraint_failures": constraint_failures,
-                "why_this_representative": {
-                    "territory_match": f"Verified ({lead.city})" if territory_ok else f"Mismatch ({rep.city})",
-                    "therapeutic_expertise": ther_explain,
-                    "segment_expertise": f"Direct {lead.entity_type} experience" if seg_match else "General B2B segment",
-                    "available_capacity": f"{spare} free of {rep.max_capacity} max active leads",
-                    "relationship_history": "Prior institutional relationship on file" if rel_ok else "Net-new institutional outreach",
-                },
-                "score_breakdown": {
-                    "therapeutic_specialization": spec_pts,
-                    "customer_segment_expertise": seg_pts,
-                    "spare_capacity": cap_pts,
-                    "existing_relationship": rel_pts,
-                    "recent_performance": perf_pts,
-                },
-            }
+        record_audit_event(
+            db,
+            action="BATCH_OPTIMIZATION_EXECUTED",
+            entity_type="AssignmentBatch",
+            entity_id=f"batch-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}",
+            actor=actor,
+            metadata={
+                "solver_used": opt_result.get("solver_used"),
+                "is_fallback": opt_result.get("is_fallback"),
+                "optimization_status": opt_result.get("optimization_status"),
+                "assigned_count": opt_result.get("assigned_count"),
+                "unassigned_count": opt_result.get("unassigned_count"),
+                "auto_approved": auto_approve,
+                "created_recommendations": len(created_assignments),
+            },
+            correlation_id=correlation_id,
         )
 
-    results.sort(key=lambda r: (r["eligible"], r["match_score"]), reverse=True)
-    return results
+    opt_result["persisted_recommendations"] = created_assignments
+    opt_result["skipped_existing_pending"] = skipped_existing_pending
+    return opt_result
 
 
 def create_assignment_record(
@@ -167,7 +179,11 @@ def create_assignment_record(
     auto_approve: bool = False,
     correlation_id: Optional[str] = None,
 ) -> Assignment:
-    # Prevent duplicate / concurrent active assignments unless explicitly overriding
+    """
+    Create an assignment recommendation (Pending Approval) or explicitly approved assignment.
+    Prevents duplicate/conflicting assignments and blocks silent assignment to ineligible reps.
+    """
+    # Prevent duplicate / concurrent pending assignments unless explicitly overriding
     existing_pending = (
         db.query(Assignment)
         .filter(
@@ -187,6 +203,12 @@ def create_assignment_record(
             f"Lead '{lead.lead_code}' is already assigned to this representative.",
             status_code=status.HTTP_409_CONFLICT,
             code="DUPLICATE_ASSIGNMENT",
+        )
+    if lead.assigned_rep_id and lead.assigned_rep_id != representative_id and not allow_override:
+        raise AppException(
+            f"Lead '{lead.lead_code}' is already assigned to another representative; use reassign or allow_override.",
+            status_code=status.HTTP_409_CONFLICT,
+            code="CONFLICTING_ACTIVE_ASSIGNMENT",
         )
 
     candidates = evaluate_candidates_for_lead(db, lead)
@@ -218,6 +240,9 @@ def create_assignment_record(
             code="OVERRIDE_REASON_REQUIRED",
         )
 
+    if existing_pending and allow_override:
+        existing_pending.assignment_status = "Superseded"
+
     reason_text = (
         "; ".join(chosen["match_reasons"])
         if chosen["match_reasons"]
@@ -230,10 +255,11 @@ def create_assignment_record(
         recommended_rep_id=top_eligible["representative_id"] if top_eligible else None,
         assignment_status="Approved" if auto_approve else "Pending Approval",
         eligibility_passed=chosen["eligible"],
-        match_score=chosen["match_score"],
+        match_score=int(chosen["match_score"]),
         score_breakdown=chosen["score_breakdown"],
         recommendation_reason=reason_text,
         override_reason=override_reason,
+        source_service=chosen.get("source_service", "assignment_analytics.assignment.assignment_engine"),
         created_by_id=actor.id,
         approved_by_id=actor.id if auto_approve else None,
         decided_at=datetime.now(timezone.utc) if auto_approve else None,
@@ -250,7 +276,12 @@ def create_assignment_record(
             entity_type="Assignment",
             entity_id=assignment.id,
             actor=actor,
-            metadata={"lead_id": lead.id, "representative_id": representative_id},
+            metadata={
+                "lead_id": lead.id,
+                "representative_id": representative_id,
+                "eligibility_passed": chosen["eligible"],
+                "source_service": assignment.source_service,
+            },
             correlation_id=correlation_id,
         )
 
@@ -263,11 +294,48 @@ def approve_assignment_record(
     actor: User,
     correlation_id: Optional[str] = None,
 ) -> Assignment:
+    """
+    Approve a Pending Approval assignment recommendation and commit representative workload.
+    Re-validates capacity/eligibility unless an explicit manager override reason was supplied.
+    """
     if assignment.assignment_status == "Approved":
         return assignment
-    lead = db.query(Lead).filter(Lead.id == assignment.lead_id).first()
+    if assignment.assignment_status in ("Rejected", "Superseded"):
+        raise AppException(
+            f"Cannot approve assignment in '{assignment.assignment_status}' status.",
+            status_code=status.HTTP_409_CONFLICT,
+            code="INVALID_ASSIGNMENT_TRANSITION",
+        )
+
+    lead = (
+        db.query(Lead)
+        .options(joinedload(Lead.organization))
+        .filter(Lead.id == assignment.lead_id)
+        .first()
+    )
     if not lead:
         raise AppException("Associated lead not found.", status_code=404, code="LEAD_NOT_FOUND")
+
+    # Prevent conflicting concurrent approvals if lead was already assigned via another record
+    if lead.assigned_rep_id and lead.assigned_rep_id != assignment.representative_id and not assignment.override_reason:
+        raise AppException(
+            f"Lead '{lead.lead_code}' is already assigned to another representative ({lead.assigned_rep_id}).",
+            status_code=status.HTTP_409_CONFLICT,
+            code="CONFLICTING_ACTIVE_ASSIGNMENT",
+        )
+
+    # Re-verify live eligibility at approval time when not an explicit override
+    if not assignment.override_reason:
+        candidates = evaluate_candidates_for_lead(db, lead)
+        chosen = next((c for c in candidates if c["representative_id"] == assignment.representative_id), None)
+        if not chosen or not chosen["eligible"]:
+            failures = chosen["constraint_failures"] if chosen else ["Representative no longer active"]
+            raise AppException(
+                f"Cannot approve assignment: representative failed current eligibility constraints ({'; '.join(failures)}).",
+                status_code=status.HTTP_400_BAD_REQUEST,
+                code="INELIGIBLE_AT_APPROVAL",
+                details={"constraint_failures": failures},
+            )
 
     assignment.assignment_status = "Approved"
     assignment.approved_by_id = actor.id
@@ -288,6 +356,18 @@ def _apply_approved_assignment(
         .filter(SalesRepresentative.id == assignment.representative_id)
         .first()
     )
+    # Supersede any older Approved assignment on this lead so lineage stays singular
+    if lead.assigned_rep_id and lead.assigned_rep_id != assignment.representative_id:
+        old_rep = (
+            db.query(SalesRepresentative)
+            .filter(SalesRepresentative.id == lead.assigned_rep_id)
+            .first()
+        )
+        if old_rep and old_rep.active_lead_count > 0:
+            old_rep.active_lead_count -= 1
+            if old_rep.active_lead_count < old_rep.max_capacity and old_rep.availability_status == "At Capacity":
+                old_rep.availability_status = "Available"
+
     if rep and lead.assigned_rep_id != rep.id:
         rep.active_lead_count = (rep.active_lead_count or 0) + 1
         if rep.active_lead_count >= rep.max_capacity:
@@ -319,6 +399,12 @@ def _apply_approved_assignment(
             "representative_id": assignment.representative_id,
             "match_score": assignment.match_score,
             "override_reason": assignment.override_reason,
+            "source_service": assignment.source_service,
         },
         correlation_id=correlation_id,
     )
+
+
+def get_assignment_conflicts_and_fairness(db: Session) -> Dict[str, Any]:
+    """Expose live CRM conflict detection & Jain fairness audit via assignment_analytics."""
+    return evaluate_crm_conflicts_and_fairness(db)

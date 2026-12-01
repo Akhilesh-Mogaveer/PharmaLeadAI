@@ -169,21 +169,116 @@ export function evaluateRepCandidatesForLead(
 }
 
 /**
- * Phase 7: Live Backend Integration
- * Fetches server-side constrained assignment recommendations from the backend.
+ * Phase 4: Live Canonical Backend Assignment Integration
+ * Delegates recommendations, human-in-the-loop approvals, batch OR-Tools/MCMF optimization,
+ * and conflict/fairness audits to `/api/v1/assignments/*`.
  */
+import type {
+  ApiEnvelope,
+  AssignmentApiRecord,
+  AssignmentConflictAuditResult,
+  AssignmentOptimizeResult,
+  AssignmentRecommendResult,
+} from '@/types/api';
+import { apiClient } from './apiClient';
+
 export async function fetchAssignmentRecommendationsFromBackend(
-  leadId: string
-): Promise<any[] | null> {
-  try {
-    const { apiClient } = await import('./apiClient');
-    const res = await apiClient.post('/assignments/recommend', { lead_id: leadId });
-    if (res.data?.data) {
-      return Array.isArray(res.data.data) ? res.data.data : res.data.data.recommendations || [];
-    }
-  } catch (err) {
-    // Graceful offline fallback
+  leadId: string,
+  options?: {
+    strict_territory?: boolean;
+    require_product_match?: boolean;
+    weights?: Record<string, number>;
   }
-  return null;
+): Promise<AssignmentRecommendResult | null> {
+  const res = await apiClient.post<ApiEnvelope<AssignmentRecommendResult>>('/assignments/recommend', {
+    lead_id: leadId,
+    ...options,
+  });
+  return res.data.data;
+}
+
+export async function createAssignmentApi(payload: {
+  lead_id: string;
+  representative_id: string;
+  allow_override?: boolean;
+  override_reason?: string;
+  auto_approve?: boolean;
+}): Promise<AssignmentApiRecord> {
+  const res = await apiClient.post<ApiEnvelope<AssignmentApiRecord>>('/assignments', payload);
+  return res.data.data;
+}
+
+export async function listAssignmentsApi(params?: {
+  lead_id?: string;
+  assignment_status?: string;
+  page?: number;
+  page_size?: number;
+}): Promise<{ items: AssignmentApiRecord[]; total: number }> {
+  const res = await apiClient.get<ApiEnvelope<AssignmentApiRecord[]>>('/assignments', {
+    params: { page: 1, page_size: 100, ...params },
+  });
+  return {
+    items: res.data.data || [],
+    total: Number(res.data.meta?.total ?? (res.data.data || []).length),
+  };
+}
+
+export async function approveAssignmentApi(
+  assignmentId: string,
+  decisionNotes?: string
+): Promise<AssignmentApiRecord> {
+  const res = await apiClient.post<ApiEnvelope<AssignmentApiRecord>>(
+    `/assignments/${assignmentId}/approve`,
+    { decision_notes: decisionNotes }
+  );
+  return res.data.data;
+}
+
+export async function rejectAssignmentApi(
+  assignmentId: string,
+  decisionNotes?: string
+): Promise<AssignmentApiRecord> {
+  const res = await apiClient.post<ApiEnvelope<AssignmentApiRecord>>(
+    `/assignments/${assignmentId}/reject`,
+    { decision_notes: decisionNotes }
+  );
+  return res.data.data;
+}
+
+export async function reassignAssignmentApi(
+  assignmentId: string,
+  payload: {
+    new_representative_id: string;
+    allow_override?: boolean;
+    override_reason?: string;
+  }
+): Promise<AssignmentApiRecord> {
+  const res = await apiClient.post<ApiEnvelope<AssignmentApiRecord>>(
+    `/assignments/${assignmentId}/reassign`,
+    payload
+  );
+  return res.data.data;
+}
+
+export async function optimizeBatchAssignmentsApi(payload: {
+  lead_ids?: string[];
+  prioritize_high_priority?: boolean;
+  strict_territory?: boolean;
+  require_product_match?: boolean;
+  force_fallback?: boolean;
+  persist_recommendations?: boolean;
+  auto_approve?: boolean;
+} = {}): Promise<AssignmentOptimizeResult> {
+  const res = await apiClient.post<ApiEnvelope<AssignmentOptimizeResult>>('/assignments/optimize', {
+    persist_recommendations: true,
+    auto_approve: false,
+    ...payload,
+  });
+  return res.data.data;
+}
+
+export async function fetchAssignmentConflictsApi(): Promise<AssignmentConflictAuditResult> {
+  const res = await apiClient.get<ApiEnvelope<AssignmentConflictAuditResult>>('/assignments/conflicts');
+  return res.data.data;
 }
 

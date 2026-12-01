@@ -22,12 +22,14 @@ export const ComplianceCenterPage: React.FC = () => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
+    currentRole,
     consents,
     flaggedDrafts,
     auditLogs,
     updateConsentStatus,
     reviewFlaggedDraft,
   } = usePharmaLead();
+  const canApproveCompliance = currentRole === 'Administrator' || currentRole === 'Sales Manager';
 
   const [tab, setTab] = useState<'studio' | 'gate' | 'consents' | 'audit'>('studio');
   const [selectedDraftId, setSelectedDraftId] = useState<string>(flaggedDrafts[0]?.id || '');
@@ -237,31 +239,32 @@ export const ComplianceCenterPage: React.FC = () => {
 
                   <div className="flex justify-end gap-2 pt-2">
                     <button
+                      disabled={!canApproveCompliance}
                       onClick={() =>
-                        reviewFlaggedDraft(
+                        void reviewFlaggedDraft(
                           activeDraft.id,
                           'Rejected',
                           editedBody,
                           `Rejected permanently: ${reviewNote}`
                         )
                       }
-                      className="btn-secondary text-xs text-rose-700"
+                      className="btn-secondary text-xs text-rose-700 disabled:opacity-50"
                     >
                       {tx('auto.11iwhxg')}
                     </button>
                     <button
-                      disabled={Boolean(stillContainsFlaggedPhrase) || !acknowledgedReview}
+                      disabled={!canApproveCompliance || Boolean(stillContainsFlaggedPhrase) || !acknowledgedReview}
                       onClick={() =>
-                        reviewFlaggedDraft(
+                        void reviewFlaggedDraft(
                           activeDraft.id,
                           'Remediated & Approved',
                           editedBody,
                           reviewNote
                         )
                       }
-                      className="btn-teal text-xs"
+                      className="btn-teal text-xs disabled:opacity-50"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> {tx('auto.hnaf1x')}
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {canApproveCompliance ? tx('auto.hnaf1x') : 'Manager Review Required'}
                     </button>
                   </div>
                 </div>
@@ -334,6 +337,13 @@ export const ComplianceCenterPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+            {auditLogs.length === 0 && (
+              <div className="p-6 text-center text-xs text-slate-500">
+                {canApproveCompliance
+                  ? 'No audit events recorded yet.'
+                  : 'Audit log access is restricted to Administrators and Sales Managers.'}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -377,6 +387,13 @@ export const ComplianceCenterPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+            {auditLogs.length === 0 && (
+              <div className="p-6 text-center text-xs text-slate-500">
+                {canApproveCompliance
+                  ? 'No audit events recorded yet.'
+                  : 'Audit log access is restricted to Administrators and Sales Managers.'}
+              </div>
+            )}
           </div>
         </div>
       )}

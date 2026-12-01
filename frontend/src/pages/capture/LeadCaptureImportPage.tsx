@@ -27,9 +27,14 @@ import {
 } from '@/types';
 import {
   calculateExplainableLeadScore,
+  checkLeadDuplicatesApi,
   ExtractedSubmissionDraft,
   extractLeadFieldsWithProvenance,
+  normalizeLeadFieldsApi,
+  processDocumentFileApi,
+  uploadDocumentFileApi,
 } from '@/services/leadService';
+import { extractApiErrorMessage } from '@/services/apiClient';
 import { checkPotentialDuplicateOnCapture } from '@/services/duplicateService';
 import { downloadCSV } from '@/utils/formatters';
 import { PriorityBadge, ScorePill } from '@/components/status/Badges';
@@ -108,8 +113,22 @@ Notes: Evaluating solid-tumour NGS reagent-rental setup; indicative budget ~ Rs.
 export const LeadCaptureImportPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { leads, scoringWeights, createLead, bulkImportLeads, importHistory } = usePharmaLead();
+  const {
+    leads,
+    scoringWeights,
+    createLead,
+    bulkImportLeads,
+    importHistory,
+    uploadedDocuments,
+    submissions,
+    refreshWorkspaceData,
+    pushToast,
+  } = usePharmaLead();
   const [mode, setMode] = useState<'manual' | 'extract' | 'bulk'>('manual');
+  const [submittingLead, setSubmittingLead] = useState(false);
+  const [normalizing, setNormalizing] = useState(false);
+  const [docUploadStatus, setDocUploadStatus] = useState<string | null>(null);
+  const [docUploadError, setDocUploadError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     organizationName: '',
@@ -162,15 +181,70 @@ export const LeadCaptureImportPage: React.FC = () => {
     setExtracting(false);
   };
 
-  const handleDocFileRead = (file: File | undefined) => {
+  const handleDocFileRead = async (file: File | undefined) => {
     if (!file) return;
     setDocSourceLabel(`Uploaded Document: ${file.name}`);
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const txt = String(e.target?.result || '').trim();
-      if (txt) setRawDocText(txt);
-    };
-    reader.readAsText(file);
+    setDocUploadError(null);
+    setDocUploadStatus(`Uploading ${file.name} to FastAPI storage...`);
+    setExtracting(true);
+
+    try {
+      const uploaded = await uploadDocumentFileApi(file);
+      setDocUploadStatus(`Processing ${uploaded.original_filename} via Document Intelligence Pipeline...`);
+      const processed = await processDocumentFileApi(uploaded.id, true);
+      if (processed?.extracted_fields) {
+        const entries: FieldProvenanceEntry[] = Object.entries(processed.extracted_fields)
+          .filter(([, val]: [string, any]) => val && val.raw_value != null)
+          .map(([key, val]: [string, any]) => ({
+            fieldName: key,
+            extractedValue: String(val.raw_value),
+            originalSource: uploaded.original_filename,
+            extractionMethod: val.extraction_method || 'document_intelligence',
+            confidence: Number(val.confidence ?? 0.85),
+            verificationStatus: Number(val.confidence ?? 0.85) >= 0.85 ? 'Pending Verification' : 'Needs Human Review',
+            reviewTimestamp: null,
+          }));
+        const ef = processed.extracted_fields;
+        setExtractedDraft({
+          extractionEngine: `Document Intelligence Pipeline (${uploaded.extension})`,
+          sourceChannel: uploaded.extension,
+          fields: {
+            organizationName: String(ef.organization_name?.raw_value || ef.organizationName?.raw_value || 'Healthcare Organization'),
+            registrationId: String(ef.registration_number?.raw_value || ''),
+            contactName: String(ef.contact_name?.raw_value || 'Institutional Contact'),
+            contactTitle: String(ef.contact_title?.raw_value || 'Procurement Lead'),
+            contactEmail: String(ef.email?.raw_value || ''),
+            contactPhone: String(ef.phone?.raw_value || ''),
+            department: String(ef.department?.raw_value || 'Clinical & Biomedical'),
+            entityType: (ef.entity_type?.raw_value as EntityType) || 'Multispecialty Hospital',
+            therapeuticArea: (ef.therapeutic_area?.raw_value as TherapeuticArea) || 'Oncology',
+            productInterest: String(ef.product_interest?.raw_value || 'OncoTrack Comprehensive NGS Assay Suite'),
+            city: String(ef.city?.raw_value || 'Bengaluru'),
+            estimatedPotentialINR: Number(ef.estimated_potential_lakhs?.raw_value || 45),
+            consentStatus: 'Pending Verification',
+          },
+          provenance: entries,
+          uncertainFields: entries.filter((e) => e.verificationStatus === 'Needs Human Review').map((e) => e.fieldName),
+          notice: `Processed ${uploaded.original_filename} (SHA-256 ${uploaded.sha256_hash.slice(0, 12)}…). Uncertain fields remain highlighted for mandatory human review.`,
+        });
+        setProvenanceRows(entries);
+      }
+      setDocUploadStatus(`Processed ${uploaded.original_filename} & saved review submission.`);
+      await refreshWorkspaceData();
+    } catch (err) {
+      setDocUploadError(extractApiErrorMessage(err, 'Document upload or processing failed.'));
+      // If plain text, still populate textarea for manual extraction retry
+      if (/\.(txt|csv|eml|md)$/i.test(file.name)) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const txt = String(e.target?.result || '').trim();
+          if (txt) setRawDocText(txt);
+        };
+        reader.readAsText(file);
+      }
+    } finally {
+      setExtracting(false);
+    }
   };
 
   const toggleVerifyProvenanceRow = (idx: number) => {
@@ -221,7 +295,7 @@ export const LeadCaptureImportPage: React.FC = () => {
     (p) => p.verificationStatus === 'Needs Human Review'
   ).length;
 
-  const approveExtractedLead = () => {
+  const approveExtractedLead = async () => {
     if (!extractedDraft) return;
     const f = extractedDraft.fields;
     const ts = new Date().toISOString().slice(0, 16).replace('T', ' ');
@@ -230,26 +304,33 @@ export const LeadCaptureImportPage: React.FC = () => {
       verificationStatus: 'Verified' as const,
       reviewTimestamp: p.reviewTimestamp || ts,
     }));
-    const created = createLead({
-      organizationName: f.organizationName,
-      registrationId: f.registrationId || undefined,
-      contactName: f.contactName,
-      contactTitle: f.contactTitle,
-      contactEmail: f.contactEmail || 'intake@institution-demo.in',
-      contactPhone: f.contactPhone || '+91 80 4129 8800',
-      department: f.department,
-      entityType: f.entityType,
-      therapeuticArea: f.therapeuticArea,
-      productInterest: f.productInterest,
-      city: f.city,
-      leadSource: 'Field Rep Capture',
-      purchaseIntent: 'High - Immediate Evaluation',
-      estimatedPotentialINR: f.estimatedPotentialINR,
-      consentStatus: f.consentStatus,
-      notes: `Extracted & human-verified from ${docSourceLabel}.`,
-      provenance: finalizedProv,
-    });
-    navigate(`/leads/${created.id}`);
+    setSubmittingLead(true);
+    try {
+      const created = await createLead({
+        organizationName: f.organizationName,
+        registrationId: f.registrationId || undefined,
+        contactName: f.contactName,
+        contactTitle: f.contactTitle,
+        contactEmail: f.contactEmail || 'intake@hospital-verified.in',
+        contactPhone: f.contactPhone || '+91 80 4129 8800',
+        department: f.department,
+        entityType: f.entityType,
+        therapeuticArea: f.therapeuticArea,
+        productInterest: f.productInterest,
+        city: f.city,
+        leadSource: 'Field Rep Capture',
+        purchaseIntent: 'High - Immediate Evaluation',
+        estimatedPotentialINR: f.estimatedPotentialINR,
+        consentStatus: f.consentStatus,
+        notes: `Extracted & human-verified from ${docSourceLabel}.`,
+        provenance: finalizedProv,
+      });
+      if (created) navigate(`/leads/${created.id}`);
+    } catch (err) {
+      setDocUploadError(extractApiErrorMessage(err));
+    } finally {
+      setSubmittingLead(false);
+    }
   };
 
   // Bulk Import State
@@ -259,15 +340,54 @@ export const LeadCaptureImportPage: React.FC = () => {
   const [summary, setSummary] = useState<{ imported: number; duplicates: number; errors: number } | null>(null);
   const [mappingCol, setMappingCol] = useState('Organization Name');
 
-  const handleManualSubmit = (e: React.FormEvent) => {
+  const handleNormalizeWithAi = async () => {
+    if (!form.organizationName.trim()) return;
+    setNormalizing(true);
+    try {
+      const res = await normalizeLeadFieldsApi({
+        organization_name: form.organizationName,
+        contact_name: form.contactName || undefined,
+        email: form.contactEmail || undefined,
+        phone: form.contactPhone || undefined,
+        city: form.city || undefined,
+      });
+      setForm((prev) => ({
+        ...prev,
+        organizationName: res.organization?.canonical_name || prev.organizationName,
+        contactPhone: res.phone?.e164_format || prev.contactPhone,
+        city: res.location?.city || prev.city,
+      }));
+      await checkLeadDuplicatesApi({
+        organization_name: form.organizationName,
+        registration_number: form.registrationId || undefined,
+        contact_email: form.contactEmail || undefined,
+        contact_phone: form.contactPhone || undefined,
+        city: form.city,
+      });
+      pushToast('AI Normalization Complete', `Source: ${res.source_service}`);
+    } catch (err) {
+      pushToast('Normalization Failed', extractApiErrorMessage(err), 'error');
+    } finally {
+      setNormalizing(false);
+    }
+  };
+
+  const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.organizationName.trim() || !form.contactName.trim() || !form.contactEmail.includes('@')) {
       setFormError('Organization name, contact person, and valid institutional email are required.');
       return;
     }
     setFormError('');
-    const created = createLead(form);
-    navigate(`/leads/${created.id}`);
+    setSubmittingLead(true);
+    try {
+      const created = await createLead(form);
+      if (created) navigate(`/leads/${created.id}`);
+    } catch (err) {
+      setFormError(extractApiErrorMessage(err, 'Failed to create lead on backend.'));
+    } finally {
+      setSubmittingLead(false);
+    }
   };
 
   const handleFileUpload = (file: File | undefined) => {
@@ -376,31 +496,41 @@ export const LeadCaptureImportPage: React.FC = () => {
                   {tx('auto.an77gb')}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setForm({
-                    organizationName: 'ABC Multispecialty Hospital — Oncology Unit',
-                    registrationId: 'KA-BLR-HOSP-88412',
-                    contactName: 'Dr. Arvind Deshmukh',
-                    contactEmail: 'a.deshmukh@abcmultispecialty-demo.in',
-                    contactPhone: '+91 80 4129 8800',
-                    entityType: 'Multispecialty Hospital',
-                    department: 'Molecular Oncology & Pathology',
-                    therapeuticArea: 'Oncology',
-                    productInterest: 'OncoTrack Comprehensive NGS Assay Suite',
-                    city: 'Bengaluru',
-                    leadSource: 'Product Demo Request',
-                    purchaseIntent: 'High - Immediate Evaluation',
-                    estimatedPotentialINR: 85,
-                    consentStatus: 'Granted',
-                    notes: 'Synthetic Demo Case: Requested solid-tumour NGS assay demonstration and reagent-rental proposal.',
-                  })
-                }
-                className="btn-secondary text-xs py-1.5"
-              >
-                {tx('auto.gheyn6')}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={normalizing || !form.organizationName.trim()}
+                  onClick={() => void handleNormalizeWithAi()}
+                  className="btn-secondary text-xs py-1.5"
+                >
+                  {normalizing ? 'Normalizing...' : 'Normalize & Dup Check'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      organizationName: 'ABC Multispecialty Hospital — Oncology Unit',
+                      registrationId: 'KA-BLR-HOSP-88412',
+                      contactName: 'Dr. Arvind Deshmukh',
+                      contactEmail: 'a.deshmukh@abcmultispecialty-demo.in',
+                      contactPhone: '+91 80 4129 8800',
+                      entityType: 'Multispecialty Hospital',
+                      department: 'Molecular Oncology & Pathology',
+                      therapeuticArea: 'Oncology',
+                      productInterest: 'OncoTrack Comprehensive NGS Assay Suite',
+                      city: 'Bengaluru',
+                      leadSource: 'Product Demo Request',
+                      purchaseIntent: 'High - Immediate Evaluation',
+                      estimatedPotentialINR: 85,
+                      consentStatus: 'Granted',
+                      notes: 'Synthetic Demo Case: Requested solid-tumour NGS assay demonstration and reagent-rental proposal.',
+                    })
+                  }
+                  className="btn-secondary text-xs py-1.5"
+                >
+                  {tx('auto.gheyn6')}
+                </button>
+              </div>
             </div>
 
             {formError && (
@@ -738,15 +868,38 @@ export const LeadCaptureImportPage: React.FC = () => {
               <label className="flex items-center justify-center gap-2 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-3 cursor-pointer hover:border-teal-600 bg-slate-50/50 dark:bg-slate-800/30">
                 <UploadCloud className="w-4 h-4 text-teal-600" />
                 <span className="font-medium text-slate-700 dark:text-slate-200">
-                  {tx('auto.1i92pb8')}
+                  {tx('auto.1i92pb8')} (.pdf, .png, .jpg, .csv, .xlsx, .txt)
                 </span>
                 <input
                   type="file"
-                  accept=".txt,.eml,.csv,.md"
-                  onChange={(e) => handleDocFileRead(e.target.files?.[0])}
+                  accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.txt,.eml,.md"
+                  onChange={(e) => void handleDocFileRead(e.target.files?.[0])}
                   className="hidden"
                 />
               </label>
+
+              {docUploadStatus && (
+                <div className="p-2.5 rounded-md bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-[11px] text-teal-800 dark:text-teal-200">
+                  {docUploadStatus}
+                </div>
+              )}
+              {docUploadError && (
+                <div role="alert" className="p-2.5 rounded-md bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] text-rose-800 dark:text-rose-200">
+                  {docUploadError}
+                </div>
+              )}
+              {(uploadedDocuments.length > 0 || submissions.length > 0) && (
+                <div className="p-3 rounded-md bg-surface-subtle border border-line text-[11px] space-y-1">
+                  <p className="font-semibold text-ink">
+                    Backend Document Store ({uploadedDocuments.length} file(s), {submissions.length} review submission(s))
+                  </p>
+                  {uploadedDocuments.slice(0, 3).map((d) => (
+                    <p key={d.id} className="font-mono text-ink-secondary truncate">
+                      • {d.original_filename} ({(d.size_bytes / 1024).toFixed(1)} KB)
+                    </p>
+                  ))}
+                </div>
+              )}
 
               <div>
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">

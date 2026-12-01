@@ -1,4 +1,17 @@
 import { FollowUpTask, Lead, Opportunity, Representative } from '@/types';
+import {
+  AnalyticsOverviewResult,
+  ApiEnvelope,
+  ConversionForecastResult,
+  DriftReportResult,
+  FraudRiskScreeningResult,
+  LeadAnalyticsResult,
+  LeadRankingResult,
+  MonitoringPerformanceResult,
+  OpportunityIntelligenceResult,
+  OpportunityStageAnalyticsItem,
+} from '@/types/api';
+import { apiClient } from './apiClient';
 
 /**
  * Phase 9 & 13 — Analytics & Transparent Rule-Based Opportunity Intelligence Service
@@ -142,4 +155,194 @@ export function computeSourceAttribution(leads: Lead[], opportunities: Opportuni
     map.set(l.leadSource, cur);
   }
   return Array.from(map.values()).sort((a, b) => b.valueLakhs - a.valueLakhs);
+}
+
+/* ---------- Live FastAPI Analytics, Prediction (Phases 6 & 8) & Monitoring (Phase 7) APIs ---------- */
+
+export async function fetchAnalyticsOverviewApi(params?: {
+  territory_id?: string;
+  from_date?: string;
+}): Promise<AnalyticsOverviewResult> {
+  const res = await apiClient.get<ApiEnvelope<AnalyticsOverviewResult>>('/analytics/overview', { params });
+  return res.data.data;
+}
+
+export async function fetchAnalyticsLeadsApi(territoryId?: string): Promise<LeadAnalyticsResult> {
+  const res = await apiClient.get<ApiEnvelope<LeadAnalyticsResult>>('/analytics/leads', {
+    params: territoryId ? { territory_id: territoryId } : undefined,
+  });
+  return res.data.data;
+}
+
+export async function fetchAnalyticsOpportunitiesApi(): Promise<OpportunityStageAnalyticsItem[]> {
+  const res = await apiClient.get<ApiEnvelope<OpportunityStageAnalyticsItem[]>>('/analytics/opportunities');
+  return res.data.data || [];
+}
+
+export async function fetchAnalyticsRepsApi(): Promise<any[]> {
+  const res = await apiClient.get<ApiEnvelope<any[]>>('/analytics/representatives');
+  return res.data.data || [];
+}
+
+export async function fetchAnalyticsTerritoriesApi(): Promise<any[]> {
+  const res = await apiClient.get<ApiEnvelope<any[]>>('/analytics/territories');
+  return res.data.data || [];
+}
+
+export async function fetchOpportunityRiskIntelligenceApi(): Promise<OpportunityIntelligenceResult> {
+  const res = await apiClient.get<ApiEnvelope<OpportunityIntelligenceResult>>('/predictions/intelligence');
+  return res.data.data;
+}
+
+export async function forecastLeadConversionApi(
+  leadId: string,
+  features: Record<string, unknown> = {}
+): Promise<ConversionForecastResult> {
+  const res = await apiClient.post<ApiEnvelope<any>>('/predictions/lead-conversion', {
+    lead_id: leadId,
+    features,
+  });
+  const d = res.data.data || {};
+  return {
+    lead_id: d.lead_id ?? d.leadId ?? leadId,
+    conversion_probability: Number(d.conversion_probability ?? d.conversionProbability ?? 0),
+    predicted_label: d.predicted_label ?? d.predictedLabel ?? null,
+    confidence: Number(d.confidence ?? 0),
+    confidence_interval_95: d.confidence_interval_95 ?? d.confidenceInterval95 ?? null,
+    prediction_tier: d.prediction_tier ?? d.predictionTier ?? 'Moderate',
+    top_drivers: Array.isArray(d.top_drivers ?? d.topDrivers) ? (d.top_drivers ?? d.topDrivers) : [],
+    explanation: d.explanation ?? {},
+    data_quality_warnings: Array.isArray(d.data_quality_warnings ?? d.dataQualityWarnings)
+      ? (d.data_quality_warnings ?? d.dataQualityWarnings)
+      : [],
+    calibrated: Boolean(d.calibrated ?? true),
+    model_name: d.model_name ?? d.modelName,
+    model_version: d.model_version ?? d.modelVersion ?? 'v1.0.0',
+    source_service: d.source_service ?? d.sourceService,
+    input_reference: d.input_reference ?? d.inputReference,
+    is_fallback: Boolean(d.is_fallback ?? d.isFallback ?? false),
+    fallback_reason: d.fallback_reason ?? d.fallbackReason ?? null,
+    prediction_id: d.prediction_id ?? d.predictionId ?? null,
+    generated_at: d.generated_at ?? d.generatedAt,
+  };
+}
+
+export async function rankCommercialLeadsApi(limit = 50): Promise<LeadRankingResult> {
+  const res = await apiClient.post<ApiEnvelope<any>>('/predictions/lead-ranking', null, {
+    params: { limit },
+  });
+  const d = res.data.data || {};
+  const rawList: any[] = Array.isArray(d.ranked_leads ?? d.rankedLeads) ? (d.ranked_leads ?? d.rankedLeads) : [];
+  return {
+    ranked_leads: rawList.map((item: any, idx: number) => ({
+      rank: Number(item.rank ?? idx + 1),
+      lead_id: item.lead_id ?? item.leadId ?? '',
+      lead_code: item.lead_code ?? item.leadCode,
+      organization_name: item.organization_name ?? item.organizationName,
+      conversion_probability: Number(item.conversion_probability ?? item.conversionProbability ?? 0),
+      prediction_tier: item.prediction_tier ?? item.predictionTier ?? 'Moderate',
+      priority_tier: item.priority_tier ?? item.priorityTier,
+      top_drivers: Array.isArray(item.top_drivers ?? item.topDrivers) ? (item.top_drivers ?? item.topDrivers) : [],
+    })),
+    total_evaluated: Number(d.total_evaluated ?? d.totalEvaluated ?? rawList.length),
+    model_version: d.model_version ?? d.modelVersion,
+    is_fallback: Boolean(d.is_fallback ?? d.isFallback ?? false),
+    fallback_reason: d.fallback_reason ?? d.fallbackReason ?? null,
+    generated_at: d.generated_at ?? d.generatedAt,
+  };
+}
+
+export async function screenPharmaRiskApi(
+  leadId: string,
+  features: Record<string, unknown> = {}
+): Promise<FraudRiskScreeningResult> {
+  const res = await apiClient.post<ApiEnvelope<any>>('/predictions/risk-screening', {
+    lead_id: leadId,
+    features,
+  });
+  const d = res.data.data || {};
+  return {
+    assessment_id: d.assessment_id ?? d.assessmentId ?? null,
+    lead_id: d.lead_id ?? d.leadId ?? leadId,
+    compliance_risk_level: d.compliance_risk_level ?? d.complianceRiskLevel ?? 'LOW',
+    ai_overall_risk_level: d.ai_overall_risk_level ?? d.aiOverallRiskLevel,
+    anomaly_score: Number(d.anomaly_score ?? d.anomalyScore ?? 0),
+    review_priority_queue: d.review_priority_queue ?? d.reviewPriorityQueue ?? 'STANDARD_REVIEW',
+    ai_review_priority: d.ai_review_priority ?? d.aiReviewPriority,
+    flagged_signals: Array.isArray(d.flagged_signals ?? d.flaggedSignals) ? (d.flagged_signals ?? d.flaggedSignals) : [],
+    is_quarantined: Boolean(d.is_quarantined ?? d.isQuarantined ?? false),
+    human_investigation_required: Boolean(d.human_investigation_required ?? d.humanInvestigationRequired ?? true),
+    dimension_scores: d.dimension_scores ?? d.dimensionScores ?? {},
+    mitigating_factors: Array.isArray(d.mitigating_factors ?? d.mitigatingFactors)
+      ? (d.mitigating_factors ?? d.mitigatingFactors)
+      : [],
+    missing_critical_evidence: Array.isArray(d.missing_critical_evidence ?? d.missingCriticalEvidence)
+      ? (d.missing_critical_evidence ?? d.missingCriticalEvidence)
+      : [],
+    contradictory_evidence: Array.isArray(d.contradictory_evidence ?? d.contradictoryEvidence)
+      ? (d.contradictory_evidence ?? d.contradictoryEvidence)
+      : [],
+    recommended_actions: Array.isArray(d.recommended_actions ?? d.recommendedActions)
+      ? (d.recommended_actions ?? d.recommendedActions)
+      : [],
+    compliance_disclaimer: d.compliance_disclaimer ?? d.complianceDisclaimer,
+    model_version: d.model_version ?? d.modelVersion,
+    source_service: d.source_service ?? d.sourceService,
+    input_reference: d.input_reference ?? d.inputReference,
+    is_fallback: Boolean(d.is_fallback ?? d.isFallback ?? false),
+    fallback_reason: d.fallback_reason ?? d.fallbackReason ?? null,
+    generated_at: d.generated_at ?? d.generatedAt,
+  };
+}
+
+export async function fetchMonitoringHealthApi(): Promise<any> {
+  const res = await apiClient.get<ApiEnvelope<any>>('/monitoring/health');
+  return res.data.data;
+}
+
+export async function fetchMonitoringPerformanceApi(
+  modelName = 'conversion_model',
+  modelVersion = 'v1.0.0'
+): Promise<MonitoringPerformanceResult> {
+  const res = await apiClient.get<ApiEnvelope<any>>('/monitoring/performance', {
+    params: { model_name: modelName, model_version: modelVersion },
+  });
+  const d = res.data.data || {};
+  return {
+    ...d,
+    model_name: d.model_name ?? d.modelName ?? modelName,
+    model_version: d.model_version ?? d.modelVersion ?? modelVersion,
+    evaluated_predictions: d.evaluated_predictions ?? d.evaluatedPredictions ?? 0,
+    accuracy: d.accuracy ?? null,
+    calibration_error: d.calibration_error ?? d.calibrationError ?? null,
+    is_fallback: Boolean(d.is_fallback ?? d.isFallback ?? false),
+  };
+}
+
+export async function runMonitoringDriftApi(limit = 50): Promise<DriftReportResult> {
+  const res = await apiClient.post<ApiEnvelope<any>>('/monitoring/drift', null, {
+    params: { limit },
+  });
+  const d = res.data.data || {};
+  return {
+    ...d,
+    drift_detected: Boolean(d.drift_detected ?? d.driftDetected ?? false),
+    overall_drift_severity: d.overall_drift_severity ?? d.overallDriftSeverity ?? 'Low',
+    recommendation: d.recommendation ?? d.summary ?? 'Features aligned with baseline distribution.',
+    is_fallback: Boolean(d.is_fallback ?? d.isFallback ?? false),
+  };
+}
+
+export async function submitPredictionFeedbackApi(payload: {
+  prediction_id: string;
+  lead_id: string;
+  feedback_category: string;
+  feedback_source?: string;
+  actual_outcome?: unknown;
+  predicted_outcome?: unknown;
+  predicted_probability?: number;
+  correction_explanation?: string;
+}): Promise<any> {
+  const res = await apiClient.post<ApiEnvelope<any>>('/monitoring/feedback', payload);
+  return res.data.data;
 }

@@ -26,12 +26,15 @@ import {
   FileQuestion,
   Edit3,
   ShieldCheck,
+  ShieldAlert,
   GitMerge,
   Clock,
   X,
   Share2,
   ExternalLink,
   Users,
+  Loader2,
+  TrendingUp,
 } from 'lucide-react';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import {
@@ -46,8 +49,24 @@ import { EvidenceNodeInspector } from '@/components/evidence/EvidenceNodeInspect
 import { EvidenceMetricsSummary } from '@/components/evidence/EvidenceMetricsSummary';
 import { ConflictingEvidenceSection } from '@/components/evidence/ConflictingEvidenceSection';
 import { getLeadEvidenceGraph, verifyEvidenceNode } from '@/services/evidenceGraphService';
-import { EvidenceGraphResponse, EvidenceNode, EvidenceFilterState } from '@/types/evidenceGraph';
+import { EvidenceGraphResponse, EvidenceNode } from '@/types/evidenceGraph';
 import { LeadGovernancePanels, LeadLifecycleStrip } from '@/components/leads/LeadWorkspacePanels';
+import { fetchLeadEvidenceGapsApi, verifyLeadTrustApi } from '@/services/leadService';
+import {
+  forecastLeadConversionApi,
+  screenPharmaRiskApi,
+  submitPredictionFeedbackApi,
+} from '@/services/analyticsService';
+import { createActivityApi, listActivitiesApi } from '@/services/operationsService';
+import { extractApiErrorMessage } from '@/services/apiClient';
+import { EmptyState } from '@/components/ui/primitives';
+import {
+  ActivityApiRecord,
+  ConversionForecastResult,
+  EvidenceGapResult,
+  FraudRiskScreeningResult,
+  LeadVerificationResult,
+} from '@/types/api';
 
 type DetailTab = 'overview' | 'intelligence' | 'timeline' | 'opportunities' | 'governance' | 'evidence';
 
@@ -56,24 +75,193 @@ export const LeadDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     leads,
+    loadingLive,
     opportunities,
     activities,
     consents,
     duplicates,
     updateLead,
     createOpportunityFromLead,
+    pushToast,
+    refreshWorkspaceData,
   } = usePharmaLead();
 
-  const lead = leads.find((l) => l.id === id) || leads[0];
+  const lead = leads.find((l) => l.id === id || l.leadCode === id) || leads[0];
   const [activeTab, setActiveTab] = useState<DetailTab>('intelligence');
   const [whyScoreModalOpen, setWhyScoreModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
 
   // Editable form state
-  const [editContact, setEditContact] = useState(lead.contactName);
-  const [editDepartment, setEditDepartment] = useState(lead.department);
-  const [editPotential, setEditPotential] = useState(lead.estimatedPotentialINR);
-  const [editNotes, setEditNotes] = useState(lead.notes);
+  const [editContact, setEditContact] = useState(lead?.contactName || '');
+  const [editDepartment, setEditDepartment] = useState(lead?.department || '');
+  const [editPotential, setEditPotential] = useState(lead?.estimatedPotentialINR || 0);
+  const [editNotes, setEditNotes] = useState(lead?.notes || '');
+
+  // Live Backend AI Intelligence State (Phases 1, 3, 6, 8) & Activities
+  const [verificationRes, setVerificationRes] = useState<LeadVerificationResult | null>(null);
+  const [conversionRes, setConversionRes] = useState<ConversionForecastResult | null>(null);
+  const [riskRes, setRiskRes] = useState<FraudRiskScreeningResult | null>(null);
+  const [evidenceGaps, setEvidenceGaps] = useState<EvidenceGapResult | null>(null);
+  const [aiBusy, setAiBusy] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [leadActivities, setLeadActivities] = useState<ActivityApiRecord[]>([]);
+  const [activityForm, setActivityForm] = useState({ activity_type: 'Call', subject: '', notes: '' });
+  const [activitySaving, setActivitySaving] = useState(false);
+
+  const [evidenceGraphData, setEvidenceGraphData] = useState<EvidenceGraphResponse | null>(null);
+  const [selectedEvidenceNode, setSelectedEvidenceNode] = useState<EvidenceNode | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
+  const [isEvidenceMock, setIsEvidenceMock] = useState(false);
+
+  React.useEffect(() => {
+    if (!lead) return;
+    let active = true;
+    setEvidenceLoading(true);
+    setVerificationRes(null);
+    setConversionRes(null);
+    setRiskRes(null);
+    setAiError(null);
+
+    Promise.allSettled([
+      getLeadEvidenceGraph(lead.id, lead),
+      fetchLeadEvidenceGapsApi(lead.id),
+      listActivitiesApi({ lead_id: lead.id }),
+    ]).then(([graphR, gapsR, actsR]) => {
+      if (!active) return;
+      if (graphR.status === 'fulfilled') {
+        setEvidenceGraphData(graphR.value.data);
+        setIsEvidenceMock(graphR.value.isMockFallback);
+        const center =
+          graphR.value.data.nodes.find((n) => n.category === 'institution') || graphR.value.data.nodes[0];
+        setSelectedEvidenceNode(center || null);
+      }
+      if (gapsR.status === 'fulfilled') setEvidenceGaps(gapsR.value);
+      if (actsR.status === 'fulfilled') setLeadActivities(actsR.value);
+      setEvidenceLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [lead?.id]);
+
+  if (!lead) {
+    return (
+      <div className="py-12">
+        <EmptyState
+          title={loadingLive ? 'Loading lead workspace...' : 'No Lead Found'}
+          description={
+            loadingLive
+              ? 'Fetching authoritative lead records from FastAPI...'
+              : 'Create or capture a lead first to inspect intelligence, verification, and predictions.'
+          }
+          action={
+            !loadingLive ? (
+              <button type="button" onClick={() => navigate('/leads')} className="btn-teal text-xs">
+                Back to Leads
+              </button>
+            ) : undefined
+          }
+        />
+      </div>
+    );
+  }
+
+  const runTrustVerification = async () => {
+    setAiBusy('verify');
+    setAiError(null);
+    try {
+      const res = await verifyLeadTrustApi(lead.id);
+      setVerificationRes(res);
+      pushToast(
+        `Trust Verified: ${res.verification_trust_score}/100 (${res.verification_tier})`,
+        res.is_fallback ? 'Fallback verification used.' : `Source: ${res.source_service}`
+      );
+      await refreshWorkspaceData();
+    } catch (err) {
+      setAiError(extractApiErrorMessage(err));
+    } finally {
+      setAiBusy(null);
+    }
+  };
+
+  const runConversionForecast = async () => {
+    setAiBusy('predict');
+    setAiError(null);
+    try {
+      const res = await forecastLeadConversionApi(lead.id);
+      setConversionRes(res);
+      pushToast(
+        `ML Conversion Forecast: ${Math.round(res.conversion_probability * 100)}% (${res.prediction_tier})`,
+        res.is_fallback ? `Fallback (${res.fallback_reason})` : `Model ${res.model_version}`
+      );
+      await refreshWorkspaceData();
+    } catch (err) {
+      setAiError(extractApiErrorMessage(err));
+    } finally {
+      setAiBusy(null);
+    }
+  };
+
+  const runFraudRiskScreening = async () => {
+    setAiBusy('risk');
+    setAiError(null);
+    try {
+      const res = await screenPharmaRiskApi(lead.id);
+      setRiskRes(res);
+      pushToast(
+        `Risk Screening: ${res.compliance_risk_level} (${res.review_priority_queue})`,
+        'Decision support only — human review governs triage.',
+        res.is_quarantined ? 'warning' : 'info'
+      );
+      await refreshWorkspaceData();
+    } catch (err) {
+      setAiError(extractApiErrorMessage(err));
+    } finally {
+      setAiBusy(null);
+    }
+  };
+
+  const handleFeedback = async (positive: boolean) => {
+    if (!conversionRes?.prediction_id) return;
+    try {
+      await submitPredictionFeedbackApi({
+        prediction_id: conversionRes.prediction_id,
+        lead_id: lead.id,
+        feedback_category: positive ? 'prediction_correct' : 'sales_rep_correction',
+        feedback_source: 'sales_rep',
+        predicted_probability: conversionRes.conversion_probability,
+        correction_explanation: positive
+          ? 'Sales feedback confirmed ML forecast alignment.'
+          : 'Sales rep flagged divergence between ML probability and account feedback.',
+      });
+      pushToast('Feedback Submitted', 'Logged in Phase 7 monitoring feedback queue.');
+    } catch (err) {
+      pushToast('Feedback Failed', extractApiErrorMessage(err), 'error');
+    }
+  };
+
+  const handleLogActivity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activityForm.subject.trim()) return;
+    setActivitySaving(true);
+    try {
+      const created = await createActivityApi({
+        lead_id: lead.id,
+        activity_type: activityForm.activity_type,
+        subject: activityForm.subject.trim(),
+        notes: activityForm.notes.trim() || undefined,
+      });
+      setLeadActivities((prev) => [created, ...prev]);
+      setActivityForm({ activity_type: 'Call', subject: '', notes: '' });
+      pushToast('Activity Recorded', 'Saved to lead follow-up history.');
+      await refreshWorkspaceData();
+    } catch (err) {
+      pushToast('Activity Error', extractApiErrorMessage(err), 'error');
+    } finally {
+      setActivitySaving(false);
+    }
+  };
 
   const linkedOpps = opportunities.filter((o) => o.leadId === lead.id);
   const linkedActivities = activities.filter(
@@ -93,35 +281,9 @@ export const LeadDetailPage: React.FC = () => {
     max: f.maxScore,
   }));
 
-  const [evidenceGraphData, setEvidenceGraphData] = useState<EvidenceGraphResponse | null>(null);
-  const [selectedEvidenceNode, setSelectedEvidenceNode] = useState<EvidenceNode | null>(null);
-  const [evidenceLoading, setEvidenceLoading] = useState(false);
-  const [isEvidenceMock, setIsEvidenceMock] = useState(false);
-
-  React.useEffect(() => {
-    let active = true;
-    const fetchGraph = async () => {
-      setEvidenceLoading(true);
-      const res = await getLeadEvidenceGraph(lead.id, lead);
-      if (active) {
-        setEvidenceGraphData(res.data);
-        setIsEvidenceMock(res.isMockFallback);
-        const center = res.data.nodes.find((n) => n.category === 'institution') || res.data.nodes[0];
-        setSelectedEvidenceNode(center || null);
-        setEvidenceLoading(false);
-      }
-    };
-    fetchGraph();
-    return () => {
-      active = false;
-    };
-  }, [lead.id]);
-
   const saveEdits = (e: React.FormEvent) => {
     e.preventDefault();
-    updateLead(lead.id, {
-      contactName: editContact,
-      department: editDepartment,
+    void updateLead(lead.id, {
       estimatedPotentialINR: Number(editPotential),
       notes: editNotes,
     });
@@ -513,6 +675,149 @@ export const LeadDetailPage: React.FC = () => {
           </div>
 
           <LeadGovernancePanels lead={lead} />
+
+          {/* Live AI Intelligence Suite (Strict Separation: Verification vs ML Conversion vs Pharma Risk) */}
+          <div className="space-y-3">
+            {aiError && (
+              <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+                {aiError}
+              </div>
+            )}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Phase 3 Trust Verification */}
+              <div className="enterprise-card p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="eyebrow">Phase 3 · Identity & Evidence</p>
+                    <h3 className="text-sm font-semibold text-ink">Verification Trust</h3>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={aiBusy !== null}
+                    onClick={runTrustVerification}
+                    className="btn-secondary text-xs py-1 px-2.5"
+                  >
+                    {aiBusy === 'verify' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />}
+                    Verify
+                  </button>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold font-mono text-ink">
+                    {verificationRes?.verification_trust_score ?? lead.verificationTrustScore ?? '—'}
+                  </span>
+                  <span className="text-xs text-ink-secondary">/ 100</span>
+                  {(verificationRes?.verification_tier || lead.verificationTier) && (
+                    <span className="badge-teal ml-auto">
+                      {verificationRes?.verification_tier || lead.verificationTier}
+                    </span>
+                  )}
+                </div>
+                {verificationRes?.is_fallback && (
+                  <p className="text-[11px] text-amber-600">Fallback: {verificationRes.fallback_reason}</p>
+                )}
+                <ul className="space-y-1 text-xs text-ink-secondary">
+                  {(verificationRes?.verification_factors || []).slice(0, 3).map((f, i) => (
+                    <li key={i}>• {f}</li>
+                  ))}
+                  {evidenceGaps?.missing_fields && evidenceGaps.missing_fields.length > 0 && (
+                    <li className="text-amber-700 dark:text-amber-300">
+                      Missing evidence: {evidenceGaps.missing_fields.join(', ')}
+                    </li>
+                  )}
+                </ul>
+              </div>
+
+              {/* Phase 6 Calibrated ML Conversion Prediction */}
+              <div className="enterprise-card p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="eyebrow">Phase 6 · Random Forest ML</p>
+                    <h3 className="text-sm font-semibold text-ink">90d Conversion Probability</h3>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={aiBusy !== null}
+                    onClick={runConversionForecast}
+                    className="btn-secondary text-xs py-1 px-2.5"
+                  >
+                    {aiBusy === 'predict' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />}
+                    Predict
+                  </button>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold font-mono text-indigo-700 dark:text-indigo-400">
+                    {conversionRes
+                      ? `${Math.round(conversionRes.conversion_probability * 100)}%`
+                      : lead.conversionProbability !== null && lead.conversionProbability !== undefined
+                      ? `${Math.round(Number(lead.conversionProbability) * 100)}%`
+                      : '—'}
+                  </span>
+                  {conversionRes?.prediction_tier && (
+                    <span className="badge-teal ml-auto">{conversionRes.prediction_tier}</span>
+                  )}
+                </div>
+                {conversionRes && (
+                  <div className="space-y-1 text-xs text-ink-secondary">
+                    <p className="font-mono text-[11px]">
+                      Model: {conversionRes.model_version} {conversionRes.is_fallback ? '(Fallback)' : '(Calibrated)'}
+                    </p>
+                    {(conversionRes.top_drivers || []).slice(0, 2).map((d, i) => (
+                      <p key={i}>• {d.factor || d.feature}</p>
+                    ))}
+                    {conversionRes.prediction_id && (
+                      <div className="flex gap-2 pt-1">
+                        <button type="button" onClick={() => void handleFeedback(true)} className="text-[11px] text-teal-700 hover:underline">
+                          Confirm Accurate
+                        </button>
+                        <button type="button" onClick={() => void handleFeedback(false)} className="text-[11px] text-amber-700 hover:underline">
+                          Flag Divergence
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Phase 8 Pharmaceutical Risk & Misuse Screening */}
+              <div className="enterprise-card p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="eyebrow">Phase 8 · Procurement Integrity</p>
+                    <h3 className="text-sm font-semibold text-ink">Compliance Risk Screening</h3>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={aiBusy !== null}
+                    onClick={runFraudRiskScreening}
+                    className="btn-secondary text-xs py-1 px-2.5"
+                  >
+                    {aiBusy === 'risk' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />}
+                    Screen Risk
+                  </button>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-lg font-bold font-mono text-ink">
+                    {riskRes?.compliance_risk_level || lead.complianceRiskLevel || 'Not Screened'}
+                  </span>
+                  {(riskRes?.review_priority_queue || lead.reviewPriorityQueue) && (
+                    <span className="badge-warning ml-auto">
+                      {riskRes?.review_priority_queue || lead.reviewPriorityQueue}
+                    </span>
+                  )}
+                </div>
+                {riskRes && (
+                  <ul className="space-y-1 text-xs text-ink-secondary">
+                    <li className="font-mono text-[11px]">
+                      Anomaly Score: {(Number(riskRes.anomaly_score ?? 0) * 100).toFixed(1)}% · {riskRes.human_investigation_required ? 'Human Review Required' : 'Automated Clear'}
+                    </li>
+                    {(riskRes.flagged_signals || []).slice(0, 2).map((s, i) => (
+                      <li key={i}>• {s}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -590,14 +895,66 @@ export const LeadDetailPage: React.FC = () => {
 
       {/* TAB 3: ACTIVITY TIMELINE */}
       {activeTab === 'timeline' && (
-        <div className="enterprise-card p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-            {tx('auto.181u9g0')}
-          </h2>
+        <div className="enterprise-card p-5 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              {tx('auto.181u9g0')}
+            </h2>
+            <span className="text-meta text-ink-secondary">
+              {leadActivities.length} persisted CRM activity record(s)
+            </span>
+          </div>
+
+          <form onSubmit={handleLogActivity} className="grid grid-cols-1 md:grid-cols-12 gap-2.5 p-3.5 rounded-lg bg-surface-subtle border border-line text-xs">
+            <select
+              value={activityForm.activity_type}
+              onChange={(e) => setActivityForm((f) => ({ ...f, activity_type: e.target.value }))}
+              className="input-field md:col-span-2"
+              aria-label="Activity Type"
+            >
+              <option value="Call">Call</option>
+              <option value="Email">Email</option>
+              <option value="Meeting">Meeting</option>
+              <option value="Note">Note</option>
+            </select>
+            <input
+              type="text"
+              required
+              placeholder="Activity subject (e.g., Reviewed NGS assay formulary checklist)"
+              value={activityForm.subject}
+              onChange={(e) => setActivityForm((f) => ({ ...f, subject: e.target.value }))}
+              className="input-field md:col-span-4"
+            />
+            <input
+              type="text"
+              placeholder="Follow-up notes or next steps"
+              value={activityForm.notes}
+              onChange={(e) => setActivityForm((f) => ({ ...f, notes: e.target.value }))}
+              className="input-field md:col-span-4"
+            />
+            <button type="submit" disabled={activitySaving} className="btn-teal md:col-span-2 justify-center py-1.5">
+              {activitySaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Log Activity'}
+            </button>
+          </form>
+
           <div className="space-y-4 border-l-2 border-slate-200 dark:border-slate-700 ml-2 pl-4">
-            {linkedActivities.map((act) => (
+            {leadActivities.map((act) => (
               <div key={act.id} className="relative">
                 <span className="w-2.5 h-2.5 rounded-full bg-teal-600 absolute -left-[21px] top-1 ring-4 ring-white dark:ring-slate-900" />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                    {act.activity_type}: {act.subject}
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+                    <Clock className="w-3 h-3" /> {(act.occurred_at || '').slice(0, 16).replace('T', ' ')}
+                  </span>
+                </div>
+                {act.notes && <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{act.notes}</p>}
+              </div>
+            ))}
+            {linkedActivities.map((act) => (
+              <div key={act.id} className="relative">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-400 absolute -left-[21px] top-1 ring-4 ring-white dark:ring-slate-900" />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-900 dark:text-white">
                     {act.title}
@@ -610,6 +967,9 @@ export const LeadDetailPage: React.FC = () => {
                 <p className="text-[11px] text-slate-400 mt-0.5">{tx('auto.1wy9ody', { v0: act.actor })}</p>
               </div>
             ))}
+            {leadActivities.length === 0 && linkedActivities.length === 0 && (
+              <p className="text-xs text-ink-secondary">No sales activities recorded for this lead yet.</p>
+            )}
           </div>
         </div>
       )}

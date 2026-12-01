@@ -476,3 +476,55 @@ export function scanDraftForComplianceIssues(
   }
   return { passed: true };
 }
+
+/* ---------- Live FastAPI Copilot, Inquiry NLP & Sales Dossier APIs ---------- */
+
+import type { ApiEnvelope, InquiryAnalysisResult, SalesDossierResult } from '@/types/api';
+import { apiClient } from './apiClient';
+
+export async function queryGroundedCopilotApi(params: {
+  query: string;
+  lead_id?: string;
+  opportunity_id?: string;
+}): Promise<{
+  workflow: string;
+  narrative: string;
+  cards: CopilotStructuredCard[];
+  email_draft?: {
+    recipient_name: string;
+    recipient_email: string;
+    subject: string;
+    body: string;
+    consent_verified: boolean;
+    compliance_note: string;
+  } | null;
+  referenced_ids: string[];
+  timestamp: string;
+  grounding_notice: string;
+}> {
+  const res = await apiClient.post<ApiEnvelope<any>>('/copilot/query', params);
+  return res.data.data;
+}
+
+export async function analyzeCustomerInquiryApi(
+  rawText: string,
+  inquiryId?: string
+): Promise<InquiryAnalysisResult> {
+  const res = await apiClient.post<ApiEnvelope<InquiryAnalysisResult>>('/copilot/analyze-inquiry', {
+    raw_text: rawText,
+    inquiry_id: inquiryId,
+  });
+  return res.data.data;
+}
+
+export async function generateSalesDossierApi(
+  leadId: string,
+  draftType = 'meeting_confirmation',
+  question?: string
+): Promise<SalesDossierResult> {
+  const res = await apiClient.post<ApiEnvelope<SalesDossierResult>>(
+    `/copilot/sales-dossier/${leadId}`,
+    { draft_type: draftType, question }
+  );
+  return res.data.data;
+}

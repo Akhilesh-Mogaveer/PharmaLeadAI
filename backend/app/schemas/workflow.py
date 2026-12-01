@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 
 class QualificationCreateRequest(BaseModel):
@@ -33,10 +33,38 @@ class QualificationScoreResponse(BaseModel):
     updated_at: Optional[datetime] = Field(default=None, alias="updatedAt")
 
 
+class AssignmentWeightsInput(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    territory: float = Field(default=25.0, ge=0.0, le=100.0)
+    product_specialization: float = Field(default=25.0, ge=0.0, le=100.0, alias="productSpecialization")
+    customer_expertise: float = Field(default=15.0, ge=0.0, le=100.0, alias="customerExpertise")
+    capacity: float = Field(default=15.0, ge=0.0, le=100.0)
+    previous_relationship: float = Field(default=10.0, ge=0.0, le=100.0, alias="previousRelationship")
+    performance: float = Field(default=10.0, ge=0.0, le=100.0)
+
+    @model_validator(mode="after")
+    def validate_positive_sum(self) -> "AssignmentWeightsInput":
+        total = (
+            self.territory
+            + self.product_specialization
+            + self.customer_expertise
+            + self.capacity
+            + self.previous_relationship
+            + self.performance
+        )
+        if total <= 0:
+            raise ValueError("Assignment scoring weights must have a positive sum.")
+        return self
+
+
 class AssignmentRecommendRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     lead_id: str = Field(..., alias="leadId")
+    weights: Optional[AssignmentWeightsInput] = None
+    strict_territory: bool = Field(default=True, alias="strictTerritory")
+    require_product_match: bool = Field(default=False, alias="requireProductMatch")
 
 
 class WhyRepresentativeBreakdown(BaseModel):
@@ -51,22 +79,44 @@ class WhyRepresentativeBreakdown(BaseModel):
 
 
 class AssignmentRecommendationItem(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, from_attributes=True)
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True, extra="ignore")
 
-    rep_id: str = Field(..., alias="repId")
-    rep_name: str = Field(..., alias="repName")
+    rep_id: str = Field(..., validation_alias=AliasChoices("representative_id", "rep_id", "repId"))
+    rep_name: str = Field(..., validation_alias=AliasChoices("full_name", "rep_name", "repName"))
     city: str
     territory: str
     specialty: Optional[str] = None
     eligible: bool = True
-    total_match_score: int = Field(..., ge=0, le=100, alias="totalMatchScore")
-    conversion_rate_pct: Optional[Decimal] = Field(default=None, alias="conversionRatePct")
-    why_this_representative: Optional[WhyRepresentativeBreakdown] = Field(default=None, alias="whyThisRepresentative")
-    breakdown: Dict[str, Any] = Field(default_factory=dict)
-    match_reasons: List[str] = Field(default_factory=list, alias="matchReasons")
-    constraint_failures: List[str] = Field(default_factory=list, alias="constraintFailures")
-    current_load: int = Field(default=0, alias="currentLoad")
-    max_capacity: int = Field(default=12, alias="maxCapacity")
+    total_match_score: int = Field(
+        ...,
+        ge=0,
+        le=100,
+        validation_alias=AliasChoices("total_match_score", "match_score", "totalMatchScore"),
+    )
+    conversion_rate_pct: Optional[Decimal] = Field(
+        default=None, validation_alias=AliasChoices("conversion_rate_pct", "conversionRatePct")
+    )
+    why_this_representative: Optional[WhyRepresentativeBreakdown] = Field(
+        default=None, validation_alias=AliasChoices("why_this_representative", "whyThisRepresentative")
+    )
+    breakdown: Dict[str, Any] = Field(
+        default_factory=dict, validation_alias=AliasChoices("score_breakdown", "breakdown")
+    )
+    match_reasons: List[str] = Field(
+        default_factory=list, validation_alias=AliasChoices("match_reasons", "matchReasons")
+    )
+    constraint_failures: List[str] = Field(
+        default_factory=list, validation_alias=AliasChoices("constraint_failures", "constraintFailures")
+    )
+    current_load: int = Field(
+        default=0, validation_alias=AliasChoices("active_lead_count", "current_load", "currentLoad")
+    )
+    max_capacity: int = Field(
+        default=12, validation_alias=AliasChoices("max_capacity", "maxCapacity")
+    )
+    source_service: Optional[str] = Field(
+        default=None, validation_alias=AliasChoices("source_service", "sourceService")
+    )
 
 
 class AssignmentRecommendationResponse(BaseModel):
@@ -77,6 +127,58 @@ class AssignmentRecommendationResponse(BaseModel):
     ranked_candidates: List[AssignmentRecommendationItem] = Field(default_factory=list, alias="rankedCandidates")
     optimization_strategy: str = Field(default="rule_based_or_tools", alias="optimizationStrategy")
     evaluated_at: Optional[datetime] = Field(default=None, alias="evaluatedAt")
+    infeasible: bool = False
+    infeasibility_reason: Optional[str] = Field(default=None, alias="infeasibilityReason")
+    incomplete_reasons: List[str] = Field(default_factory=list, alias="incompleteReasons")
+
+
+class AssignmentOptimizeRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    lead_ids: Optional[List[str]] = Field(default=None, alias="leadIds")
+    weights: Optional[AssignmentWeightsInput] = None
+    prioritize_high_priority: bool = Field(default=True, alias="prioritizeHighPriority")
+    strict_territory: bool = Field(default=True, alias="strictTerritory")
+    require_product_match: bool = Field(default=False, alias="requireProductMatch")
+    force_fallback: bool = Field(default=False, alias="forceFallback")
+    persist_recommendations: bool = Field(default=True, alias="persistRecommendations")
+    auto_approve: bool = Field(default=False, alias="autoApprove")
+
+
+class AssignmentOptimizeResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    optimization_status: str = Field(..., alias="optimizationStatus")
+    solver_used: str = Field(..., alias="solverUsed")
+    ortools_available: bool = Field(..., alias="ortoolsAvailable")
+    is_fallback: bool = Field(..., alias="isFallback")
+    fallback_reason: Optional[str] = Field(default=None, alias="fallbackReason")
+    assigned_count: int = Field(..., ge=0, alias="assignedCount")
+    unassigned_count: int = Field(..., ge=0, alias="unassignedCount")
+    persisted_recommendations: List[Dict[str, Any]] = Field(default_factory=list, alias="persistedRecommendations")
+    skipped_existing_pending: List[Dict[str, Any]] = Field(default_factory=list, alias="skippedExistingPending")
+    assignments: List[Dict[str, Any]] = Field(default_factory=list)
+    unassigned: List[Dict[str, Any]] = Field(default_factory=list)
+    skipped_duplicates: List[Dict[str, Any]] = Field(default_factory=list, alias="skippedDuplicates")
+    rep_load_summary: Dict[str, Any] = Field(default_factory=dict, alias="repLoadSummary")
+    fairness_metrics: Dict[str, Any] = Field(default_factory=dict, alias="fairnessMetrics")
+    conflicts: List[Dict[str, Any]] = Field(default_factory=list)
+    conflict_count: int = Field(default=0, ge=0, alias="conflictCount")
+    evaluated_at: Optional[datetime] = Field(default=None, alias="evaluatedAt")
+    source_service: Optional[str] = Field(default=None, alias="sourceService")
+
+
+class AssignmentConflictAuditResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    total_conflicts: int = Field(..., ge=0, alias="totalConflicts")
+    has_critical_conflicts: bool = Field(default=False, alias="hasCriticalConflicts")
+    counts_by_severity: Dict[str, int] = Field(default_factory=dict, alias="countsBySeverity")
+    counts_by_type: Dict[str, int] = Field(default_factory=dict, alias="countsByType")
+    conflicts: List[Dict[str, Any]] = Field(default_factory=list)
+    fairness_metrics: Dict[str, Any] = Field(default_factory=dict, alias="fairnessMetrics")
+    evaluated_at: Optional[datetime] = Field(default=None, alias="evaluatedAt")
+    source_service: Optional[str] = Field(default=None, alias="sourceService")
 
 
 class AssignmentCreateRequest(BaseModel):

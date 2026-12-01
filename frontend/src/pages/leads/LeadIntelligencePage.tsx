@@ -29,6 +29,8 @@ import {
 import { Lead } from '@/types';
 import { downloadCSV, formatINR } from '@/utils/formatters';
 import { DataSourceNote, Drawer, EmptyState, PageHeader } from '@/components/ui/primitives';
+import { fetchPaginatedLeads } from '@/services/leadService';
+import { extractApiErrorMessage } from '@/services/apiClient';
 
 type SortKey = 'qualificationScore' | 'organizationName' | 'estimatedPotentialINR' | 'createdAt';
 
@@ -39,7 +41,7 @@ export const LeadIntelligencePage: React.FC = () => {
   const { t } = useTranslation();
   const ts = (group: string, v: string) => t(`status.${group}.${v}`, { defaultValue: v });
   const [searchParams, setSearchParams] = useSearchParams();
-  const { leads, opportunities, representatives, bulkAssignLeads } = usePharmaLead();
+  const { authUser, currentRole, leads, opportunities, representatives, bulkAssignLeads, loadingLive } = usePharmaLead();
 
   // Primary & Advanced Filters
   const [search, setSearch] = useState('');
@@ -57,16 +59,28 @@ export const LeadIntelligencePage: React.FC = () => {
   const [activeSavedView, setActiveSavedView] = useState('all');
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  // Sorting, Pagination, Selection, Column Visibility & Quick Preview Drawer
+  // Sorting, Server Pagination, Selection, Column Visibility & Quick Preview Drawer
   const [sortKey, setSortKey] = useState<SortKey>('qualificationScore');
   const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
+  const [serverLeads, setServerLeads] = useState<Lead[]>([]);
+  const [serverTotal, setServerTotal] = useState<number>(0);
+  const [serverLoading, setServerLoading] = useState<boolean>(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bulkRepId, setBulkRepId] = useState('REP-01');
+  const [bulkRepId, setBulkRepId] = useState(representatives[0]?.id || '');
   const [colMenuOpen, setColMenuOpen] = useState(false);
   const [previewLead, setPreviewLead] = useState<Lead | null>(null);
+
+  useEffect(() => {
+    if (!bulkRepId && representatives.length > 0) {
+      setBulkRepId(representatives[0].id);
+    }
+  }, [bulkRepId, representatives]);
 
   // Prioritized default columns so the table fits cleanly without horizontal clipping on laptop/desktop
   const [visibleCols, setVisibleCols] = useState({
@@ -124,10 +138,77 @@ export const LeadIntelligencePage: React.FC = () => {
     } else if (viewId === 'distributors') {
       setEntityFilter('Distributor');
     } else if (viewId === 'my-leads') {
-      setAssignmentFilter('REP-01');
+      setAssignmentFilter(authUser?.representative_id || 'Assigned');
     }
     setPage(1);
   };
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      setServerLoading(true);
+      setServerError(null);
+      const sortCol =
+        sortKey === 'qualificationScore'
+          ? 'qualification_score'
+          : sortKey === 'organizationName'
+          ? 'city'
+          : 'created_at';
+      fetchPaginatedLeads({
+        search: search.trim() || undefined,
+        entity_type: entityFilter !== 'All' ? entityFilter : undefined,
+        therapeutic_area: areaFilter !== 'All' ? areaFilter : undefined,
+        priority: priorityFilter !== 'All' ? priorityFilter : undefined,
+        min_score: minScore > 0 ? minScore : undefined,
+        lead_source: sourceFilter !== 'All' ? sourceFilter : undefined,
+        assignment_status:
+          assignmentFilter === 'Assigned'
+            ? 'assigned'
+            : assignmentFilter === 'Unassigned'
+            ? 'unassigned'
+            : undefined,
+        representative_id:
+          assignmentFilter !== 'All' &&
+          assignmentFilter !== 'Assigned' &&
+          assignmentFilter !== 'Unassigned'
+            ? assignmentFilter
+            : undefined,
+        sort_by: sortCol,
+        sort_dir: sortAsc ? 'asc' : 'desc',
+        page,
+        page_size: pageSize,
+      })
+        .then((res) => {
+          if (!active) return;
+          setServerLeads(res.items);
+          setServerTotal(Number(res.meta?.total ?? res.items.length));
+        })
+        .catch((err) => {
+          if (!active) return;
+          setServerError(extractApiErrorMessage(err, 'Failed to query backend leads endpoint.'));
+        })
+        .finally(() => {
+          if (active) setServerLoading(false);
+        });
+    }, 120);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [
+    leads.length,
+    search,
+    entityFilter,
+    areaFilter,
+    priorityFilter,
+    minScore,
+    sourceFilter,
+    assignmentFilter,
+    sortKey,
+    sortAsc,
+    page,
+    refreshTick,
+  ]);
 
   const oppByLeadId = useMemo(() => {
     const map: Record<string, string> = {};
@@ -138,61 +219,21 @@ export const LeadIntelligencePage: React.FC = () => {
   }, [opportunities]);
 
   const filteredLeads = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return leads
-      .filter((l) => {
-        if (q) {
-          const hit =
-            l.organizationName.toLowerCase().includes(q) ||
-            l.id.toLowerCase().includes(q) ||
-            l.contactName.toLowerCase().includes(q) ||
-            l.city.toLowerCase().includes(q) ||
-            l.productInterest.toLowerCase().includes(q);
-          if (!hit) return false;
-        }
-        if (entityFilter !== 'All' && l.entityType !== entityFilter) return false;
-        if (areaFilter !== 'All' && l.therapeuticArea !== areaFilter) return false;
-        if (territoryFilter !== 'All' && l.territory !== territoryFilter) return false;
-        if (cityFilter !== 'All' && l.city !== cityFilter) return false;
-        if (l.qualificationScore < minScore) return false;
-        if (priorityFilter !== 'All' && l.priority !== priorityFilter) return false;
-        if (sourceFilter !== 'All' && l.leadSource !== sourceFilter) return false;
-        if (assignmentFilter === 'Assigned' && !l.assignedRepId) return false;
-        if (assignmentFilter === 'Unassigned' && l.assignedRepId) return false;
-        if (assignmentFilter.startsWith('REP-') && l.assignedRepId !== assignmentFilter) return false;
-        if (oppStageFilter !== 'All') {
-          const st = oppByLeadId[l.id] || 'No Opportunity';
-          if (st !== oppStageFilter) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => {
-        let cmp = 0;
-        if (sortKey === 'qualificationScore') cmp = a.qualificationScore - b.qualificationScore;
-        else if (sortKey === 'estimatedPotentialINR') cmp = a.estimatedPotentialINR - b.estimatedPotentialINR;
-        else if (sortKey === 'organizationName') cmp = a.organizationName.localeCompare(b.organizationName);
-        else cmp = a.createdAt.localeCompare(b.createdAt);
-        return sortAsc ? cmp : -cmp;
-      });
-  }, [
-    leads,
-    search,
-    entityFilter,
-    areaFilter,
-    territoryFilter,
-    cityFilter,
-    minScore,
-    priorityFilter,
-    sourceFilter,
-    assignmentFilter,
-    oppStageFilter,
-    oppByLeadId,
-    sortKey,
-    sortAsc,
-  ]);
+    const sourceList = serverLeads;
+    return sourceList.filter((l) => {
+      if (territoryFilter !== 'All' && l.territory !== territoryFilter) return false;
+      if (cityFilter !== 'All' && l.city !== cityFilter) return false;
+      if (oppStageFilter !== 'All') {
+        const st = oppByLeadId[l.id] || 'No Opportunity';
+        if (st !== oppStageFilter) return false;
+      }
+      return true;
+    });
+  }, [serverLeads, territoryFilter, cityFilter, oppStageFilter, oppByLeadId]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / pageSize));
-  const paginated = filteredLeads.slice((page - 1) * pageSize, page * pageSize);
+  const canManageAssignments = currentRole !== 'Sales Representative';
+  const totalPages = Math.max(1, Math.ceil(serverTotal / pageSize));
+  const paginated = filteredLeads;
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortAsc((v) => !v);
@@ -518,8 +559,8 @@ export const LeadIntelligencePage: React.FC = () => {
         )}
       </div>
 
-      {/* Bulk Assignment Bar */}
-      {selectedIds.length > 0 && (
+      {/* Bulk Assignment Bar (Management Roles Only) */}
+      {canManageAssignments && selectedIds.length > 0 && (
         <div className="bg-navy-900 text-white px-4 py-2.5 rounded-card shadow-elevated flex flex-wrap items-center justify-between gap-3 animate-fade-up" role="region" aria-label={t('leads.bulkAria')}>
           <div className="flex items-center gap-2 text-xs">
             <span className="font-mono bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded font-semibold">
@@ -541,8 +582,10 @@ export const LeadIntelligencePage: React.FC = () => {
             </select>
             <button
               onClick={() => {
-                bulkAssignLeads(selectedIds, bulkRepId);
-                setSelectedIds([]);
+                void bulkAssignLeads(selectedIds, bulkRepId).then(() => {
+                  setSelectedIds([]);
+                  setRefreshTick((n) => n + 1);
+                });
               }}
               className="btn-teal text-xs py-1.5"
             >
@@ -560,6 +603,11 @@ export const LeadIntelligencePage: React.FC = () => {
       )}
 
       {/* Clean Data Table */}
+      {serverError && (
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {serverError}
+        </div>
+      )}
       <div className="enterprise-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="data-table">
@@ -741,7 +789,13 @@ export const LeadIntelligencePage: React.FC = () => {
         {/* Pagination */}
         <nav aria-label={t('common.pagination')} className="px-4 py-2.5 bg-surface-muted flex flex-col sm:flex-row items-center justify-between gap-2 text-label font-normal text-ink-secondary">
           <span>
-            {t('leads.showing', { from: filteredLeads.length === 0 ? 0 : (page - 1) * pageSize + 1, to: Math.min(page * pageSize, filteredLeads.length), total: filteredLeads.length })}
+            {serverLoading || loadingLive
+              ? 'Loading live leads from backend...'
+              : t('leads.showing', {
+                  from: serverTotal === 0 ? 0 : (page - 1) * pageSize + 1,
+                  to: Math.min(page * pageSize, serverTotal),
+                  total: serverTotal,
+                })}
           </span>
           <div className="flex items-center gap-1.5">
             <button

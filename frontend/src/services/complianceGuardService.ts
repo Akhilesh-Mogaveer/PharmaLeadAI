@@ -573,16 +573,58 @@ export const complianceGuardService = {
   },
 
   /**
-   * Retrieves all drafts
+   * Retrieves all drafts from FastAPI `/compliance/approved-content` (or seeds local studio store if empty)
    */
   async getCommunicationDrafts(): Promise<CommunicationDraft[]> {
+    const localDrafts = loadDraftsFromStore();
     try {
-      const response = await apiClient.get<CommunicationDraft[]>('/api/compliance/drafts');
-      if (response.data) return response.data;
+      const response = await apiClient.get<{ data?: any[] }>('/compliance/approved-content', {
+        params: { page: 1, page_size: 100 },
+      });
+      const rows = Array.isArray(response.data?.data) ? response.data.data : [];
+      if (rows.length > 0) {
+        const mapped: CommunicationDraft[] = rows.map((r: any) => ({
+          id: r.id,
+          opportunityId: r.lead_id || 'OPP-301',
+          organizationName: r.organization_name || 'Institutional Oncology Partner',
+          productId: 'PROD-01',
+          productName: r.content_type || 'Approved Medical Communication',
+          recipientName: r.recipient_name || 'Clinical Stakeholder',
+          recipientEmail: r.recipient_email || 'medical@hospital.org',
+          recipientDesignation: 'Department Head',
+          subject: r.subject || 'Institutional Clinical Communication',
+          body: r.body || '',
+          status:
+            r.status === 'Approved'
+              ? 'Approved for Transmission'
+              : r.status === 'Blocked' || r.status === 'Rejected'
+              ? 'Rejected'
+              : 'Pending Compliance Review',
+          overallScore: r.status === 'Approved' ? 98 : 82,
+          findings: [],
+          version: 1,
+          history: [
+            {
+              id: `HIST-${r.id}`,
+              version: 1,
+              timestamp: String(r.updated_at || r.created_at || '').slice(0, 16).replace('T', ' '),
+              actor: r.reviewed_by_id || 'Compliance Workflow',
+              actorRole: 'Compliance Officer',
+              action: r.status === 'Approved' ? 'Approved' : 'Submitted for Approval',
+              findingsCount: 0,
+              criticalCount: 0,
+              summary: r.review_notes || 'Persisted compliance review record.',
+            },
+          ],
+          updatedAt: String(r.updated_at || r.created_at || '').slice(0, 16).replace('T', ' '),
+          createdAt: String(r.created_at || r.updated_at || '').slice(0, 16).replace('T', ' '),
+        }));
+        return [...mapped, ...localDrafts.filter((ld) => !mapped.some((m) => m.id === ld.id))];
+      }
     } catch {
-      // Fallback
+      // Fallback to local studio drafts when offline or unauthorized
     }
-    return loadDraftsFromStore();
+    return localDrafts;
   },
 
   /**
@@ -594,19 +636,25 @@ export const complianceGuardService = {
   },
 
   /**
-   * Saves or updates a draft
+   * Saves or updates a draft (persists via `/compliance/approved-content` when connected)
    */
   async saveCommunicationDraft(
     draft: Partial<CommunicationDraft> & { id?: string }
   ): Promise<CommunicationDraft> {
-    try {
-      const response = await apiClient.post<CommunicationDraft>(
-        '/api/compliance/drafts/save',
-        draft
-      );
-      if (response.data) return response.data;
-    } catch {
-      // Fallback
+    if (draft.subject && draft.body) {
+      try {
+        const res = await apiClient.post<{ data?: any }>('/compliance/approved-content', {
+          content_type: draft.productName || 'Email Draft',
+          subject: draft.subject,
+          body: draft.body,
+          compliance_flags: { findings_count: draft.findings?.length || 0 },
+        });
+        if (res.data?.data?.id) {
+          draft = { ...draft, id: res.data.data.id };
+        }
+      } catch {
+        // Fallback to local store below
+      }
     }
 
     const drafts = loadDraftsFromStore();
@@ -685,19 +733,26 @@ export const complianceGuardService = {
     draftId: string,
     submissionNotes?: string
   ): Promise<CommunicationDraft> {
-    try {
-      const response = await apiClient.post<CommunicationDraft>(
-        `/api/compliance/drafts/${draftId}/submit`,
-        { submissionNotes }
-      );
-      if (response.data) return response.data;
-    } catch {
-      // Fallback
-    }
-
     const drafts = loadDraftsFromStore();
     const draft = drafts.find((d) => d.id === draftId);
-    if (!draft) throw new Error('Draft not found');
+    if (!draft) {
+      // Backend-persisted draft already awaits review in `/compliance/approved-content`
+      const remoteDrafts = await this.getCommunicationDrafts();
+      const found = remoteDrafts.find((d) => d.id === draftId);
+      if (!found) throw new Error('Draft not found');
+      return { ...found, status: 'Pending Compliance Review' };
+    }
+
+    try {
+      await apiClient.post('/compliance/approved-content', {
+        content_type: draft.productName || 'Email Draft',
+        subject: draft.subject || 'Compliance Review Draft',
+        body: draft.body || '',
+        compliance_flags: { submission_notes: submissionNotes || '' },
+      });
+    } catch {
+      // Keep local draft transition
+    }
 
     draft.status = 'Pending Compliance Review';
     draft.updatedAt = new Date().toISOString().replace('T', ' ').slice(0, 16);
@@ -725,18 +780,19 @@ export const complianceGuardService = {
     reviewerNotes = 'Approved following verification of fair balance and required disclaimers.',
     reviewerInfo: AuthorizedReviewerInfo = DEFAULT_AUTHORIZED_REVIEWER
   ): Promise<CommunicationDraft> {
-    try {
-      const response = await apiClient.post<CommunicationDraft>(
-        `/api/compliance/drafts/${draftId}/approve`,
-        { reviewerNotes, reviewerInfo }
-      );
-      if (response.data) return response.data;
-    } catch {
-      // Fallback
+    if (!draftId.startsWith('DRAFT-')) {
+      try {
+        await apiClient.patch(`/compliance/approved-content/${draftId}/review`, {
+          status: 'Approved',
+          review_notes: reviewerNotes,
+        });
+      } catch {
+        // Fallback cleanly to local review state
+      }
     }
 
     const drafts = loadDraftsFromStore();
-    const draft = drafts.find((d) => d.id === draftId);
+    const draft = drafts.find((d) => d.id === draftId) || (await this.getCommunicationDraft(draftId));
     if (!draft) throw new Error('Draft not found');
 
     const approvedAt = new Date().toISOString().replace('T', ' ').slice(0, 16);
