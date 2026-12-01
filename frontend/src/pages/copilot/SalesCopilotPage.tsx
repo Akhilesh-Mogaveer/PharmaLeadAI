@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -25,6 +25,8 @@ import {
 } from '@/services/copilotService';
 import { ConsentBadge, PriorityBadge, ScorePill } from '@/components/status/Badges';
 import { SUPPORTED_LANGUAGES } from '@/i18n';
+import { StreamingText, TypingDots } from '@/components/copilot/StreamingText';
+import { followUpsFor } from '@/components/copilot/AskAIWidget';
 
 const SUGGESTED_PROMPT_KEYS = ['brief', 'hot', 'stalled', 'score', 'reps', 'followups'] as const;
 
@@ -40,6 +42,7 @@ export const SalesCopilotPage: React.FC = () => {
     leads,
     opportunities,
     representatives,
+    tasks,
     submitDraftToComplianceQueue,
     pushToast,
   } = usePharmaLead();
@@ -56,7 +59,8 @@ export const SalesCopilotPage: React.FC = () => {
       leads.find((l) => l.id === initialLeadId) || leads[0],
       leads,
       opportunities,
-      representatives
+      representatives,
+      tasks
     ),
   ]);
 
@@ -70,22 +74,48 @@ export const SalesCopilotPage: React.FC = () => {
     setDraftApproved(false);
   }, [selectedLead]);
 
+  // Live-assistant feel: a short "thinking" pause, then the newest answer streams in word by word.
+  const [thinking, setThinking] = useState(false);
+  const [streamingId, setStreamingId] = useState<string | null>(null);
+  const thinkTimer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(thinkTimer.current), []);
+  const recordCount = leads.length + opportunities.length + tasks.length + representatives.length;
+
   const executePrompt = (promptText: string) => {
-    if (!promptText.trim()) return;
-    const res = runGroundedCopilotQuery(
-      promptText,
-      selectedLead,
-      leads,
-      opportunities,
-      representatives
-    );
-    setResponses((prev) => [res, ...prev]);
-    if (res.emailDraft) {
-      setDraft(res.emailDraft);
-      setDraftApproved(false);
-    }
+    if (!promptText.trim() || thinking) return;
     setInput('');
+    setThinking(true);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    thinkTimer.current = window.setTimeout(() => {
+      const res = runGroundedCopilotQuery(
+        promptText,
+        selectedLead,
+        leads,
+        opportunities,
+        representatives,
+        tasks
+      );
+      setThinking(false);
+      setStreamingId(res.id);
+      setResponses((prev) => [res, ...prev]);
+      if (res.emailDraft) {
+        setDraft(res.emailDraft);
+        setDraftApproved(false);
+      }
+    }, reduce ? 100 : 750);
   };
+
+  // A question handed over from the floating "Ask with AI" assistant (?q=…) is asked once on arrival.
+  const handedOverQuestion = searchParams.get('q');
+  useEffect(() => {
+    if (!handedOverQuestion) return;
+    executePrompt(handedOverQuestion);
+    return () => {
+      window.clearTimeout(thinkTimer.current);
+      setThinking(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handedOverQuestion]);
 
   const liveComplianceScan = scanDraftForComplianceIssues(draft.body, selectedLead.consentStatus);
 
@@ -165,7 +195,7 @@ export const SalesCopilotPage: React.FC = () => {
                 lang={i18n.resolvedLanguage}
                 className="input-field text-xs flex-1"
               />
-              <button type="submit" className="btn-ai text-xs shrink-0">
+              <button type="submit" disabled={thinking} className="btn-ai text-xs shrink-0 disabled:opacity-60">
                 <Send className="w-3.5 h-3.5" /> {t('copilot.ask')}
               </button>
             </form>
@@ -191,7 +221,17 @@ export const SalesCopilotPage: React.FC = () => {
 
           {/* Structured output: summary, supporting records, sources */}
           <div className="space-y-4">
+            {thinking && (
+              <div className="enterprise-card p-4 flex items-center gap-3 text-[13px] text-ink-secondary" role="status">
+                <span className="w-8 h-8 rounded-full bg-ai-50 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4 text-ai-500 motion-safe:animate-pulse" aria-hidden />
+                </span>
+                <TypingDots className="text-ai-500" />
+                {t('ai.thinking', { count: recordCount })}
+              </div>
+            )}
             {responses.map((resp, idx) => {
+              const isStreaming = resp.id === streamingId;
               const evidenceOpen = expandedEvidenceIds[resp.id] ?? idx === 0;
               return (
                 <div key={resp.id} className="enterprise-card p-5 space-y-4">
@@ -218,13 +258,13 @@ export const SalesCopilotPage: React.FC = () => {
                   {/* 1. Summary */}
                   <div className="space-y-1">
                     <p className="eyebrow">{t('copilot.summary')}</p>
-                    <p lang="en" className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
-                      {resp.narrative}
+                    <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                      <StreamingText lang="en" text={resp.narrative} stream={isStreaming} onDone={() => isStreaming && setStreamingId(null)} />
                     </p>
                   </div>
 
                   {/* 2. Collapsible Grounded Evidence */}
-                  {resp.cards.length > 0 && (
+                  {!isStreaming && resp.cards.length > 0 && (
                     <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
                       <button
                         type="button"
@@ -274,7 +314,7 @@ export const SalesCopilotPage: React.FC = () => {
                   )}
 
                   {/* 3. Referenced Record Shortcuts */}
-                  {resp.referencedIds.length > 0 && (
+                  {!isStreaming && resp.referencedIds.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                       <span className="text-[11px] text-slate-400 mr-1">{t('copilot.sources')}:</span>
                       {resp.referencedIds.map((refId) => (
@@ -288,6 +328,23 @@ export const SalesCopilotPage: React.FC = () => {
                           className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-teal-700 dark:text-teal-400 hover:underline inline-flex items-center gap-1"
                         >
                           {refId} <ExternalLink className="w-2.5 h-2.5" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Suggested follow-up questions under the newest answer */}
+                  {idx === 0 && !isStreaming && !thinking && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <span className="text-[11px] text-slate-400 mr-1">{t('ai.followUps')}:</span>
+                      {followUpsFor(resp.workflowLabel).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => executePrompt(t(`copilot.suggested.${k}`))}
+                          className="text-[11px] px-2.5 py-1 rounded-full border border-ai-100 bg-ai-50/60 text-ai-600 hover:bg-ai-50 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 transition-colors"
+                        >
+                          {t(`copilot.suggested.${k}`)}
                         </button>
                       ))}
                     </div>

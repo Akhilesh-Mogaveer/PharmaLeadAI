@@ -40,6 +40,7 @@ import { cn } from '@/utils/formatters';
 import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal';
 import { ToastContainer } from '@/components/feedback/ToastContainer';
 import { ParticleField } from '@/components/effects/ParticleField';
+import { AskAIWidget } from '@/components/copilot/AskAIWidget';
 
 const ROLES: UserRole[] = ['Administrator', 'Sales Manager', 'Sales Representative', 'Business Development Manager'];
 const MANAGEMENT_ROLES: UserRole[] = ['Administrator', 'Sales Manager', 'Business Development Manager'];
@@ -510,6 +511,7 @@ export const AppShell: React.FC = () => {
       </main>
 
       <CommandPaletteModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <AskAIWidget personaName={persona.name} />
       <ToastContainer />
     </div>
   );

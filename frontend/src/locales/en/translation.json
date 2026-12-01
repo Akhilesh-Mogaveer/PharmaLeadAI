@@ -1643,5 +1643,25 @@
   },
   "territories": {
     "leadsCount": "{{count}} leads"
+  },
+  "ai": {
+    "ask": "Ask with AI",
+    "title": "PharmaLead AI Assistant",
+    "subtitle": "Answers from your workspace records",
+    "greeting": "Hi {{name}}, how can I help you today?",
+    "greetingHint": "Ask about leads, opportunities, follow-ups or representatives. Try one of these:",
+    "thinking": "Analysing {{count}} records…",
+    "placeholder": "Ask about leads, deals or follow-ups…",
+    "send": "Send",
+    "openFull": "Open full Copilot",
+    "clear": "New chat",
+    "close": "Close assistant",
+    "copy": "Copy answer",
+    "copied": "Answer copied",
+    "followUps": "Suggested follow-ups",
+    "keyFacts": "Key facts",
+    "disclaimer": "Uses your CRM records only. Review before acting.",
+    "contextLead": "Context: {{name}}",
+    "stop": "Skip typing"
   }
 }
