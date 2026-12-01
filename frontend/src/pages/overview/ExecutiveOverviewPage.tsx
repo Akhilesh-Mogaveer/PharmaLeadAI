@@ -33,12 +33,12 @@ const STALL_DAYS = 14;
 const MiniBars: React.FC<{ values: number[]; tone: 'teal' | 'violet'; title: string }> = ({ values, tone, title }) => {
   const max = Math.max(1, ...values);
   return (
-    <span className="flex items-end gap-[3px] lg:gap-[5px] h-8 lg:h-12" role="img" aria-label={title} title={title}>
+    <span className="flex items-end gap-[3px] xl:gap-[5px] h-8 xl:h-12" role="img" aria-label={title} title={title}>
       {values.map((v, i) => (
         <span
           key={i}
           className={cn(
-            'w-[5px] lg:w-[9px] rounded-[2px]',
+            'w-[5px] xl:w-[9px] rounded-[2px]',
             v === 0
               ? 'bg-slate-200 dark:bg-white/10'
               : tone === 'teal'
@@ -62,7 +62,7 @@ const MiniArea: React.FC<{ values: number[]; title: string; dot?: boolean }> = (
   const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const [lx, ly] = xy[xy.length - 1];
   return (
-    <svg viewBox="0 0 100 40" className="w-16 h-8 lg:w-28 lg:h-12 overflow-visible" role="img" aria-label={title}>
+    <svg viewBox="0 0 100 40" className="w-16 h-8 xl:w-28 xl:h-12 overflow-visible" role="img" aria-label={title}>
       <title>{title}</title>
       <defs>
         <linearGradient id={`a${id}`} x1="0" x2="0" y1="0" y2="1">
@@ -222,9 +222,9 @@ export const ExecutiveOverviewPage: React.FC = () => {
           </span>
           {k.corner ?? (k.key === 'leads' && <ArrowUpRight className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-ink-tertiary group-hover:text-intel-600 transition-colors shrink-0" aria-hidden />)}
         </span>
-        <span className="flex-1 mt-1 lg:mt-2 flex items-end justify-between gap-2 min-h-0">
-          <span className="min-w-0">
-            <span className="block text-[22px] lg:text-[30px] leading-none font-bold tracking-tight text-ink tabular-nums">{k.value}</span>
+        <span className="mt-auto pt-1 lg:pt-2 flex items-end justify-between gap-2 min-w-0">
+          <span className="min-w-0 flex-1">
+            <span className="block whitespace-nowrap text-[22px] lg:text-[30px] leading-none font-bold tracking-tight text-ink tabular-nums">{k.value}</span>
             <span
               className={cn(
                 'mt-1.5 lg:mt-2.5 inline-flex items-center gap-1 text-[10.5px] lg:text-[13px] leading-snug [overflow-wrap:anywhere]',
@@ -235,7 +235,7 @@ export const ExecutiveOverviewPage: React.FC = () => {
               {k.context}
             </span>
           </span>
-          {k.viz && <span className="shrink-0 flex justify-end">{k.viz}</span>}
+          {k.viz && <span className="shrink min-w-0 overflow-hidden flex justify-end">{k.viz}</span>}
         </span>
       </button>
     );
