@@ -467,7 +467,7 @@ export const AdministrationPage: React.FC = () => {
             </h2>
             {(
               [
-                ['hotLeadAlert', 'Immediate alert on Hot (≥80) hospital demo requests'],
+                ['hotLeadAlert', 'Immediate alert on high-priority (score ≥ 80) hospital demo requests'],
                 ['duplicateQuarantine', 'Notify data stewards when ≥85% duplicate quarantined'],
                 ['stalled14Days', 'Escalate opportunities idle ≥14 days to Sales Manager'],
                 ['complianceGateBlock', 'Alert governance reviewer on UCPMP draft blocks'],

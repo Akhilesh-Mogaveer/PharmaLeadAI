@@ -192,7 +192,7 @@ export const LeadGovernancePanels: React.FC<{ lead: Lead }> = ({ lead }) => {
             <li key={i} className="border-l-2 border-slate-200 dark:border-slate-700 pl-3">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-900 dark:text-white">
-                  {h.score}/100 · {h.priority}
+                  {h.score}/100 · {tx(`status.priority.${h.priority}`, { defaultValue: h.priority })}
                 </span>
                 <span className="font-mono text-[10px] text-slate-400">{h.timestamp}</span>
               </div>

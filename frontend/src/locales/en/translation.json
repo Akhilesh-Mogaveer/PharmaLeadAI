@@ -133,9 +133,9 @@
       "Disqualified": "Disqualified"
     },
     "priority": {
-      "Hot": "Hot",
-      "Warm": "Warm",
-      "Cold": "Cold"
+      "Hot": "High",
+      "Warm": "Medium",
+      "Cold": "Low"
     },
     "consent": {
       "Granted": "Granted",
@@ -243,7 +243,7 @@
       "Deferred": "Deferred"
     },
     "notif": {
-      "hotLeadAlert": "Alert immediately on Hot (≥80) demo requests",
+      "hotLeadAlert": "Alert immediately on high-priority (score ≥ 80) demo requests",
       "duplicateQuarantine": "Notify data stewards when a ≥85% duplicate is held",
       "stalled14Days": "Escalate opportunities idle ≥14 days to the sales manager",
       "complianceGateBlock": "Alert the reviewer when a UCPMP draft is blocked"
@@ -427,7 +427,7 @@
     "capture": "Capture / Import",
     "views": {
       "all": "All leads",
-      "hot-unassigned": "Hot · unassigned",
+      "hot-unassigned": "High priority · unassigned",
       "distributors": "Distributors"
     },
     "searchPlaceholder": "Search organization, ID, contact, product or city",
@@ -535,9 +535,9 @@
       "title": "Qualification distribution",
       "desc": "Leads by score band",
       "nurture": "Nurture",
-      "cold": "Cold",
-      "warm": "Warm",
-      "hot": "Hot"
+      "cold": "Low",
+      "warm": "Medium",
+      "hot": "High"
     },
     "assignment": {
       "title": "Assignment efficiency",
@@ -1635,9 +1635,9 @@
     "ur0cqk": "Sales Representatives cannot override scores. Switch to a manager role.",
     "viawm7": "New score",
     "1p95l63": "New priority",
-    "qzyiyc": "Hot",
-    "1a8od4": "Warm",
-    "tja4hb": "Cold",
+    "qzyiyc": "High",
+    "1a8od4": "Medium",
+    "tja4hb": "Low",
     "1kwao11": "Mandatory justification (logged to audit)",
     "zzdnqk": "Record override"
   },

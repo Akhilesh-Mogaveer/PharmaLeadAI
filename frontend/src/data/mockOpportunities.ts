@@ -21,7 +21,7 @@ export const initialOpportunities: Opportunity[] = [
     nextActionSummary: 'On-site Molecular Tumour Board & Lab Wet-Run Demo with Dr. Arvind Deshmukh',
     winProbabilityIllustrative: 74,
     history: [
-      { stage: 'Qualified', changedAt: '2026-11-26 09:20', changedBy: 'Qualification Engine', note: 'Scored 92/100 (Hot)' },
+      { stage: 'Qualified', changedAt: '2026-11-26 09:20', changedBy: 'Qualification Engine', note: 'Scored 92/100 (High priority)' },
       { stage: 'Assigned', changedAt: '2026-11-26 10:05', changedBy: 'Sales Manager', note: 'Assigned to Ananya Rao' },
       { stage: 'Meeting Scheduled', changedAt: '2026-11-28 16:00', changedBy: 'Ananya Rao', note: 'Confirmed Dec 2 tumour board presentation' },
     ],

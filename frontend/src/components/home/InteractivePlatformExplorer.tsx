@@ -73,7 +73,7 @@ export const InteractivePlatformExplorer: React.FC = () => {
         meta: 'Synthetic demo feed of tenders & expansion filings',
         stats: [
           { label: 'Demo Signals', value: 'Seeded' },
-          { label: 'High Urgency', value: '11 Hot' },
+          { label: 'High Urgency', value: '11 High priority' },
           { label: 'Est. Deal Value', value: '₹14.2 Cr' },
         ],
       },

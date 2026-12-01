@@ -154,7 +154,7 @@ export const initialActivities: ActivityEvent[] = [
     leadId: 'LEAD-1002',
     organizationName: 'Vidhana Oncology & Daycare Centre',
     category: 'Scoring',
-    title: 'Explainable Qualification Completed (88/100 • Hot)',
+    title: 'Explainable Qualification Completed (88/100 • High priority)',
     description: 'Queued in Assignment Center for Bengaluru Oncology specialist.',
     actor: 'Qualification Engine',
     timestamp: '35 mins ago',
