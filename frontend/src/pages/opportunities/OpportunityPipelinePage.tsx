@@ -109,7 +109,7 @@ export const OpportunityPipelinePage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
-          <p className="eyebrow mb-1.5">{t('nav.groups.execution')}</p>
+          <p className="eyebrow mb-1.5">{t('nav.groups.operations')}</p>
           <h1 className="page-title">{t('pages.pipeline.title')}</h1>
           <p className="page-subtitle">{t('pages.pipeline.subtitle')}</p>
         </div>

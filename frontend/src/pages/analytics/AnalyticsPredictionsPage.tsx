@@ -211,7 +211,7 @@ export const AnalyticsPredictionsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={t('nav.groups.governance')}
+        eyebrow={t('nav.groups.intelligence')}
         title={t('analytics.title')}
         subtitle={
           <>

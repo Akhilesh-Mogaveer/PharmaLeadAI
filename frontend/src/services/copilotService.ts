@@ -1,5 +1,8 @@
 import { FollowUpTask, Lead, Opportunity, Representative } from '@/types';
 import { formatINR } from '@/utils/formatters';
+import { tx } from '@/i18n';
+
+const priorityLabel = (p: string) => tx(`status.priority.${p}`, { defaultValue: p });
 import { computeOpportunityRiskIntelligence } from './analyticsService';
 
 export const MISSING_RECORD_FACT = 'Information not available in the current records.';
@@ -269,7 +272,7 @@ export function runGroundedCopilotQuery(
       id: `COP-${Date.now()}`,
       workflowLabel: 'Qualification Score Explanation',
       prompt: query,
-      narrative: `${targetLead.organizationName} (${targetLead.id}) holds a rule-based qualification score of ${targetLead.qualificationScore}/100 (${targetLead.priority}) with ${targetLead.scoreDetails.dataCompleteness}% data confidence. Note: This measures commercial fit & readiness, not ML conversion probability.`,
+      narrative: `${targetLead.organizationName} (${targetLead.id}) holds a rule-based qualification score of ${targetLead.qualificationScore}/100 (${priorityLabel(targetLead.priority)} priority) with ${targetLead.scoreDetails.dataCompleteness}% data confidence. Note: This measures commercial fit & readiness, not ML conversion probability.`,
       referencedIds: [targetLead.id],
       timestamp: now,
       cards: [
@@ -352,7 +355,7 @@ export function runGroundedCopilotQuery(
       cards: matches.slice(0, 3).map((m) => ({
         type: 'lead-summary',
         title: `${m.organizationName} (${m.id})`,
-        badge: `Score ${m.qualificationScore}/100 • ${m.priority}`,
+        badge: `Score ${m.qualificationScore}/100 • ${priorityLabel(m.priority)}`,
         items: [
           { label: 'Primary Contact', value: `${m.contactName} (${m.contactTitle})` },
           { label: 'Product Interest', value: m.productInterest || MISSING_RECORD_FACT },
@@ -379,7 +382,7 @@ export function runGroundedCopilotQuery(
       {
         type: 'lead-summary',
         title: `${targetLead.organizationName} — Record Intelligence`,
-        badge: `Score ${targetLead.qualificationScore}/100 (${targetLead.priority})`,
+        badge: `Score ${targetLead.qualificationScore}/100 (${priorityLabel(targetLead.priority)})`,
         items: [
           { label: 'Contact & Role', value: `${targetLead.contactName} — ${targetLead.contactTitle}` },
           {

@@ -154,7 +154,7 @@ export const IntelligenceModulesSection: React.FC = () => {
                   <span className="text-slate-600 dark:text-slate-400">
                     Target Products: <strong>NGS Assays & Infusion Catheters</strong>
                   </span>
-                  <span className="font-mono font-bold text-teal-600">Urgency: Hot</span>
+                  <span className="font-mono font-bold text-teal-600">Urgency: High</span>
                 </div>
               </div>
 
@@ -162,15 +162,15 @@ export const IntelligenceModulesSection: React.FC = () => {
               <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
                 <div className="p-2 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   <span className="text-slate-400 block">Bengaluru</span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">3 Hot Signals</span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">3 High-priority Signals</span>
                 </div>
                 <div className="p-2 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   <span className="text-slate-400 block">Hyderabad</span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">2 Hot Signals</span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">2 High-priority Signals</span>
                 </div>
                 <div className="p-2 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   <span className="text-slate-400 block">Mumbai</span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">1 Hot Signal</span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">1 High-priority Signal</span>
                 </div>
               </div>
             </div>

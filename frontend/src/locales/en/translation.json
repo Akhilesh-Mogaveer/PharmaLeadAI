@@ -7,7 +7,9 @@
     "groups": {
       "intelligence": "Intelligence",
       "execution": "Commercial execution",
-      "governance": "Insights & governance"
+      "governance": "Governance",
+      "workspace": "Workspace",
+      "operations": "Commercial operations"
     },
     "overview": "Overview",
     "leads": "Lead Intelligence",
@@ -24,7 +26,14 @@
     "administration": "Administration",
     "main": "Main navigation",
     "breadcrumb": "Breadcrumb",
-    "workspace": "Workspace"
+    "workspace": "Workspace",
+    "sections": {
+      "home": "Home",
+      "leads": "Leads",
+      "intelligence": "Intelligence",
+      "opportunities": "Opportunities",
+      "compliance": "Compliance"
+    }
   },
   "roles": {
     "Administrator": "Administrator",
@@ -124,9 +133,9 @@
       "Disqualified": "Disqualified"
     },
     "priority": {
-      "Hot": "Hot",
-      "Warm": "Warm",
-      "Cold": "Cold"
+      "Hot": "High",
+      "Warm": "Medium",
+      "Cold": "Low"
     },
     "consent": {
       "Granted": "Granted",
@@ -234,7 +243,7 @@
       "Deferred": "Deferred"
     },
     "notif": {
-      "hotLeadAlert": "Alert immediately on Hot (≥80) demo requests",
+      "hotLeadAlert": "Alert immediately on high-priority (score ≥ 80) demo requests",
       "duplicateQuarantine": "Notify data stewards when a ≥85% duplicate is held",
       "stalled14Days": "Escalate opportunities idle ≥14 days to the sales manager",
       "complianceGateBlock": "Alert the reviewer when a UCPMP draft is blocked"
@@ -339,7 +348,11 @@
       "nothingStalledDesc": "No open opportunity has been idle {{days}}+ days.",
       "review": "Review recommendation",
       "potential": "{{value}} potential",
-      "daysInStage": "{{days}}d in stage"
+      "daysInStage": "{{days}}d in stage",
+      "centerTitle": "Action center",
+      "tabOverdue": "Overdue · {{count}}",
+      "tabHot": "High priority · {{count}}",
+      "noOverdue": "No overdue follow-ups"
     },
     "risk": {
       "title": "Opportunity risk",
@@ -377,7 +390,35 @@
     "linkAnalytics": "Analytics",
     "linkPipeline": "Pipeline",
     "linkDetails": "Details",
-    "linkTerritories": "Territories"
+    "linkTerritories": "Territories",
+    "hero": {
+      "title": "Pharmaceutical commercial intelligence",
+      "desc": "Capture, qualify, assign and convert institutional leads, with every step explained and reviewed."
+    },
+    "workflow": {
+      "title": "Commercial workflow",
+      "leads": "Leads",
+      "leadsVerbs": "Capture · Qualify · Verify",
+      "leadsCount": "{{count}} leads",
+      "intelligence": "Intelligence",
+      "intelligenceVerbs": "Analyze · Score · Prioritize",
+      "intelligenceCount": "{{count}} qualified",
+      "opportunities": "Opportunities",
+      "opportunitiesVerbs": "Track · Convert · Grow",
+      "opportunitiesCount": "{{count}} open",
+      "compliance": "Compliance",
+      "complianceVerbs": "Review · Assess · Mitigate",
+      "complianceCount": "{{count}} to review"
+    },
+    "cta": {
+      "tagline": "The intelligence layer for pharmaceutical growth",
+      "button": "Ask the AI Sales Copilot",
+      "line1": "The Intelligence Layer for",
+      "line2": "Pharmaceutical Growth"
+    },
+    "alerts": {
+      "title": "Priority alerts"
+    }
   },
   "leads": {
     "eyebrow": "Lead intelligence",
@@ -386,7 +427,7 @@
     "capture": "Capture / Import",
     "views": {
       "all": "All leads",
-      "hot-unassigned": "Hot · unassigned",
+      "hot-unassigned": "High priority · unassigned",
       "distributors": "Distributors"
     },
     "searchPlaceholder": "Search organization, ID, contact, product or city",
@@ -494,9 +535,9 @@
       "title": "Qualification distribution",
       "desc": "Leads by score band",
       "nurture": "Nurture",
-      "cold": "Cold",
-      "warm": "Warm",
-      "hot": "Hot"
+      "cold": "Low",
+      "warm": "Medium",
+      "hot": "High"
     },
     "assignment": {
       "title": "Assignment efficiency",
@@ -1594,9 +1635,9 @@
     "ur0cqk": "Sales Representatives cannot override scores. Switch to a manager role.",
     "viawm7": "New score",
     "1p95l63": "New priority",
-    "qzyiyc": "Hot",
-    "1a8od4": "Warm",
-    "tja4hb": "Cold",
+    "qzyiyc": "High",
+    "1a8od4": "Medium",
+    "tja4hb": "Low",
     "1kwao11": "Mandatory justification (logged to audit)",
     "zzdnqk": "Record override"
   },

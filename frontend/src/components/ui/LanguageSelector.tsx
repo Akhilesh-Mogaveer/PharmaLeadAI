@@ -8,9 +8,10 @@ import { cn } from '@/utils/formatters';
  * Reusable language selector. Switching language re-renders the UI in place
  * (no reload) and the choice persists across sessions.
  */
-export const LanguageSelector: React.FC<{ variant?: 'light' | 'compact'; className?: string }> = ({
+export const LanguageSelector: React.FC<{ variant?: 'light' | 'compact'; className?: string; triggerClassName?: string }> = ({
   variant = 'light',
   className,
+  triggerClassName,
 }) => {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -47,12 +48,15 @@ export const LanguageSelector: React.FC<{ variant?: 'light' | 'compact'; classNa
         aria-controls={menuId}
         aria-label={`${t('language.change')} (${current.native})`}
         title={t('language.change')}
-        className={cn(
-          'inline-flex items-center gap-1.5 h-8 rounded-md text-ink-secondary hover:text-ink hover:bg-surface-subtle transition-colors',
-          variant === 'compact' ? 'w-8 justify-center' : 'px-2'
-        )}
+        className={
+          triggerClassName ??
+          cn(
+            'inline-flex items-center gap-1.5 h-8 rounded-md text-ink-secondary hover:text-ink hover:bg-surface-subtle transition-colors',
+            variant === 'compact' ? 'w-8 justify-center' : 'px-2'
+          )
+        }
       >
-        <Languages className="w-4 h-4 shrink-0" aria-hidden />
+        <Languages className={triggerClassName ? 'w-[18px] h-[18px] shrink-0' : 'w-4 h-4 shrink-0'} aria-hidden />
         {variant !== 'compact' && <span className="text-[12px] font-medium max-w-[6rem] truncate">{current.native}</span>}
       </button>
       {open && (
@@ -60,7 +64,7 @@ export const LanguageSelector: React.FC<{ variant?: 'light' | 'compact'; classNa
           id={menuId}
           role="listbox"
           aria-label={t('language.label')}
-          className="absolute right-0 mt-2 w-52 popover p-1.5 z-50"
+          className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] popover p-1.5 z-50"
         >
           {SUPPORTED_LANGUAGES.map((l) => {
             const active = l.code === current.code;

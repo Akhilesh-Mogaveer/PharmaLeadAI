@@ -448,7 +448,7 @@ export const LeadCaptureImportPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
-          <p className="eyebrow mb-1.5">{t('nav.groups.intelligence')}</p>
+          <p className="eyebrow mb-1.5">{t('nav.groups.workspace')}</p>
           <h1 className="page-title">{t('pages.capture.title')}</h1>
           <p className="page-subtitle">{t('pages.capture.subtitle')}</p>
         </div>

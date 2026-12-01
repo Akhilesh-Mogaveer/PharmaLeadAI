@@ -7,7 +7,9 @@
     "groups": {
       "intelligence": "ఇంటెలిజెన్స్",
       "execution": "వాణిజ్య అమలు",
-      "governance": "అంతర్దృష్టులు & పాలన"
+      "governance": "పాలన",
+      "workspace": "వర్క్‌స్పేస్",
+      "operations": "వాణిజ్య కార్యకలాపాలు"
     },
     "overview": "అవలోకనం",
     "leads": "లీడ్ ఇంటెలిజెన్స్",
@@ -24,7 +26,14 @@
     "administration": "నిర్వహణ",
     "main": "ప్రధాన నావిగేషన్",
     "breadcrumb": "బ్రెడ్‌క్రంబ్",
-    "workspace": "వర్క్‌స్పేస్"
+    "workspace": "వర్క్‌స్పేస్",
+    "sections": {
+      "home": "హోమ్",
+      "leads": "లీడ్‌లు",
+      "intelligence": "ఇంటెలిజెన్స్",
+      "opportunities": "అవకాశాలు",
+      "compliance": "అనుపాలన"
+    }
   },
   "roles": {
     "Administrator": "నిర్వాహకుడు",
@@ -339,7 +348,11 @@
       "nothingStalledDesc": "ఏ ఓపెన్ అవకాశం {{days}}+ రోజులుగా నిష్క్రియంగా లేదు.",
       "review": "సిఫార్సు చూడండి",
       "potential": "{{value}} సామర్థ్యం",
-      "daysInStage": "దశలో {{days}} రోజులు"
+      "daysInStage": "దశలో {{days}} రోజులు",
+      "centerTitle": "చర్యల కేంద్రం",
+      "tabOverdue": "గడువు మీరినవి · {{count}}",
+      "tabHot": "అధిక ప్రాధాన్యత · {{count}}",
+      "noOverdue": "గడువు మీరిన ఫాలో-అప్‌లు లేవు"
     },
     "risk": {
       "title": "అవకాశ ప్రమాదం",
@@ -377,7 +390,35 @@
     "linkAnalytics": "విశ్లేషణ",
     "linkPipeline": "పైప్‌లైన్",
     "linkDetails": "వివరాలు",
-    "linkTerritories": "ప్రాంతాలు"
+    "linkTerritories": "ప్రాంతాలు",
+    "hero": {
+      "title": "ఔషధ వాణిజ్య ఇంటెలిజెన్స్",
+      "desc": "సంస్థాగత లీడ్‌లను సేకరించండి, అర్హత నిర్ణయించండి, కేటాయించండి, మార్చండి — ప్రతి అడుగు వివరణ మరియు సమీక్షతో."
+    },
+    "workflow": {
+      "title": "వాణిజ్య కార్యప్రవాహం",
+      "leads": "లీడ్‌లు",
+      "leadsVerbs": "సేకరణ · అర్హత · ధృవీకరణ",
+      "leadsCount": "{{count}} లీడ్‌లు",
+      "intelligence": "ఇంటెలిజెన్స్",
+      "intelligenceVerbs": "విశ్లేషణ · స్కోర్ · ప్రాధాన్యత",
+      "intelligenceCount": "{{count}} అర్హత",
+      "opportunities": "అవకాశాలు",
+      "opportunitiesVerbs": "ట్రాక్ · మార్చు · వృద్ధి",
+      "opportunitiesCount": "{{count}} ఓపెన్",
+      "compliance": "అనుపాలన",
+      "complianceVerbs": "సమీక్ష · అంచనా · నివారణ",
+      "complianceCount": "సమీక్షకు {{count}}"
+    },
+    "cta": {
+      "tagline": "ఔషధ వృద్ధి కోసం ఇంటెలిజెన్స్ పొర",
+      "button": "AI సేల్స్ కోపైలట్‌ను అడగండి",
+      "line1": "ఇంటెలిజెన్స్ పొర —",
+      "line2": "ఔషధ వృద్ధి కోసం"
+    },
+    "alerts": {
+      "title": "ప్రాధాన్యత హెచ్చరికలు"
+    }
   },
   "leads": {
     "eyebrow": "లీడ్ ఇంటెలిజెన్స్",

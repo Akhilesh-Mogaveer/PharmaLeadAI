@@ -7,7 +7,9 @@
     "groups": {
       "intelligence": "நுண்ணறிவு",
       "execution": "வணிக செயல்பாடு",
-      "governance": "பகுப்பாய்வு மற்றும் நிர்வாகம்"
+      "governance": "நிர்வாகம்",
+      "workspace": "பணியிடம்",
+      "operations": "வணிகச் செயல்பாடுகள்"
     },
     "overview": "மேலோட்டம்",
     "leads": "லீட் நுண்ணறிவு",
@@ -24,7 +26,14 @@
     "administration": "நிர்வாகம்",
     "main": "முதன்மை வழிசெலுத்தல்",
     "breadcrumb": "பிரெட்க்ரம்ப்",
-    "workspace": "பணியிடம்"
+    "workspace": "பணியிடம்",
+    "sections": {
+      "home": "முகப்பு",
+      "leads": "லீட்கள்",
+      "intelligence": "நுண்ணறிவு",
+      "opportunities": "வாய்ப்புகள்",
+      "compliance": "இணக்கம்"
+    }
   },
   "roles": {
     "Administrator": "நிர்வாகி",
@@ -339,7 +348,11 @@
       "nothingStalledDesc": "எந்த திறந்த வாய்ப்பும் {{days}}+ நாட்களாக செயலற்று இல்லை.",
       "review": "பரிந்துரையைப் பார்",
       "potential": "{{value}} சாத்தியம்",
-      "daysInStage": "நிலையில் {{days}} நாள்"
+      "daysInStage": "நிலையில் {{days}} நாள்",
+      "centerTitle": "செயல் மையம்",
+      "tabOverdue": "காலம் கடந்தவை · {{count}}",
+      "tabHot": "உயர் முன்னுரிமை · {{count}}",
+      "noOverdue": "காலம் கடந்த பின்தொடர்தல்கள் இல்லை"
     },
     "risk": {
       "title": "வாய்ப்பு அபாயம்",
@@ -377,7 +390,35 @@
     "linkAnalytics": "பகுப்பாய்வு",
     "linkPipeline": "பைப்லைன்",
     "linkDetails": "விவரங்கள்",
-    "linkTerritories": "பிராந்தியங்கள்"
+    "linkTerritories": "பிராந்தியங்கள்",
+    "hero": {
+      "title": "மருந்து வணிக நுண்ணறிவு",
+      "desc": "நிறுவன லீட்களைப் பதிவுசெய்து, தகுதிப்படுத்தி, ஒதுக்கி, மாற்றுங்கள் — ஒவ்வொரு படியும் விளக்கத்துடனும் மதிப்பாய்வுடனும்."
+    },
+    "workflow": {
+      "title": "வணிகப் பணிப்பாய்வு",
+      "leads": "லீட்கள்",
+      "leadsVerbs": "பதிவு · தகுதி · சரிபார்ப்பு",
+      "leadsCount": "{{count}} லீட்கள்",
+      "intelligence": "நுண்ணறிவு",
+      "intelligenceVerbs": "பகுப்பாய்வு · மதிப்பீடு · முன்னுரிமை",
+      "intelligenceCount": "{{count}} தகுதியானவை",
+      "opportunities": "வாய்ப்புகள்",
+      "opportunitiesVerbs": "கண்காணி · மாற்று · வளர்",
+      "opportunitiesCount": "{{count}} திறந்தவை",
+      "compliance": "இணக்கம்",
+      "complianceVerbs": "மதிப்பாய்வு · மதிப்பீடு · தணிப்பு",
+      "complianceCount": "மதிப்பாய்வுக்கு {{count}}"
+    },
+    "cta": {
+      "tagline": "மருந்து வளர்ச்சிக்கான நுண்ணறிவு அடுக்கு",
+      "button": "AI விற்பனை கோபைலட்டிடம் கேள்",
+      "line1": "நுண்ணறிவு அடுக்கு —",
+      "line2": "மருந்து வளர்ச்சிக்கு"
+    },
+    "alerts": {
+      "title": "முன்னுரிமை எச்சரிக்கைகள்"
+    }
   },
   "leads": {
     "eyebrow": "லீட் நுண்ணறிவு",

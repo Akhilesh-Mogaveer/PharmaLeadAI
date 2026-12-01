@@ -52,7 +52,7 @@ export const EvidenceMetricsSummary: React.FC<EvidenceMetricsSummaryProps> = ({
                 : 'bg-teal-50 text-teal-700 border border-teal-200'
             }`}
           >
-            {priority}
+            {tx(`status.priority.${priority}`, { defaultValue: priority })}
           </span>
         </div>
       </div>

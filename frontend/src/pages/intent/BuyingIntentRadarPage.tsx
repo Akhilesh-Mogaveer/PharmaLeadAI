@@ -260,7 +260,7 @@ export const BuyingIntentRadarPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="eyebrow mb-1.5">{t('nav.groups.intelligence')}</p>
+          <p className="eyebrow mb-1.5">{t('nav.groups.workspace')}</p>
           <h1 className="page-title">{t('pages.intent.title')}</h1>
           <p className="page-subtitle">{t('pages.intent.subtitle')}</p>
           <div className="mt-2">

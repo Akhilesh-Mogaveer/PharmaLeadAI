@@ -67,7 +67,7 @@ export const EnterpriseNavbar: React.FC<EnterpriseNavbarProps> = ({ onOpenLogin 
     <header
       ref={navRef}
       className={cn(
-        'fixed top-0 inset-x-0 z-40 bg-surface/95 backdrop-blur border-b transition-colors',
+        'anim-slide-down fixed top-0 inset-x-0 z-40 bg-surface/95 backdrop-blur border-b transition-colors',
         scrolled ? 'border-line' : 'border-transparent'
       )}
     >
