@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, ChevronRight, FlaskConical, ShieldCheck } from 'lucide-react';
 import { AnimatePresence, animate, motion, useReducedMotion, type Variants } from 'framer-motion';
+import { ParticleField } from '@/components/effects/ParticleField';
 
 interface HeroSectionProps {
   onOpenLogin: () => void;
@@ -73,6 +74,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onOpenLogin }) => {
     <section className="relative overflow-hidden min-h-[100svh] flex items-center pt-24 pb-12 md:pt-28 md:pb-16 bg-canvas">
       {/* Soft drifting glow behind the hero */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="hero-grid absolute inset-0" />
+        <ParticleField rgb="13, 148, 136" density={0.45} linkDistance={140} opacity={0.5} />
         <motion.div
           className="absolute -top-24 -left-24 w-[28rem] h-[28rem] rounded-full bg-intel-500/15 blur-3xl"
           animate={reduceMotion ? undefined : { x: [0, 40, 0], y: [0, 30, 0] }}

@@ -18,6 +18,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { motion, useReducedMotion } from 'framer-motion';
+import { CountUp } from '@/components/effects/CountUp';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import { cn, formatINR } from '@/utils/formatters';
 import { OpportunityStage, TherapeuticArea } from '@/types';
@@ -82,6 +84,7 @@ const MiniArea: React.FC<{ values: number[]; title: string; dot?: boolean }> = (
 export const ExecutiveOverviewPage: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const reduceMotion = useReducedMotion();
   const ts = (group: string, v: string) => t(`status.${group}.${v}`, { defaultValue: v });
   const { currentRole, leads, opportunities, flaggedDrafts } = usePharmaLead();
 
@@ -207,13 +210,17 @@ export const ExecutiveOverviewPage: React.FC = () => {
     { key: 'compliance', icon: ShieldCheck, path: '/compliance', count: t('overview.workflow.complianceCount', { count: complianceHolds + consentGated }) },
   ] as const;
 
-  const KpiCard = ({ k }: { k: Kpi }) => {
+  const KpiCard = ({ k, index, side }: { k: Kpi; index: number; side: 'left' | 'right' }) => {
     const Icon = k.icon;
     return (
-      <button
+      <motion.button
         type="button"
         onClick={() => navigate(k.path)}
-        className="group h-full w-full min-h-[116px] sm:min-h-0 text-left rounded-xl lg:rounded-2xl bg-white/[0.93] dark:bg-navy-900/90 backdrop-blur-md border border-white/80 dark:border-white/10 px-3 py-2.5 lg:px-5 lg:py-4 flex flex-col overflow-hidden shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)] hover:bg-white dark:hover:bg-navy-850 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
+        initial={reduceMotion ? false : { opacity: 0, x: side === 'left' ? -24 : 24 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.55, delay: 0.1 + index * 0.08, ease: [0.22, 1, 0.36, 1] }}
+        whileHover={reduceMotion ? undefined : { y: -3 }}
+        className="group h-full w-full min-h-[116px] sm:min-h-0 text-left rounded-xl lg:rounded-2xl bg-white/[0.93] dark:bg-navy-900/90 backdrop-blur-md border border-white/80 dark:border-white/10 px-3 py-2.5 lg:px-5 lg:py-4 flex flex-col overflow-hidden shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)] hover:bg-white hover:shadow-[0_18px_40px_-16px_rgba(0,0,0,0.8),0_0_0_1px_rgba(32,214,208,0.35)] dark:hover:bg-navy-850 transition-[background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
       >
         <span className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 lg:gap-2.5 min-w-0">
@@ -224,7 +231,7 @@ export const ExecutiveOverviewPage: React.FC = () => {
         </span>
         <span className="mt-auto pt-1 lg:pt-2 flex items-end justify-between gap-2 min-w-0">
           <span className="min-w-0 flex-1">
-            <span className="block whitespace-nowrap text-[22px] lg:text-[30px] leading-none font-bold tracking-tight text-ink tabular-nums">{k.value}</span>
+            <span className="block whitespace-nowrap text-[22px] lg:text-[30px] leading-none font-bold tracking-tight text-ink tabular-nums">{typeof k.value === 'number' ? <CountUp to={k.value} delay={0.3 + index * 0.08} /> : k.value}</span>
             <span
               className={cn(
                 'mt-1.5 lg:mt-2.5 inline-flex items-center gap-1 text-[10.5px] lg:text-[13px] leading-snug [overflow-wrap:anywhere]',
@@ -237,7 +244,7 @@ export const ExecutiveOverviewPage: React.FC = () => {
           </span>
           {k.viz && <span className="shrink min-w-0 overflow-hidden flex justify-end">{k.viz}</span>}
         </span>
-      </button>
+      </motion.button>
     );
   };
 
@@ -287,8 +294,8 @@ export const ExecutiveOverviewPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,25%)_minmax(0,1fr)_minmax(0,25%)] gap-3 lg:gap-6 sm:h-[calc(100vh-100px)] sm:min-h-[480px] sm:max-h-[860px]">
         {/* Left KPI column */}
         <div className="contents sm:grid sm:grid-rows-4 sm:gap-3 lg:gap-4 sm:min-h-0">
-          {leftKpis.map((k) => (
-            <KpiCard key={k.key} k={k} />
+          {leftKpis.map((k, i) => (
+            <KpiCard key={k.key} k={k} index={i} side="left" />
           ))}
         </div>
 
@@ -303,8 +310,17 @@ export const ExecutiveOverviewPage: React.FC = () => {
                     <feGaussianBlur stdDeviation="1.4" />
                   </filter>
                 </defs>
-                <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(32,214,208,0.7)" strokeWidth="1.8" filter="url(#overview-ring-glow)" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#9AF5F0" strokeWidth="0.45" />
+                {/* Ring draws itself in, then a light pulse orbits it */}
+                <circle className="anim-ring-draw" pathLength={1} transform="rotate(-90 50 50)" cx="50" cy="50" r="38" fill="none" stroke="rgba(32,214,208,0.7)" strokeWidth="1.8" filter="url(#overview-ring-glow)" />
+                <circle className="anim-ring-draw" pathLength={1} transform="rotate(-90 50 50)" cx="50" cy="50" r="38" fill="none" stroke="#9AF5F0" strokeWidth="0.45" />
+                <circle className="anim-spin-slow" cx="50" cy="50" r="31" fill="none" stroke="rgba(154,245,240,0.28)" strokeWidth="0.35" strokeDasharray="0.8 2.2" />
+                <circle className="anim-spin-slow-rev" cx="50" cy="50" r="44" fill="none" stroke="rgba(154,245,240,0.16)" strokeWidth="0.3" strokeDasharray="4 6" />
+                {!reduceMotion && (
+                  <g className="anim-orbit">
+                    <circle cx="50" cy="12" r="1.6" fill="#E6FFFD" filter="url(#overview-ring-glow)" />
+                    <circle cx="50" cy="12" r="0.8" fill="#FFFFFF" />
+                  </g>
+                )}
                 {ringDots.map(([cx, cy]) => (
                   <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="0.9" fill="#E6FFFD" filter="url(#overview-ring-glow)" />
                 ))}
@@ -313,7 +329,15 @@ export const ExecutiveOverviewPage: React.FC = () => {
                 ))}
               </svg>
               {workflow.map((w, i) => (
-                <WorkflowNode key={w.key} w={w} className="absolute -translate-x-1/2 -translate-y-1/2" style={nodeSpots[i]} />
+                <div key={w.key} className="absolute -translate-x-1/2 -translate-y-1/2" style={nodeSpots[i]}>
+                  <motion.div
+                    initial={reduceMotion ? false : { opacity: 0, scale: 0.6 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.6 + i * 0.15 }}
+                  >
+                    <WorkflowNode w={w} className="anim-float" style={{ animationDelay: `${i * 0.9}s` }} />
+                  </motion.div>
+                </div>
               ))}
             </div>
           </div>
@@ -327,11 +351,14 @@ export const ExecutiveOverviewPage: React.FC = () => {
             ))}
           </ol>
 
-          <button
+          <motion.button
             type="button"
             onClick={() => navigate('/copilot')}
+            initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.9, ease: [0.22, 1, 0.36, 1] }}
             aria-label={`${t('overview.cta.tagline')} — ${t('overview.cta.button')}`}
-            className="group mt-4 sm:mt-2 lg:mt-3 mx-auto w-full max-w-[38rem] flex items-center justify-between gap-3 lg:gap-4 rounded-2xl border-2 border-brand-cyan/60 bg-brand-950/70 backdrop-blur-md px-3 lg:px-4 py-2.5 lg:py-3.5 text-left shadow-[0_0_34px_-6px_rgba(32,214,208,0.65)] hover:border-brand-cyan transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
+            className="group mt-4 sm:mt-2 lg:mt-3 mx-auto w-full max-w-[38rem] flex items-center justify-between gap-3 lg:gap-4 rounded-2xl border-2 border-brand-cyan/60 bg-brand-950/70 backdrop-blur-md px-3 lg:px-4 py-2.5 lg:py-3.5 text-left shadow-[0_0_34px_-6px_rgba(32,214,208,0.65)] anim-glow-pulse hover:border-brand-cyan transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
           >
             <span className="flex items-center gap-3 lg:gap-4 min-w-0">
               <span className="w-9 h-9 lg:w-12 lg:h-12 rounded-xl bg-brand-900/80 border border-brand-cyan/30 flex items-center justify-center shrink-0">
@@ -343,15 +370,15 @@ export const ExecutiveOverviewPage: React.FC = () => {
               </span>
             </span>
             <span className="w-9 h-9 lg:w-12 lg:h-12 rounded-full bg-brand-900 border-2 border-brand-cyan text-white flex items-center justify-center shrink-0 shadow-[0_0_18px_rgba(32,214,208,0.6)] group-hover:bg-brand-cyan group-hover:text-brand-950 transition-colors">
-              <ArrowRight className="w-5 h-5" aria-hidden />
+              <ArrowRight className="w-5 h-5 transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden />
             </span>
-          </button>
+          </motion.button>
         </div>
 
         {/* Right KPI column (top two rows, as in the reference) */}
         <div className="contents sm:grid sm:grid-rows-4 sm:gap-3 lg:gap-4 sm:min-h-0">
-          {rightKpis.map((k) => (
-            <KpiCard key={k.key} k={k} />
+          {rightKpis.map((k, i) => (
+            <KpiCard key={k.key} k={k} index={i + 1} side="right" />
           ))}
         </div>
       </div>

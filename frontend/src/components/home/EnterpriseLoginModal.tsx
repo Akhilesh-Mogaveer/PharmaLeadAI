@@ -5,6 +5,7 @@ import { ArrowRight, Briefcase, Building2, Lock, UserCheck, UserCog, X } from 'l
 import { usePharmaLead } from '@/context/PharmaLeadContext';
 import { UserRole } from '@/types';
 import { PharmaLeadLogo } from '@/components/brand/PharmaLeadLogo';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
 interface EnterpriseLoginModalProps {
   open: boolean;
@@ -24,6 +25,7 @@ export const EnterpriseLoginModal: React.FC<EnterpriseLoginModalProps> = ({ open
   const { t } = useTranslation();
   const { setCurrentRole } = usePharmaLead();
   const titleId = useId();
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
@@ -32,8 +34,6 @@ export const EnterpriseLoginModal: React.FC<EnterpriseLoginModalProps> = ({ open
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
-
   const choose = (role: UserRole) => {
     setCurrentRole(role);
     onClose();
@@ -41,9 +41,23 @@ export const EnterpriseLoginModal: React.FC<EnterpriseLoginModalProps> = ({ open
   };
 
   return (
+    <AnimatePresence>
+    {open && (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="absolute inset-0 bg-navy-950/60" onClick={onClose} aria-hidden />
-      <div
+      <motion.div
+        className="absolute inset-0 bg-navy-950/60 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+      />
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: 16, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.98 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -61,17 +75,22 @@ export const EnterpriseLoginModal: React.FC<EnterpriseLoginModalProps> = ({ open
         </div>
 
         <ul className="mt-5 divide-y divide-line border border-line rounded-lg overflow-hidden">
-          {PERSONAS.map((p) => {
+          {PERSONAS.map((p, i) => {
             const Icon = p.icon;
             return (
-              <li key={p.role}>
+              <motion.li
+                key={p.role}
+                initial={reduceMotion ? false : { opacity: 0, x: -12 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.3, delay: 0.12 + i * 0.06, ease: [0.22, 1, 0.36, 1] }}
+              >
                 <button
                   type="button"
                   onClick={() => choose(p.role)}
                   className="group w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-surface-muted focus-visible:bg-surface-muted transition-colors"
                 >
-                  <span className="w-9 h-9 rounded-md bg-surface-subtle border border-line flex items-center justify-center shrink-0">
-                    <Icon className="w-4 h-4 text-ink-secondary" aria-hidden />
+                  <span className="w-9 h-9 rounded-md bg-surface-subtle border border-line flex items-center justify-center shrink-0 transition-colors group-hover:bg-intel-50 group-hover:border-intel-500/40">
+                    <Icon className="w-4 h-4 text-ink-secondary transition-colors group-hover:text-intel-600" aria-hidden />
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="flex flex-wrap items-baseline gap-x-2">
@@ -81,9 +100,9 @@ export const EnterpriseLoginModal: React.FC<EnterpriseLoginModalProps> = ({ open
                     <span className="block text-meta text-ink-secondary mt-0.5">{t(`login.desc.${p.role}`)}</span>
                   </span>
                   <span className="sr-only">{t('login.open')}</span>
-                  <ArrowRight className="w-4 h-4 text-ink-tertiary group-hover:text-intel-600 transition-colors shrink-0" aria-hidden />
+                  <ArrowRight className="w-4 h-4 text-ink-tertiary group-hover:text-intel-600 transition-all motion-safe:group-hover:translate-x-1 shrink-0" aria-hidden />
                 </button>
-              </li>
+              </motion.li>
             );
           })}
         </ul>
@@ -92,7 +111,9 @@ export const EnterpriseLoginModal: React.FC<EnterpriseLoginModalProps> = ({ open
           <Lock className="w-3.5 h-3.5" aria-hidden />
           {t('login.securityNote')}
         </p>
-      </div>
+      </motion.div>
     </div>
+    )}
+    </AnimatePresence>
   );
 };

@@ -39,6 +39,7 @@ import { UserRole } from '@/types';
 import { cn } from '@/utils/formatters';
 import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal';
 import { ToastContainer } from '@/components/feedback/ToastContainer';
+import { ParticleField } from '@/components/effects/ParticleField';
 
 const ROLES: UserRole[] = ['Administrator', 'Sales Manager', 'Sales Representative', 'Business Development Manager'];
 const MANAGEMENT_ROLES: UserRole[] = ['Administrator', 'Sales Manager', 'Business Development Manager'];
@@ -215,8 +216,8 @@ export const AppShell: React.FC = () => {
   return (
     <div className="min-h-screen text-ink">
       {/* Full-bleed lab background on every workspace page; lightly tinted on the Overview so the photo stays clearly visible */}
-      <div aria-hidden className="fixed inset-0 -z-10 pointer-events-none bg-brand-950">
-        <img src={LAB_IMAGE} alt="" className="w-full h-full object-cover object-center" />
+      <div aria-hidden className="fixed inset-0 -z-10 pointer-events-none bg-brand-950 overflow-hidden">
+        <img src={LAB_IMAGE} alt="" className="anim-ken-burns w-full h-full object-cover object-center" />
         {isOverview ? (
           <div className="absolute inset-0 bg-gradient-to-b from-brand-950/30 via-transparent to-brand-950/35" />
         ) : (
@@ -225,6 +226,8 @@ export const AppShell: React.FC = () => {
             <div className="absolute inset-0 bg-gradient-to-r from-brand-950/45 via-transparent to-brand-950/40" />
           </>
         )}
+        {/* Floating molecular particles over the lab photograph */}
+        <ParticleField rgb="125, 243, 238" density={isOverview ? 0.35 : 0.22} linkDistance={150} opacity={isOverview ? 0.6 : 0.4} glow />
       </div>
 
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] btn-primary">
@@ -233,7 +236,7 @@ export const AppShell: React.FC = () => {
 
       {/* ============ TOP BAR ============ */}
       <header className="sticky top-0 z-30">
-        <div className="flex items-center gap-3 px-3 sm:px-5 lg:px-6 h-[76px]">
+        <div className="anim-slide-down flex items-center gap-3 px-3 sm:px-5 lg:px-6 h-[76px]">
           <button type="button" onClick={() => setMobileOpen(true)} className={cn(glassBtn, 'lg:hidden')} aria-label={t('shell.openNav')}>
             <Menu className="w-[18px] h-[18px]" />
           </button>
@@ -408,7 +411,7 @@ export const AppShell: React.FC = () => {
       {/* ============ LEFT RAIL (contextual modules) ============ */}
       <aside
         aria-label={activeSection.label}
-        className="hidden lg:flex fixed left-0 top-[92px] z-20 w-16 flex-col items-center gap-1.5 py-3 rounded-r-2xl bg-brand-950/70 backdrop-blur-md border border-l-0 border-white/10 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.7)]"
+        className="anim-fade-in hidden lg:flex fixed left-0 top-[92px] z-20 w-16 flex-col items-center gap-1.5 py-3 rounded-r-2xl bg-brand-950/70 backdrop-blur-md border border-l-0 border-white/10 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.7)]"
       >
         {railItems.map((it, i) => {
           const Icon = it.icon;
