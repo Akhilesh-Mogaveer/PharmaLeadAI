@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tx } from '@/i18n';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   UserCheck,
@@ -66,7 +67,7 @@ export const AssignmentCenterPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
-          <p className="eyebrow mb-1.5">{t('nav.groups.execution')}</p>
+          <p className="eyebrow mb-1.5">{t('nav.groups.operations')}</p>
           <h1 className="page-title">{t('pages.assignment.title')}</h1>
           <p className="page-subtitle">{t('pages.assignment.subtitle')}</p>
         </div>
@@ -192,7 +193,9 @@ export const AssignmentCenterPage: React.FC = () => {
             {/* Top Recommendation Banner */}
             {topRecommended && (
               <div className="p-4 rounded-xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-                <div className="text-xs min-w-0">
+                <div className="text-xs min-w-0 flex items-start gap-3.5">
+                  {topRecommended.eligible && <ScoreRing value={topRecommended.totalMatchScore} label={t('assign.weights')} />}
+                  <div className="min-w-0">
                   <p className="font-semibold text-teal-950 dark:text-teal-100 flex items-center gap-1.5 text-[13px]">
                     <UserCheck className="w-4 h-4 text-teal-600 shrink-0" />
                     {t('assign.recommended', { name: topRecommended.repName, score: topRecommended.totalMatchScore })}
@@ -203,6 +206,7 @@ export const AssignmentCenterPage: React.FC = () => {
                   {topRecommended.eligible && i18n.resolvedLanguage !== 'en' && (
                     <p className="text-meta text-teal-700/80 dark:text-teal-300/80 mt-1">{t('assign.engineNote')}</p>
                   )}
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
@@ -344,14 +348,7 @@ export const AssignmentCenterPage: React.FC = () => {
                           </div>
                         ))}
                       </div>
-                      <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px] text-slate-500">
-                        <span>Spec {cand.breakdown.therapeuticSpecialization}</span>·
-                        <span>Seg {cand.breakdown.customerSegmentExpertise}</span>·
-                        <span>Cap {cand.breakdown.spareCapacity}</span>·
-                        <span>Rel {cand.breakdown.previousRelationship}</span>·
-                        <span>Perf {cand.breakdown.recentPerformance}</span>
-                        <span className="text-slate-700 dark:text-slate-300 font-semibold">= {cand.totalMatchScore}</span>
-                      </div>
+                      <ScoreBreakdownBar breakdown={cand.breakdown as unknown as Record<string, number>} total={cand.totalMatchScore} />
                     </details>
                   )}
                 </div>
@@ -477,3 +474,51 @@ export const AssignmentCenterPage: React.FC = () => {
     </div>
   );
 };
+
+/** Weighted factor colours — same order as the assignment engine's breakdown. */
+const FACTORS = [
+  { key: 'therapeuticSpecialization', color: 'bg-intel-500' },
+  { key: 'customerSegmentExpertise', color: 'bg-brand-cyan' },
+  { key: 'spareCapacity', color: 'bg-ai-500' },
+  { key: 'previousRelationship', color: 'bg-navy-600' },
+  { key: 'recentPerformance', color: 'bg-amber-400' },
+] as const;
+
+/** Circular score indicator for the recommended representative (value from the engine, 0–100). */
+const ScoreRing: React.FC<{ value: number; label: string }> = ({ value, label }) => {
+  const r = 22;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, value));
+  return (
+    <span className="relative inline-flex w-14 h-14 shrink-0" role="img" aria-label={`${label}: ${v}/100`}>
+      <svg viewBox="0 0 56 56" className="w-14 h-14 -rotate-90" aria-hidden>
+        <circle cx="28" cy="28" r={r} fill="none" stroke="currentColor" strokeWidth="5" className="text-teal-100 dark:text-teal-950" />
+        <circle cx="28" cy="28" r={r} fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" className="text-intel-500 transition-[stroke-dashoffset] duration-700" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-[14px] font-semibold text-ink tabular-nums">{v}</span>
+    </span>
+  );
+};
+
+/** Stacked contribution bar: how each weighted factor adds up to the ranking score. */
+const ScoreBreakdownBar: React.FC<{ breakdown: Record<string, number>; total: number }> = ({ breakdown, total }) => (
+  <div className="mt-2.5">
+    <div className="flex h-2 w-full rounded-full overflow-hidden bg-surface-subtle" role="img" aria-label={`${total}/100`}>
+      {FACTORS.map((f) => {
+        const v = breakdown[f.key] ?? 0;
+        return v > 0 ? (
+          <span key={f.key} className={f.color} style={{ width: `${v}%` }} title={`${tx(`status.weight.${f.key}`)} · ${v}`} />
+        ) : null;
+      })}
+    </div>
+    <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-ink-secondary">
+      {FACTORS.map((f) => (
+        <li key={f.key} className="inline-flex items-center gap-1">
+          <span className={`w-2 h-2 rounded-sm ${f.color}`} aria-hidden />
+          {tx(`status.weight.${f.key}`)} <span className="tabular-nums text-ink font-medium">{breakdown[f.key] ?? 0}</span>
+        </li>
+      ))}
+      <li className="ml-auto font-semibold text-ink tabular-nums">= {total}</li>
+    </ul>
+  </div>
+);

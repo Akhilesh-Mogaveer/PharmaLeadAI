@@ -45,13 +45,22 @@ export default {
         topbar: '3.5rem',
       },
       colors: {
+        // Brand: dark teal + deep navy with a cyan accent (PharmaLead AI v3)
         navy: {
-          950: '#0A1224',
-          900: '#101B33',
-          850: '#15233F',
-          800: '#1B2C4E',
-          700: '#243A66',
-          600: '#2F4A80',
+          950: '#05202D',
+          900: '#092B3D',
+          850: '#0C3448',
+          800: '#103D53',
+          700: '#1A5068',
+          600: '#26647F',
+        },
+        brand: {
+          950: '#032A30',
+          900: '#063B43',
+          800: '#0A4B54',
+          700: '#0F5F69',
+          cyan: '#20D6D0',
+          soft: '#DDF9F7',
         },
         canvas: 'rgb(var(--pl-canvas) / <alpha-value>)',
         surface: {

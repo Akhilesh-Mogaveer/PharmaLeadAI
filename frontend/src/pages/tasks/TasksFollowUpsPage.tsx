@@ -144,7 +144,7 @@ export const TasksFollowUpsPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={t('nav.groups.execution')}
+        eyebrow={t('nav.groups.intelligence')}
         title={t('tasks.title')}
         subtitle={t('tasks.subtitle')}
         actions={

@@ -1,745 +1,360 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowRight,
-  Building2,
+  ArrowUpRight,
+  BarChart3,
   CalendarClock,
   CheckCircle2,
+  Clock,
   Database,
-  GitMerge,
+  Flame,
   Kanban,
-  Lightbulb,
-  MapPin,
+  Layers,
   ShieldCheck,
-  Sparkles,
   Target,
   UserCheck,
-  Activity as ActivityIcon,
-  Flame,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { usePharmaLead } from '@/context/PharmaLeadContext';
-import { computeFunnelMetrics, computeOpportunityRiskIntelligence } from '@/services/analyticsService';
-import { PriorityBadge, ScorePill } from '@/components/status/Badges';
-import {
-  Card,
-  CardHeader,
-  CardLink,
-  DataSourceNote,
-  EmptyState,
-  KpiStrip,
-  KpiTile,
-  PageHeader,
-  ProgressBar,
-  SegmentedControl,
-} from '@/components/ui/primitives';
 import { cn, formatINR } from '@/utils/formatters';
 import { OpportunityStage, TherapeuticArea } from '@/types';
 
 /** The application's existing opportunity workflow, in order. */
-const PIPELINE_STAGES: OpportunityStage[] = [
-  'New',
-  'Qualified',
-  'Assigned',
-  'Contacted',
-  'Meeting Scheduled',
-  'Negotiation',
-  'Won',
-  'Lost',
-];
-
-const AREAS: ('All' | TherapeuticArea)[] = ['All', 'Oncology', 'Diagnostics', 'Cardiology', 'Vaccines', 'Neurology'];
+const OPEN_STAGES: OpportunityStage[] = ['New', 'Qualified', 'Assigned', 'Contacted', 'Meeting Scheduled', 'Negotiation'];
+const AREAS: TherapeuticArea[] = ['Oncology', 'Diagnostics', 'Cardiology', 'Vaccines', 'Neurology'];
 const QUALIFIED_THRESHOLD = 65;
 const STALL_DAYS = 14;
 
-const activityTone: Record<string, string> = {
-  Capture: 'bg-slate-400',
-  Enrichment: 'bg-sky-500',
-  Scoring: 'bg-intel-500',
-  Duplicate: 'bg-amber-500',
-  Assignment: 'bg-intel-600',
-  Opportunity: 'bg-navy-700',
-  Compliance: 'bg-rose-500',
-  Copilot: 'bg-ai-500',
+/* ---------------- Mini visuals (each one draws a real distribution, never a made-up trend) ---------------- */
+
+const MiniBars: React.FC<{ values: number[]; tone: 'teal' | 'violet'; title: string }> = ({ values, tone, title }) => {
+  const max = Math.max(1, ...values);
+  return (
+    <span className="flex items-end gap-[3px] lg:gap-[5px] h-8 lg:h-12" role="img" aria-label={title} title={title}>
+      {values.map((v, i) => (
+        <span
+          key={i}
+          className={cn(
+            'w-[5px] lg:w-[9px] rounded-[2px]',
+            v === 0
+              ? 'bg-slate-200 dark:bg-white/10'
+              : tone === 'teal'
+                ? 'bg-gradient-to-t from-teal-500 to-brand-cyan'
+                : 'bg-gradient-to-t from-violet-500 to-violet-400'
+          )}
+          style={{ height: `${Math.max(14, (v / max) * 100)}%` }}
+        />
+      ))}
+    </span>
+  );
 };
+
+const MiniArea: React.FC<{ values: number[]; title: string; dot?: boolean }> = ({ values, title, dot }) => {
+  const id = useId().replace(/:/g, '');
+  const pts = values.length > 1 ? values : [values[0] ?? 0, values[0] ?? 0];
+  const max = Math.max(1, ...pts);
+  const min = Math.min(...pts);
+  const span = Math.max(1, max - min);
+  const xy = pts.map((v, i) => [4 + (i / (pts.length - 1)) * 88, 34 - ((v - min) / span) * 26] as const);
+  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const [lx, ly] = xy[xy.length - 1];
+  return (
+    <svg viewBox="0 0 100 40" className="w-16 h-8 lg:w-28 lg:h-12 overflow-visible" role="img" aria-label={title}>
+      <title>{title}</title>
+      <defs>
+        <linearGradient id={`a${id}`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor="#20D6D0" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#20D6D0" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L${lx},40 L4,40 Z`} fill={`url(#a${id})`} />
+      <path d={line} fill="none" stroke="#14B8A6" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      {dot && <circle cx={lx} cy={ly} r="3.2" fill="#fff" stroke="#14B8A6" strokeWidth="2" />}
+    </svg>
+  );
+};
+
+/* ---------------- Page ---------------- */
 
 export const ExecutiveOverviewPage: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const ts = (group: string, v: string) => t(`status.${group}.${v}`, { defaultValue: v });
-  const {
-    currentRole,
-    leads,
-    opportunities,
-    tasks,
-    representatives,
-    territories,
-    duplicates,
-    flaggedDrafts,
-    activities,
-  } = usePharmaLead();
+  const { currentRole, leads, opportunities, flaggedDrafts } = usePharmaLead();
 
-  const [areaFilter, setAreaFilter] = useState<(typeof AREAS)[number]>('All');
-  const [priorityTab, setPriorityTab] = useState<'top' | 'pending' | 'stalled'>('top');
-
-  /* ---------- Role + therapeutic scoping (unchanged business rules) ---------- */
+  /* ---------- Role scoping (unchanged business rules) ---------- */
   const scopedLeads = useMemo(() => {
-    let base = leads;
-    if (currentRole === 'Sales Representative') {
-      base = leads.filter((l) => l.assignedRepId === 'REP-01' || (!l.assignedRepId && l.city === 'Bengaluru'));
-    } else if (currentRole === 'Business Development Manager') {
-      base = leads.filter(
-        (l) =>
-          l.entityType === 'Distributor' ||
-          l.entityType === 'Multispecialty Hospital' ||
-          l.entityType === 'Research Institution'
+    if (currentRole === 'Sales Representative')
+      return leads.filter((l) => l.assignedRepId === 'REP-01' || (!l.assignedRepId && l.city === 'Bengaluru'));
+    if (currentRole === 'Business Development Manager')
+      return leads.filter(
+        (l) => l.entityType === 'Distributor' || l.entityType === 'Multispecialty Hospital' || l.entityType === 'Research Institution'
       );
-    }
-    if (areaFilter !== 'All') base = base.filter((l) => l.therapeuticArea === areaFilter);
-    return base;
-  }, [leads, currentRole, areaFilter]);
+    return leads;
+  }, [leads, currentRole]);
 
   const scopedLeadIds = useMemo(() => new Set(scopedLeads.map((l) => l.id)), [scopedLeads]);
 
   const scopedOpportunities = useMemo(
     () =>
       opportunities.filter((o) => {
-        if (areaFilter !== 'All' && o.therapeuticArea !== areaFilter) return false;
         if (currentRole === 'Sales Representative') return o.assignedRepId === 'REP-01' || scopedLeadIds.has(o.leadId);
         if (currentRole === 'Business Development Manager') return scopedLeadIds.has(o.leadId);
         return true;
       }),
-    [opportunities, currentRole, areaFilter, scopedLeadIds]
+    [opportunities, currentRole, scopedLeadIds]
   );
 
-  const scopedTasks = useMemo(
-    () => tasks.filter((t) => scopedLeadIds.has(t.leadId) || scopedOpportunities.some((o) => o.leadId === t.leadId)),
-    [tasks, scopedLeadIds, scopedOpportunities]
-  );
-
-  /* ---------- KPIs ---------- */
+  /* ---------- KPIs (all computed from current records) ---------- */
+  const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
   const totalLeads = scopedLeads.length;
-  const qualifiedLeads = scopedLeads.filter(
-    (l) => l.qualificationScore >= QUALIFIED_THRESHOLD && l.status !== 'Duplicate Review'
-  ).length;
-  const hotLeads = scopedLeads.filter((l) => l.priority === 'Hot').length;
+  const qualifiedLeads = scopedLeads.filter((l) => l.qualificationScore >= QUALIFIED_THRESHOLD && l.status !== 'Duplicate Review');
+  const hotLeads = scopedLeads.filter((l) => l.priority === 'Hot');
   const pendingAssignment = scopedLeads.filter((l) => !l.assignedRepId && l.status === 'Qualified');
   const activeOpps = scopedOpportunities.filter((o) => o.stage !== 'Won' && o.stage !== 'Lost');
   const pipelineLakhs = activeOpps.reduce((s, o) => s + o.estimatedValueLakhs, 0);
-  const wonLakhs = scopedOpportunities.filter((o) => o.stage === 'Won').reduce((s, o) => s + o.estimatedValueLakhs, 0);
   const stalled = activeOpps.filter((o) => o.daysInStage >= STALL_DAYS);
-  const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
+  const inPipelineLeads = scopedLeads.filter((l) => scopedOpportunities.some((o) => o.leadId === l.id && o.stage !== 'Lost')).length;
+  const complianceHolds = flaggedDrafts.filter((f) => f.status === 'Blocked - Pending Review').length;
+  const consentGated = scopedLeads.filter((l) => l.consentStatus !== 'Granted').length;
 
-  /* ---------- Funnel (computed from current records) ---------- */
-  const funnel = useMemo(() => computeFunnelMetrics(scopedLeads, scopedOpportunities), [scopedLeads, scopedOpportunities]);
-  const funnelMax = Math.max(1, ...funnel.map((f) => f.count));
+  const leadsByArea = AREAS.map((a) => scopedLeads.filter((l) => l.therapeuticArea === a).length);
+  const sortedScores = [...scopedLeads].map((l) => l.qualificationScore).sort((a, b) => a - b);
+  const hotScores = hotLeads.map((l) => l.qualificationScore).sort((a, b) => a - b);
+  const oppsByStage = OPEN_STAGES.map((s) => activeOpps.filter((o) => o.stage === s).length);
+  const valueByStage = OPEN_STAGES.map((s) => activeOpps.filter((o) => o.stage === s).reduce((sum, o) => sum + o.estimatedValueLakhs, 0));
 
-  /* ---------- Pipeline by stage ---------- */
-  const stageSummary = useMemo(
-    () =>
-      PIPELINE_STAGES.map((stage) => {
-        const items = scopedOpportunities.filter((o) => o.stage === stage);
-        return { stage, count: items.length, valueLakhs: items.reduce((s, o) => s + o.estimatedValueLakhs, 0) };
-      }),
-    [scopedOpportunities]
-  );
-  const stageMaxValue = Math.max(1, ...stageSummary.map((s) => s.valueLakhs));
-
-  /* ---------- Risk (rule-based) ---------- */
-  const risks = useMemo(
-    () =>
-      computeOpportunityRiskIntelligence(scopedOpportunities, leads, tasks).sort((a, b) => {
-        const rank = { High: 0, Medium: 1, Low: 2 } as const;
-        return rank[a.riskLevel] - rank[b.riskLevel] || b.valueLakhs - a.valueLakhs;
-      }),
-    [scopedOpportunities, leads, tasks]
-  );
-
-  /* ---------- Territory performance (derived live, not from static seed totals) ---------- */
-  const territoryRows = useMemo(
-    () =>
-      territories.map((terr) => {
-        const tLeads = scopedLeads.filter((l) => l.territory === terr.name);
-        const tLeadIds = new Set(tLeads.map((l) => l.id));
-        const tOpps = scopedOpportunities.filter(
-          (o) => (tLeadIds.has(o.leadId) || terr.assignedRepIds.includes(o.assignedRepId)) && o.stage !== 'Won' && o.stage !== 'Lost'
-        );
-        const reps = representatives.filter((r) => terr.assignedRepIds.includes(r.id));
-        const load = reps.reduce((s, r) => s + r.activeLeads, 0);
-        const cap = reps.reduce((s, r) => s + r.maxCapacity, 0);
-        return {
-          id: terr.id,
-          name: terr.name,
-          region: terr.region,
-          reps: reps.map((r) => r.name).join(', ') || t('overview.territory.unstaffed'),
-          leads: tLeads.length,
-          qualified: tLeads.filter((l) => l.qualificationScore >= QUALIFIED_THRESHOLD).length,
-          openOpps: tOpps.length,
-          valueLakhs: tOpps.reduce((s, o) => s + o.estimatedValueLakhs, 0),
-          utilization: pct(load, cap),
-        };
-      }),
-    [territories, scopedLeads, scopedOpportunities, representatives, t]
-  );
-
-  /* ---------- Derived insights: every statement is traceable to a record count ---------- */
-  const insights = useMemo(() => {
-    const out: { icon: React.ElementType; text: React.ReactNode; path: string; tone: 'teal' | 'amber' | 'ai' | 'rose' }[] = [];
-    const byArea = new Map<string, number>();
-    activeOpps.forEach((o) => byArea.set(o.therapeuticArea, (byArea.get(o.therapeuticArea) || 0) + o.estimatedValueLakhs));
-    const topArea = [...byArea.entries()].sort((a, b) => b[1] - a[1])[0];
-    if (topArea && pipelineLakhs > 0) {
-      out.push({
-        icon: Target,
-        tone: 'teal',
-        path: '/opportunities',
-        text: t('overview.insights.topArea', { area: ts('area', topArea[0]), pct: pct(topArea[1], pipelineLakhs), value: formatINR(topArea[1]) }),
-      });
-    }
-    const busiest = [...territoryRows].sort((a, b) => b.utilization - a.utilization)[0];
-    if (busiest && busiest.utilization >= 80) {
-      out.push({
-        icon: MapPin,
-        tone: 'amber',
-        path: '/territories',
-        text: t('overview.insights.busyTerritory', { name: busiest.name, pct: busiest.utilization }),
-      });
-    }
-    const pendingDup = duplicates.filter((d) => d.status === 'Pending Review').length;
-    if (pendingDup > 0) {
-      out.push({
-        icon: GitMerge,
-        tone: 'amber',
-        path: '/duplicates',
-        text: t('overview.insights.duplicates', { count: pendingDup }),
-      });
-    }
-    const consentGated = scopedLeads.filter((l) => l.consentStatus !== 'Granted').length;
-    if (consentGated > 0) {
-      out.push({
-        icon: ShieldCheck,
-        tone: 'rose',
-        path: '/compliance',
-        text: t('overview.insights.consent', { count: consentGated }),
-      });
-    }
-    const holds = flaggedDrafts.filter((f) => f.status === 'Blocked - Pending Review').length;
-    if (holds > 0) {
-      out.push({
-        icon: ShieldCheck,
-        tone: 'rose',
-        path: '/compliance',
-        text: t('overview.insights.holds', { count: holds }),
-      });
-    }
-    if (pendingAssignment.length > 0) {
-      out.push({
-        icon: UserCheck,
-        tone: 'ai',
-        path: '/assignment',
-        text: t('overview.insights.assign', { count: pendingAssignment.length }),
-      });
-    }
-    return out.slice(0, 5);
-  }, [activeOpps, pipelineLakhs, territoryRows, duplicates, scopedLeads, flaggedDrafts, pendingAssignment.length, t]);
-
-  const topLeads = useMemo(
-    () =>
-      [...scopedLeads]
-        .filter((l) => l.status !== 'Duplicate Review')
-        .sort((a, b) => b.qualificationScore - a.qualificationScore)
-        .slice(0, 5),
-    [scopedLeads]
-  );
-
-  const upcomingTasks = useMemo(
-    () =>
-      [...scopedTasks]
-        .filter((t) => t.status !== 'Completed')
-        .sort((a, b) => (a.status === 'Overdue' ? -1 : 0) - (b.status === 'Overdue' ? -1 : 0) || a.dueDate.localeCompare(b.dueDate))
-        .slice(0, 4),
-    [scopedTasks]
-  );
-
-  const scopeLabel =
-    currentRole === 'Sales Representative' || currentRole === 'Business Development Manager'
-      ? t(`overview.scope.${currentRole}`)
-      : t('overview.scope.default');
-
-  const insightTone = {
-    teal: 'bg-intel-50 text-intel-600 dark:bg-teal-950/50 dark:text-teal-300',
-    amber: 'bg-warning-soft text-warning-ink dark:bg-amber-950/50 dark:text-amber-300',
-    ai: 'bg-ai-50 text-ai-600 dark:bg-indigo-950/50 dark:text-indigo-300',
-    rose: 'bg-danger-soft text-danger-ink dark:bg-rose-950/50 dark:text-rose-300',
+  type Kpi = {
+    key: string;
+    icon: React.ElementType;
+    label: string;
+    value: React.ReactNode;
+    context: string;
+    attention?: boolean;
+    path: string;
+    viz?: React.ReactNode;
+    corner?: React.ReactNode;
   };
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={t('nav.overview')}
-        title={t('overview.title')}
-        meta={<span className="badge-teal">{t(`roles.${currentRole}`)}</span>}
-        subtitle={
-          <>
-            {scopeLabel}. <DataSourceNote className="align-middle" />
-          </>
-        }
-        actions={
-          <>
-            <label htmlFor="overview-area" className="sr-only">
-              {t('overview.areaFilter')}
-            </label>
-            <select
-              id="overview-area"
-              value={areaFilter}
-              onChange={(e) => setAreaFilter(e.target.value as (typeof AREAS)[number])}
-              className="input-field w-auto min-w-[190px]"
+  const kpis: Kpi[] = [
+    {
+      key: 'leads',
+      icon: Layers,
+      label: t('overview.kpi.leads'),
+      value: totalLeads,
+      context: t('overview.kpi.leadsCtx', { pct: pct(inPipelineLeads, totalLeads) }),
+      path: '/leads',
+      viz: <MiniBars tone="teal" values={leadsByArea} title={AREAS.map((a, i) => `${ts('area', a)}: ${leadsByArea[i]}`).join(' · ')} />,
+    },
+    {
+      key: 'qualified',
+      icon: CheckCircle2,
+      label: t('overview.kpi.qualified'),
+      value: qualifiedLeads.length,
+      context: totalLeads ? t('overview.kpi.qualifiedCtx', { pct: pct(qualifiedLeads.length, totalLeads), min: QUALIFIED_THRESHOLD }) : t('overview.kpi.noLeads'),
+      path: '/leads?status=Qualified',
+      viz: <MiniArea dot values={sortedScores} title={`${t('overview.kpi.qualified')}: ${sortedScores.join(', ')}`} />,
+    },
+    {
+      key: 'hot',
+      icon: Flame,
+      label: t('overview.kpi.hot'),
+      value: hotLeads.length,
+      context: t('overview.kpi.hotCtx'),
+      path: '/leads?priority=Hot',
+      viz: <MiniBars tone="violet" values={hotScores.length ? hotScores : [0]} title={`${t('overview.kpi.hot')}: ${hotScores.join(', ')}`} />,
+    },
+    {
+      key: 'pending',
+      icon: UserCheck,
+      label: t('overview.kpi.pending'),
+      value: pendingAssignment.length,
+      context: pendingAssignment.length ? t('overview.kpi.pendingCtx') : t('overview.kpi.queueClear'),
+      attention: pendingAssignment.length > 0,
+      path: '/assignment',
+    },
+    {
+      key: 'active',
+      icon: Kanban,
+      label: t('overview.kpi.active'),
+      value: activeOpps.length,
+      context: stalled.length ? t('overview.kpi.stalledCtx', { count: stalled.length, days: STALL_DAYS }) : t('overview.kpi.noneStalled'),
+      attention: stalled.length > 0,
+      path: '/opportunities',
+      corner: <CalendarClock className="w-4 h-4 lg:w-5 lg:h-5 text-teal-600" aria-hidden />,
+      viz: <MiniArea values={oppsByStage} title={OPEN_STAGES.map((s, i) => `${ts('stage', s)}: ${oppsByStage[i]}`).join(' · ')} />,
+    },
+    {
+      key: 'pipeline',
+      icon: Wallet,
+      label: t('overview.kpi.pipeline'),
+      value: formatINR(pipelineLakhs),
+      context: t('common.illustrative'),
+      path: '/opportunities',
+      viz: <MiniBars tone="violet" values={valueByStage} title={OPEN_STAGES.map((s, i) => `${ts('stage', s)}: ${formatINR(valueByStage[i])}`).join(' · ')} />,
+    },
+  ];
+  const leftKpis = kpis.slice(0, 4);
+  const rightKpis = kpis.slice(4);
+
+  const workflow = [
+    { key: 'leads', icon: Users, path: '/leads', count: t('overview.workflow.leadsCount', { count: totalLeads }) },
+    { key: 'intelligence', icon: Layers, path: '/analytics', count: t('overview.workflow.intelligenceCount', { count: qualifiedLeads.length }) },
+    { key: 'opportunities', icon: Target, path: '/opportunities', count: t('overview.workflow.opportunitiesCount', { count: activeOpps.length }) },
+    { key: 'compliance', icon: ShieldCheck, path: '/compliance', count: t('overview.workflow.complianceCount', { count: complianceHolds + consentGated }) },
+  ] as const;
+
+  const KpiCard = ({ k }: { k: Kpi }) => {
+    const Icon = k.icon;
+    return (
+      <button
+        type="button"
+        onClick={() => navigate(k.path)}
+        className="group h-full w-full min-h-[116px] sm:min-h-0 text-left rounded-xl lg:rounded-2xl bg-white/[0.93] dark:bg-navy-900/90 backdrop-blur-md border border-white/80 dark:border-white/10 px-3 py-2.5 lg:px-5 lg:py-4 flex flex-col overflow-hidden shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)] hover:bg-white dark:hover:bg-navy-850 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
+      >
+        <span className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 lg:gap-2.5 min-w-0">
+            <Icon className="w-3.5 h-3.5 lg:w-[18px] lg:h-[18px] text-ink-secondary shrink-0" aria-hidden />
+            <span className="text-[11.5px] lg:text-[14.5px] font-semibold text-ink truncate">{k.label}</span>
+          </span>
+          {k.corner ?? (k.key === 'leads' && <ArrowUpRight className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-ink-tertiary group-hover:text-intel-600 transition-colors shrink-0" aria-hidden />)}
+        </span>
+        <span className="flex-1 mt-1 lg:mt-2 flex items-end justify-between gap-2 min-h-0">
+          <span className="min-w-0">
+            <span className="block text-[22px] lg:text-[30px] leading-none font-bold tracking-tight text-ink tabular-nums">{k.value}</span>
+            <span
+              className={cn(
+                'mt-1.5 lg:mt-2.5 inline-flex items-center gap-1 text-[10.5px] lg:text-[13px] leading-snug [overflow-wrap:anywhere]',
+                k.attention ? 'rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-medium px-2 py-0.5 lg:px-2.5 lg:py-1' : 'text-ink-secondary'
+              )}
             >
-              {AREAS.map((a) => (
-                <option key={a} value={a}>
-                  {a === 'All' ? t('overview.allAreas') : ts('area', a)}
-                </option>
-              ))}
-            </select>
-            <button type="button" onClick={() => navigate('/copilot')} className="btn-ai">
-              <Sparkles className="w-3.5 h-3.5" /> {t('overview.askCopilot')}
-            </button>
-          </>
-        }
-      />
+              {k.attention && k.key === 'pending' && <Clock className="w-3 h-3 lg:w-3.5 lg:h-3.5 shrink-0" aria-hidden />}
+              {k.context}
+            </span>
+          </span>
+          {k.viz && <span className="shrink-0 flex justify-end">{k.viz}</span>}
+        </span>
+      </button>
+    );
+  };
 
-      {/* KPIs — single strip, each tile drills into its records */}
-      <KpiStrip>
-        <KpiTile
-          icon={Database}
-          label={t('overview.kpi.leads')}
-          value={totalLeads}
-          context={t('overview.kpi.leadsCtx', { pct: pct(funnel[4]?.count ?? 0, totalLeads) })}
-          onClick={() => navigate('/leads')}
-        />
-        <KpiTile
-          icon={CheckCircle2}
-          label={t('overview.kpi.qualified')}
-          value={qualifiedLeads}
-          context={totalLeads ? t('overview.kpi.qualifiedCtx', { pct: pct(qualifiedLeads, totalLeads), min: QUALIFIED_THRESHOLD }) : t('overview.kpi.noLeads')}
-          onClick={() => navigate('/leads?status=Qualified')}
-        />
-        <KpiTile
-          icon={Flame}
-          label={t('overview.kpi.hot')}
-          value={hotLeads}
-          context={t('overview.kpi.hotCtx')}
-          onClick={() => navigate('/leads?priority=Hot')}
-        />
-        <KpiTile
-          icon={UserCheck}
-          label={t('overview.kpi.pending')}
-          value={pendingAssignment.length}
-          tone={pendingAssignment.length ? 'attention' : 'positive'}
-          context={pendingAssignment.length ? t('overview.kpi.pendingCtx') : t('overview.kpi.queueClear')}
-          onClick={() => navigate('/assignment')}
-        />
-        <KpiTile
-          icon={Kanban}
-          label={t('overview.kpi.active')}
-          value={activeOpps.length}
-          tone={stalled.length ? 'attention' : 'default'}
-          context={stalled.length ? t('overview.kpi.stalledCtx', { count: stalled.length, days: STALL_DAYS }) : t('overview.kpi.noneStalled')}
-          onClick={() => navigate('/opportunities')}
-        />
-        <KpiTile
-          icon={Wallet}
-          label={t('overview.kpi.pipeline')}
-          value={formatINR(pipelineLakhs)}
-          context={wonLakhs > 0 ? t('overview.kpi.wonCtx', { value: formatINR(wonLakhs) }) : t('common.illustrative')}
-          onClick={() => navigate('/opportunities')}
-        />
-      </KpiStrip>
+  const WorkflowNode = ({ w, className, style }: { w: (typeof workflow)[number]; className?: string; style?: React.CSSProperties }) => {
+    const Icon = w.icon;
+    return (
+      <button
+        type="button"
+        onClick={() => navigate(w.path)}
+        style={style}
+        title={w.count}
+        className={cn(
+          'group flex items-center gap-2 lg:gap-3 rounded-xl lg:rounded-2xl border border-white/80 dark:border-white/10 bg-white/90 dark:bg-navy-900/85 backdrop-blur-md pl-2 pr-3 py-1.5 lg:pl-3 lg:pr-4 lg:py-2.5 text-left text-ink whitespace-nowrap shadow-[0_0_0_1px_rgba(32,214,208,0.25),0_0_26px_-4px_rgba(32,214,208,0.55)] hover:bg-white dark:hover:bg-navy-850 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan',
+          className
+        )}
+      >
+        <Icon className="w-5 h-5 lg:w-8 lg:h-8 text-teal-600 shrink-0" strokeWidth={1.8} aria-hidden />
+        <span className="min-w-0">
+          <span className="block text-[12px] lg:text-[15px] font-semibold leading-tight text-ink">{t(`overview.workflow.${w.key}`)}</span>
+          <span className="hidden md:block text-[10px] lg:text-[11.5px] text-ink-secondary leading-snug mt-0.5">{t(`overview.workflow.${w.key}Verbs`)}</span>
+        </span>
+      </button>
+    );
+  };
 
-      {/* Funnel + pipeline */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <Card className="xl:col-span-7">
-          <CardHeader
-            title={t('overview.funnel.title')}
-            description={t('overview.funnel.desc')}
-            action={<CardLink onClick={() => navigate('/analytics')}>{t('overview.linkAnalytics')}</CardLink>}
-          />
-          <ol className="px-5 pb-5 space-y-2.5">
-            {funnel.map((row, i) => {
-              const prev = i > 0 ? funnel[i - 1].count : null;
-              const conv = prev ? pct(row.count, prev) : null;
-              return (
-                <li key={row.stage} className="grid grid-cols-[minmax(0,9.5rem)_1fr_auto] sm:grid-cols-[11rem_1fr_4.5rem] items-center gap-3">
-                  <span className="text-label text-ink truncate">{t(`analytics.funnelStage.${row.stage}`, { defaultValue: row.stage })}</span>
-                  <span className="relative h-7 rounded-md bg-surface-subtle overflow-hidden">
-                    <span
-                      className="absolute inset-y-0 left-0 rounded-md transition-[width] duration-500 ease-out"
-                      style={{ width: `${row.count === 0 ? 0 : Math.max(4, (row.count / funnelMax) * 100)}%`, backgroundColor: row.fill }}
-                    />
-                    <span
-                      className={cn(
-                        'absolute inset-y-0 left-2.5 flex items-center text-[12px] font-semibold tabular-nums',
-                        row.count / funnelMax > 0.18 ? 'text-white' : 'text-ink'
-                      )}
-                    >
-                      {row.count}
-                    </span>
-                  </span>
-                  <span className="text-meta tabular-nums text-right text-ink-secondary">
-                    {conv === null ? '—' : `${conv}%`}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </Card>
+  /** Node anchor points on the ring (percent of the square ring box). */
+  const nodeSpots: React.CSSProperties[] = [
+    { left: '64%', top: '10%' },
+    { left: '22%', top: '33%' },
+    { left: '80%', top: '52%' },
+    { left: '22%', top: '68%' },
+  ];
+  const ringDots: [number, number][] = [
+    [55, 12.3],
+    [12.5, 48],
+    [87.5, 45],
+    [80, 75],
+    [30, 82],
+  ];
 
-        <Card className="xl:col-span-5 flex flex-col">
-          <CardHeader
-            title={t('overview.pipelineCard.title')}
-            description={t('overview.pipelineCard.desc', { count: activeOpps.length, value: formatINR(pipelineLakhs) })}
-            action={<CardLink onClick={() => navigate('/opportunities')}>{t('overview.linkPipeline')}</CardLink>}
-          />
-          <ul className="px-5 pb-4 space-y-1 flex-1">
-            {stageSummary.map((row) => (
-              <li key={row.stage}>
-                <button
-                  type="button"
-                  onClick={() => navigate('/opportunities')}
-                  className={cn(
-                    'w-full grid grid-cols-[8.5rem_1fr_auto] items-center gap-3 py-1.5 px-1.5 -mx-1.5 rounded-md text-left hover:bg-surface-muted transition-colors',
-                    row.count === 0 && 'opacity-55'
-                  )}
-                >
-                  <span className="text-label text-ink truncate">{ts('stage', row.stage)}</span>
-                  <ProgressBar
-                    value={row.valueLakhs}
-                    max={stageMaxValue}
-                    tone={row.stage === 'Won' ? 'success' : row.stage === 'Lost' ? 'danger' : 'teal'}
-                    label={`${row.stage} value`}
-                  />
-                  <span className="text-meta tabular-nums text-ink-secondary w-[5.5rem] text-right">
-                    <strong className="text-ink font-semibold">{row.count}</strong> · {row.count ? formatINR(row.valueLakhs) : '—'}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+  return (
+    <section aria-labelledby="overview-title" className="relative">
+      <h1 id="overview-title" className="sr-only">
+        {t('nav.overview')} · {t('overview.hero.title')}
+      </h1>
 
-      {/* Priority actions + risk */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <Card className="xl:col-span-7">
-          <CardHeader
-            title={t('overview.actions.title')}
-            action={
-              <SegmentedControl
-                ariaLabel={t('overview.actions.title')}
-                value={priorityTab}
-                onChange={setPriorityTab}
-                options={[
-                  { value: 'top', label: t('overview.actions.tabTop') },
-                  { value: 'pending', label: t('overview.actions.tabUnassigned', { count: pendingAssignment.length }) },
-                  { value: 'stalled', label: t('overview.actions.tabStalled', { count: stalled.length }) },
-                ]}
-              />
-            }
-            className="flex-col sm:flex-row"
-          />
-          <div className="px-2 pb-2">
-            {priorityTab === 'top' &&
-              (topLeads.length === 0 ? (
-                <EmptyState compact title={t('overview.actions.emptyLeads')} description={t('overview.actions.emptyLeadsDesc')} />
-              ) : (
-                <ul>
-                  {topLeads.map((lead) => (
-                    <li key={lead.id}>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/leads/${lead.id}`)}
-                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md hover:bg-surface-muted text-left transition-colors"
-                      >
-                        <span className="min-w-0 flex items-center gap-3">
-                          <span className="w-8 h-8 rounded-md bg-surface-subtle border border-line flex items-center justify-center shrink-0">
-                            <Building2 className="w-4 h-4 text-ink-tertiary" aria-hidden />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="flex items-center gap-2">
-                              <span className="text-[13px] font-medium text-ink truncate">{lead.organizationName}</span>
-                              <span className="font-mono text-meta text-ink-tertiary shrink-0 hidden sm:inline">{lead.id}</span>
-                            </span>
-                            <span className="block text-meta text-ink-secondary truncate mt-0.5">
-                              {lead.city} · {ts('area', lead.therapeuticArea)} · {lead.assignedRepName || t('common.unassigned')}
-                            </span>
-                          </span>
-                        </span>
-                        <span className="flex items-center gap-2.5 shrink-0">
-                          <ScorePill score={lead.qualificationScore} />
-                          <PriorityBadge priority={lead.priority} />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ))}
+      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,25%)_minmax(0,1fr)_minmax(0,25%)] gap-3 lg:gap-6 sm:h-[calc(100vh-100px)] sm:min-h-[480px] sm:max-h-[860px]">
+        {/* Left KPI column */}
+        <div className="contents sm:grid sm:grid-rows-4 sm:gap-3 lg:gap-4 sm:min-h-0">
+          {leftKpis.map((k) => (
+            <KpiCard key={k.key} k={k} />
+          ))}
+        </div>
 
-            {priorityTab === 'pending' &&
-              (pendingAssignment.length === 0 ? (
-                <EmptyState compact icon={CheckCircle2} title={t('overview.actions.queueClear')} description={t('overview.actions.queueClearDesc')} />
-              ) : (
-                <ul>
-                  {pendingAssignment.slice(0, 5).map((lead) => (
-                    <li key={lead.id}>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/assignment?leadId=${lead.id}`)}
-                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md hover:bg-surface-muted text-left transition-colors"
-                      >
-                        <span className="min-w-0">
-                          <span className="block text-[13px] font-medium text-ink truncate">{lead.organizationName}</span>
-                          <span className="block text-meta text-ink-secondary truncate mt-0.5">
-                            {lead.city} · {ts('area', lead.therapeuticArea)} · {t('overview.actions.potential', { value: formatINR(lead.estimatedPotentialINR) })}
-                          </span>
-                        </span>
-                        <span className="link-action shrink-0">
-                          {t('overview.actions.review')} <ArrowRight className="w-3 h-3" />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ))}
-
-            {priorityTab === 'stalled' &&
-              (stalled.length === 0 ? (
-                <EmptyState compact icon={CheckCircle2} title={t('overview.actions.nothingStalled')} description={t('overview.actions.nothingStalledDesc', { days: STALL_DAYS })} />
-              ) : (
-                <ul>
-                  {stalled.map((opp) => (
-                    <li key={opp.id}>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/opportunities?oppId=${opp.id}`)}
-                        className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md hover:bg-surface-muted text-left transition-colors"
-                      >
-                        <span className="min-w-0">
-                          <span className="flex items-center gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 text-warning shrink-0" aria-hidden />
-                            <span className="text-[13px] font-medium text-ink truncate">{opp.organizationName}</span>
-                          </span>
-                          <span className="block text-meta text-ink-secondary truncate mt-0.5">
-                            {ts('stage', opp.stage)} · {formatINR(opp.estimatedValueLakhs)} · {opp.assignedRepName}
-                          </span>
-                        </span>
-                        <span className="badge-warning shrink-0">{t('overview.actions.daysInStage', { days: opp.daysInStage })}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ))}
-          </div>
-        </Card>
-
-        <Card className="xl:col-span-5">
-          <CardHeader
-            title={t('overview.risk.title')}
-            description={<DataSourceNote kind="rule-based" />}
-            action={<CardLink onClick={() => navigate('/analytics')}>{t('overview.linkDetails')}</CardLink>}
-          />
-          {risks.length === 0 ? (
-            <EmptyState compact icon={CheckCircle2} title={t('overview.risk.empty')} />
-          ) : (
-            <ul className="px-5 pb-4 space-y-3">
-              {risks.slice(0, 3).map((r) => (
-                <li key={r.opportunityId} className="rounded-md border border-line p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-medium text-ink truncate">{r.organizationName}</p>
-                      <p className="text-meta text-ink-secondary mt-0.5">
-                        <span className="font-mono">{r.opportunityId}</span> · {ts('stage', r.stage)} · {formatINR(r.valueLakhs)}
-                      </p>
-                    </div>
-                    <span
-                      className={
-                        r.riskLevel === 'High' ? 'badge-danger' : r.riskLevel === 'Medium' ? 'badge-warning' : 'badge-success'
-                      }
-                    >
-                      {ts('risk', r.riskLevel)}
-                    </span>
-                  </div>
-                  <ul className="mt-2 space-y-0.5">
-                    {r.supportingSignals.slice(0, 2).map((s) => (
-                      <li key={s} className="text-meta text-ink-secondary flex gap-1.5">
-                        <span className="mt-[5px] w-1 h-1 rounded-full bg-ink-tertiary shrink-0" aria-hidden />
-                        {s}
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
-
-      {/* Territory performance + insights */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <Card className="xl:col-span-7 overflow-hidden">
-          <CardHeader
-            title={t('overview.territory.title')}
-            description={t('overview.territory.desc')}
-            action={<CardLink onClick={() => navigate('/territories')}>{t('overview.linkTerritories')}</CardLink>}
-          />
-          <div className="overflow-x-auto">
-            <table className="data-table min-w-[560px]">
-              <thead>
-                <tr>
-                  <th scope="col" className="pl-5">{t('overview.territory.colTerritory')}</th>
-                  <th scope="col" className="text-right">{t('overview.territory.colLeads')}</th>
-                  <th scope="col" className="text-right">{t('overview.territory.colQualified')}</th>
-                  <th scope="col" className="text-right">{t('overview.territory.colPipeline')}</th>
-                  <th scope="col" className="pr-5 w-40">{t('overview.territory.colCapacity')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {territoryRows.map((row) => (
-                  <tr key={row.id} className="cursor-pointer" onClick={() => navigate('/territories')}>
-                    <td className="pl-5">
-                      <p className="font-medium text-ink">{row.name}</p>
-                      <p className="text-meta text-ink-secondary">{ts('region', row.region)} · {row.reps}</p>
-                    </td>
-                    <td className="text-right">{row.leads}</td>
-                    <td className="text-right">{row.qualified}</td>
-                    <td className="text-right">
-                      {row.openOpps ? (
-                        <>
-                          {formatINR(row.valueLakhs)} <span className="text-meta text-ink-tertiary">· {row.openOpps}</span>
-                        </>
-                      ) : (
-                        <span className="text-ink-tertiary">—</span>
-                      )}
-                    </td>
-                    <td className="pr-5">
-                      <div className="flex items-center gap-2">
-                        <ProgressBar
-                          value={row.utilization}
-                          tone={row.utilization >= 85 ? 'warning' : 'teal'}
-                          label={`${row.name} · ${t('overview.territory.colCapacity')}`}
-                        />
-                        <span className="text-meta tabular-nums text-ink-secondary w-9 text-right">{row.utilization}%</span>
-                      </div>
-                    </td>
-                  </tr>
+        {/* Centre: workflow ring + call to action */}
+        <div className="order-last sm:order-none flex flex-col min-h-0">
+          <h2 className="sr-only">{t('overview.workflow.title')}</h2>
+          <div className="relative hidden sm:flex flex-1 min-h-0 items-center justify-center" style={{ containerType: 'size' }}>
+            <div className="relative" style={{ width: 'min(100cqw, 100cqh)', height: 'min(100cqw, 100cqh)' }}>
+              <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 100 100" aria-hidden>
+                <defs>
+                  <filter id="overview-ring-glow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="1.4" />
+                  </filter>
+                </defs>
+                <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(32,214,208,0.7)" strokeWidth="1.8" filter="url(#overview-ring-glow)" />
+                <circle cx="50" cy="50" r="38" fill="none" stroke="#9AF5F0" strokeWidth="0.45" />
+                {ringDots.map(([cx, cy]) => (
+                  <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="0.9" fill="#E6FFFD" filter="url(#overview-ring-glow)" />
                 ))}
-              </tbody>
-            </table>
+                {ringDots.map(([cx, cy]) => (
+                  <circle key={`c${cx}-${cy}`} cx={cx} cy={cy} r="0.6" fill="#E6FFFD" />
+                ))}
+              </svg>
+              {workflow.map((w, i) => (
+                <WorkflowNode key={w.key} w={w} className="absolute -translate-x-1/2 -translate-y-1/2" style={nodeSpots[i]} />
+              ))}
+            </div>
           </div>
-        </Card>
 
-        <Card className="xl:col-span-5">
-          <CardHeader
-            icon={Lightbulb}
-            title={t('overview.insights.title')}
-            description={t('overview.insights.desc')}
-          />
-          {insights.length === 0 ? (
-            <EmptyState compact title={t('overview.insights.empty')} />
-          ) : (
-            <ul className="px-3 pb-3">
-              {insights.map((ins, i) => {
-                const Icon = ins.icon;
-                return (
-                  <li key={i}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(ins.path)}
-                      className="w-full flex items-start gap-3 px-2 py-2 rounded-md hover:bg-surface-muted text-left transition-colors"
-                    >
-                      <span className={cn('w-7 h-7 rounded-md flex items-center justify-center shrink-0', insightTone[ins.tone])}>
-                        <Icon className="w-3.5 h-3.5" aria-hidden />
-                      </span>
-                      <span className="text-[12.5px] leading-relaxed text-ink-secondary pt-0.5">
-                        {ins.text}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-      </div>
-
-      {/* Activity + follow-ups */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <Card className="xl:col-span-7">
-          <CardHeader icon={ActivityIcon} title={t('overview.activity.title')} />
-          <ol className="px-5 pb-5 relative">
-            {activities.slice(0, 6).map((act, i, arr) => (
-              <li key={act.id} className="relative pl-6 pb-4 last:pb-0">
-                {i < arr.length - 1 && <span className="absolute left-[5px] top-3 bottom-0 w-px bg-line" aria-hidden />}
-                <span
-                  className={cn('absolute left-0 top-1.5 w-[11px] h-[11px] rounded-full ring-[3px] ring-surface', activityTone[act.category] || 'bg-slate-400')}
-                  aria-hidden
-                />
-                <div className="flex items-baseline justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => act.leadId && navigate(`/leads/${act.leadId}`)}
-                    className="text-[13px] font-medium text-ink hover:text-intel-600 text-left truncate"
-                  >
-                    {act.title}
-                  </button>
-                  <span className="text-meta text-ink-tertiary shrink-0">{act.timestamp}</span>
-                </div>
-                <p className="text-meta text-ink-secondary mt-0.5 line-clamp-2">
-                  <span className="text-ink">{act.organizationName}</span> · {act.description}
-                </p>
-                <p className="text-meta text-ink-tertiary mt-0.5">
-                  {ts('activity', act.category)} · {act.actor}
-                </p>
+          {/* Smaller screens: workflow as a simple grid */}
+          <ol className="grid grid-cols-1 gap-3 sm:hidden">
+            {workflow.map((w) => (
+              <li key={w.key}>
+                <WorkflowNode w={w} className="w-full whitespace-normal" />
               </li>
             ))}
           </ol>
-        </Card>
 
-        <Card className="xl:col-span-5">
-          <CardHeader
-            icon={CalendarClock}
-            title={t('overview.followups.title')}
-            action={<CardLink onClick={() => navigate('/tasks')}>{t('overview.followups.allTasks')}</CardLink>}
-          />
-          {upcomingTasks.length === 0 ? (
-            <EmptyState compact icon={CheckCircle2} title={t('overview.followups.empty')} />
-          ) : (
-            <ul className="px-2 pb-2">
-              {upcomingTasks.map((task) => (
-                <li key={task.id}>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/tasks')}
-                    className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-md hover:bg-surface-muted text-left transition-colors"
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-medium text-ink truncate">{task.title}</span>
-                      <span className="block text-meta text-ink-secondary truncate mt-0.5">
-                        {task.organizationName} · {task.assignedRepName}
-                      </span>
-                    </span>
-                    <span className={cn('shrink-0 font-mono', task.status === 'Overdue' ? 'badge-danger' : 'badge-neutral')}>
-                      {task.status === 'Overdue' ? `${ts('task', 'Overdue')} · ` : ''}
-                      {task.dueDate}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+          <button
+            type="button"
+            onClick={() => navigate('/copilot')}
+            aria-label={`${t('overview.cta.tagline')} — ${t('overview.cta.button')}`}
+            className="group mt-4 sm:mt-2 lg:mt-3 mx-auto w-full max-w-[38rem] flex items-center justify-between gap-3 lg:gap-4 rounded-2xl border-2 border-brand-cyan/60 bg-brand-950/70 backdrop-blur-md px-3 lg:px-4 py-2.5 lg:py-3.5 text-left shadow-[0_0_34px_-6px_rgba(32,214,208,0.65)] hover:border-brand-cyan transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
+          >
+            <span className="flex items-center gap-3 lg:gap-4 min-w-0">
+              <span className="w-9 h-9 lg:w-12 lg:h-12 rounded-xl bg-brand-900/80 border border-brand-cyan/30 flex items-center justify-center shrink-0">
+                <BarChart3 className="w-5 h-5 lg:w-6 lg:h-6 text-brand-cyan" aria-hidden />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[14px] lg:text-[20px] font-medium text-white leading-tight">{t('overview.cta.line1')}</span>
+                <span className="block text-[16px] lg:text-[24px] font-bold text-brand-cyan leading-tight">{t('overview.cta.line2')}</span>
+              </span>
+            </span>
+            <span className="w-9 h-9 lg:w-12 lg:h-12 rounded-full bg-brand-900 border-2 border-brand-cyan text-white flex items-center justify-center shrink-0 shadow-[0_0_18px_rgba(32,214,208,0.6)] group-hover:bg-brand-cyan group-hover:text-brand-950 transition-colors">
+              <ArrowRight className="w-5 h-5" aria-hidden />
+            </span>
+          </button>
+        </div>
+
+        {/* Right KPI column (top two rows, as in the reference) */}
+        <div className="contents sm:grid sm:grid-rows-4 sm:gap-3 lg:gap-4 sm:min-h-0">
+          {rightKpis.map((k) => (
+            <KpiCard key={k.key} k={k} />
+          ))}
+        </div>
       </div>
-    </div>
+    </section>
   );
 };

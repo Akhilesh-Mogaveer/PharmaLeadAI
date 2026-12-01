@@ -7,15 +7,15 @@
    Tokens are RGB triplets so Tailwind can apply alpha (e.g. bg-canvas/60).
    ========================================================================== */
 :root {
-  --pl-canvas: 247 249 252;          /* #F7F9FC */
+  --pl-canvas: 245 248 250;          /* #F5F8FA */
   --pl-surface: 255 255 255;         /* #FFFFFF */
-  --pl-surface-muted: 250 251 253;   /* #FAFBFD */
-  --pl-surface-subtle: 241 244 249;  /* #F1F4F9 */
-  --pl-ink: 23 32 51;                /* #172033 */
-  --pl-ink-secondary: 100 116 139;   /* #64748B */
-  --pl-ink-tertiary: 148 163 184;    /* #94A3B8 */
-  --pl-line: 229 234 241;            /* #E5EAF1 */
-  --pl-line-strong: 208 216 228;     /* #D0D8E4 */
+  --pl-surface-muted: 249 251 252;   /* #F9FBFC */
+  --pl-surface-subtle: 238 244 246;  /* #EEF4F6 */
+  --pl-ink: 21 44 58;                /* #152C3A */
+  --pl-ink-secondary: 104 125 137;   /* #687D89 */
+  --pl-ink-tertiary: 150 167 177;    /* #96A7B1 */
+  --pl-line: 227 235 239;            /* #E3EBEF */
+  --pl-line-strong: 204 217 224;     /* #CCD9E0 */
 
   /* Legacy aliases kept for components that read them directly */
   --color-bg-canvas: rgb(var(--pl-canvas));
@@ -23,7 +23,7 @@
   --color-text-primary: rgb(var(--pl-ink));
   --color-text-secondary: rgb(var(--pl-ink-secondary));
   --color-border-subtle: rgb(var(--pl-line));
-  --color-navy-primary: #101B33;
+  --color-navy-primary: #092B3D;
   --color-intel-teal: #0D9488;
   --color-ai-indigo: #635BFF;
   --color-success: #16A37A;
@@ -46,15 +46,15 @@
 }
 
 .dark {
-  --pl-canvas: 9 15 30;
-  --pl-surface: 15 23 42;
-  --pl-surface-muted: 17 26 46;
-  --pl-surface-subtle: 22 33 56;
+  --pl-canvas: 5 24 32;
+  --pl-surface: 9 34 44;
+  --pl-surface-muted: 11 39 50;
+  --pl-surface-subtle: 15 47 60;
   --pl-ink: 236 241 248;
   --pl-ink-secondary: 148 163 184;
   --pl-ink-tertiary: 100 116 139;
-  --pl-line: 30 41 64;
-  --pl-line-strong: 45 60 88;
+  --pl-line: 22 58 72;
+  --pl-line-strong: 34 77 94;
   color-scheme: dark;
 }
 
@@ -144,7 +144,7 @@
   }
 
   .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-tertiary;
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary;
   }
 
   .section-title {

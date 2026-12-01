@@ -37,7 +37,7 @@ export const DuplicateResolutionPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="eyebrow mb-1.5">{t('nav.groups.intelligence')}</p>
+          <p className="eyebrow mb-1.5">{t('nav.groups.operations')}</p>
           <h1 className="page-title">{t('pages.duplicates.title')}</h1>
           <p className="page-subtitle">{t('pages.duplicates.subtitle')}</p>
         </div>

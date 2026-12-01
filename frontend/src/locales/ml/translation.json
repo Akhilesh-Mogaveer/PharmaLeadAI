@@ -7,7 +7,9 @@
     "groups": {
       "intelligence": "ഇന്റലിജൻസ്",
       "execution": "വാണിജ്യ നിർവ്വഹണം",
-      "governance": "ഉൾക്കാഴ്ചകളും ഭരണവും"
+      "governance": "ഭരണം",
+      "workspace": "വർക്ക്‌സ്പേസ്",
+      "operations": "വാണിജ്യ പ്രവർത്തനങ്ങൾ"
     },
     "overview": "അവലോകനം",
     "leads": "ലീഡ് ഇന്റലിജൻസ്",
@@ -24,7 +26,14 @@
     "administration": "ഭരണനിർവ്വഹണം",
     "main": "പ്രധാന നാവിഗേഷൻ",
     "breadcrumb": "ബ്രെഡ്ക്രംബ്",
-    "workspace": "വർക്ക്‌സ്പേസ്"
+    "workspace": "വർക്ക്‌സ്പേസ്",
+    "sections": {
+      "home": "ഹോം",
+      "leads": "ലീഡുകൾ",
+      "intelligence": "ഇന്റലിജൻസ്",
+      "opportunities": "അവസരങ്ങൾ",
+      "compliance": "അനുസരണം"
+    }
   },
   "roles": {
     "Administrator": "അഡ്മിനിസ്ട്രേറ്റർ",
@@ -339,7 +348,11 @@
       "nothingStalledDesc": "ഒരു തുറന്ന അവസരവും {{days}}+ ദിവസമായി നിഷ്ക്രിയമല്ല.",
       "review": "ശുപാർശ കാണുക",
       "potential": "{{value}} സാധ്യത",
-      "daysInStage": "ഘട്ടത്തിൽ {{days}} ദിവസം"
+      "daysInStage": "ഘട്ടത്തിൽ {{days}} ദിവസം",
+      "centerTitle": "നടപടി കേന്ദ്രം",
+      "tabOverdue": "കാലാവധി കഴിഞ്ഞവ · {{count}}",
+      "tabHot": "ഉയർന്ന മുൻഗണന · {{count}}",
+      "noOverdue": "കാലാവധി കഴിഞ്ഞ ഫോളോ-അപ്പുകളില്ല"
     },
     "risk": {
       "title": "അവസര അപകടസാധ്യത",
@@ -377,7 +390,35 @@
     "linkAnalytics": "അനലിറ്റിക്സ്",
     "linkPipeline": "പൈപ്പ്‌ലൈൻ",
     "linkDetails": "വിശദാംശങ്ങൾ",
-    "linkTerritories": "മേഖലകൾ"
+    "linkTerritories": "മേഖലകൾ",
+    "hero": {
+      "title": "ഔഷധ വാണിജ്യ ഇന്റലിജൻസ്",
+      "desc": "സ്ഥാപന ലീഡുകൾ ശേഖരിക്കുക, യോഗ്യത നിർണ്ണയിക്കുക, നിയോഗിക്കുക, പരിവർത്തനം ചെയ്യുക — ഓരോ ഘട്ടവും വിശദീകരണത്തോടും അവലോകനത്തോടും കൂടി."
+    },
+    "workflow": {
+      "title": "വാണിജ്യ പ്രവർത്തനപ്രവാഹം",
+      "leads": "ലീഡുകൾ",
+      "leadsVerbs": "ശേഖരിക്കുക · യോഗ്യത · സ്ഥിരീകരിക്കുക",
+      "leadsCount": "{{count}} ലീഡുകൾ",
+      "intelligence": "ഇന്റലിജൻസ്",
+      "intelligenceVerbs": "വിശകലനം · സ്കോർ · മുൻഗണന",
+      "intelligenceCount": "{{count}} യോഗ്യം",
+      "opportunities": "അവസരങ്ങൾ",
+      "opportunitiesVerbs": "ട്രാക്ക് · പരിവർത്തനം · വളർച്ച",
+      "opportunitiesCount": "{{count}} തുറന്നവ",
+      "compliance": "അനുസരണം",
+      "complianceVerbs": "അവലോകനം · വിലയിരുത്തൽ · ലഘൂകരണം",
+      "complianceCount": "അവലോകനത്തിന് {{count}}"
+    },
+    "cta": {
+      "tagline": "ഔഷധ വളർച്ചയ്ക്കുള്ള ഇന്റലിജൻസ് പാളി",
+      "button": "AI സെയിൽസ് കോപൈലറ്റിനോട് ചോദിക്കുക",
+      "line1": "ഇന്റലിജൻസ് പാളി —",
+      "line2": "ഔഷധ വളർച്ചയ്ക്ക്"
+    },
+    "alerts": {
+      "title": "മുൻഗണനാ അലേർട്ടുകൾ"
+    }
   },
   "leads": {
     "eyebrow": "ലീഡ് ഇന്റലിജൻസ്",

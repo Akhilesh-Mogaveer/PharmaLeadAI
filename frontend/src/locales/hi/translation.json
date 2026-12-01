@@ -7,7 +7,9 @@
     "groups": {
       "intelligence": "इंटेलिजेंस",
       "execution": "वाणिज्यिक निष्पादन",
-      "governance": "इनसाइट्स और गवर्नेंस"
+      "governance": "गवर्नेंस",
+      "workspace": "वर्कस्पेस",
+      "operations": "वाणिज्यिक संचालन"
     },
     "overview": "अवलोकन",
     "leads": "लीड इंटेलिजेंस",
@@ -24,7 +26,14 @@
     "administration": "प्रशासन",
     "main": "मुख्य नेविगेशन",
     "breadcrumb": "ब्रेडक्रंब",
-    "workspace": "वर्कस्पेस"
+    "workspace": "वर्कस्पेस",
+    "sections": {
+      "home": "होम",
+      "leads": "लीड",
+      "intelligence": "इंटेलिजेंस",
+      "opportunities": "अवसर",
+      "compliance": "अनुपालन"
+    }
   },
   "roles": {
     "Administrator": "प्रशासक",
@@ -339,7 +348,11 @@
       "nothingStalledDesc": "कोई खुला अवसर {{days}}+ दिन से निष्क्रिय नहीं है।",
       "review": "सिफ़ारिश देखें",
       "potential": "{{value}} संभावना",
-      "daysInStage": "चरण में {{days}} दिन"
+      "daysInStage": "चरण में {{days}} दिन",
+      "centerTitle": "कार्य केंद्र",
+      "tabOverdue": "विलंबित · {{count}}",
+      "tabHot": "उच्च प्राथमिकता · {{count}}",
+      "noOverdue": "कोई विलंबित फॉलो-अप नहीं"
     },
     "risk": {
       "title": "अवसर जोखिम",
@@ -377,7 +390,35 @@
     "linkAnalytics": "एनालिटिक्स",
     "linkPipeline": "पाइपलाइन",
     "linkDetails": "विवरण",
-    "linkTerritories": "क्षेत्र"
+    "linkTerritories": "क्षेत्र",
+    "hero": {
+      "title": "फ़ार्मास्यूटिकल वाणिज्यिक इंटेलिजेंस",
+      "desc": "संस्थागत लीड दर्ज करें, योग्य बनाएँ, असाइन करें और बदलें — हर कदम की व्याख्या और समीक्षा के साथ।"
+    },
+    "workflow": {
+      "title": "वाणिज्यिक कार्यप्रवाह",
+      "leads": "लीड",
+      "leadsVerbs": "दर्ज · योग्य · सत्यापित",
+      "leadsCount": "{{count}} लीड",
+      "intelligence": "इंटेलिजेंस",
+      "intelligenceVerbs": "विश्लेषण · स्कोर · प्राथमिकता",
+      "intelligenceCount": "{{count}} योग्य",
+      "opportunities": "अवसर",
+      "opportunitiesVerbs": "ट्रैक · बदलें · बढ़ाएँ",
+      "opportunitiesCount": "{{count}} खुले",
+      "compliance": "अनुपालन",
+      "complianceVerbs": "समीक्षा · आकलन · निवारण",
+      "complianceCount": "समीक्षा के लिए {{count}}"
+    },
+    "cta": {
+      "tagline": "फ़ार्मास्यूटिकल विकास के लिए इंटेलिजेंस परत",
+      "button": "AI सेल्स कोपायलट से पूछें",
+      "line1": "इंटेलिजेंस परत —",
+      "line2": "फ़ार्मास्यूटिकल विकास के लिए"
+    },
+    "alerts": {
+      "title": "प्राथमिक अलर्ट"
+    }
   },
   "leads": {
     "eyebrow": "लीड इंटेलिजेंस",

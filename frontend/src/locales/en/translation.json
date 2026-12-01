@@ -7,7 +7,9 @@
     "groups": {
       "intelligence": "Intelligence",
       "execution": "Commercial execution",
-      "governance": "Insights & governance"
+      "governance": "Governance",
+      "workspace": "Workspace",
+      "operations": "Commercial operations"
     },
     "overview": "Overview",
     "leads": "Lead Intelligence",
@@ -24,7 +26,14 @@
     "administration": "Administration",
     "main": "Main navigation",
     "breadcrumb": "Breadcrumb",
-    "workspace": "Workspace"
+    "workspace": "Workspace",
+    "sections": {
+      "home": "Home",
+      "leads": "Leads",
+      "intelligence": "Intelligence",
+      "opportunities": "Opportunities",
+      "compliance": "Compliance"
+    }
   },
   "roles": {
     "Administrator": "Administrator",
@@ -339,7 +348,11 @@
       "nothingStalledDesc": "No open opportunity has been idle {{days}}+ days.",
       "review": "Review recommendation",
       "potential": "{{value}} potential",
-      "daysInStage": "{{days}}d in stage"
+      "daysInStage": "{{days}}d in stage",
+      "centerTitle": "Action center",
+      "tabOverdue": "Overdue · {{count}}",
+      "tabHot": "High priority · {{count}}",
+      "noOverdue": "No overdue follow-ups"
     },
     "risk": {
       "title": "Opportunity risk",
@@ -377,7 +390,35 @@
     "linkAnalytics": "Analytics",
     "linkPipeline": "Pipeline",
     "linkDetails": "Details",
-    "linkTerritories": "Territories"
+    "linkTerritories": "Territories",
+    "hero": {
+      "title": "Pharmaceutical commercial intelligence",
+      "desc": "Capture, qualify, assign and convert institutional leads, with every step explained and reviewed."
+    },
+    "workflow": {
+      "title": "Commercial workflow",
+      "leads": "Leads",
+      "leadsVerbs": "Capture · Qualify · Verify",
+      "leadsCount": "{{count}} leads",
+      "intelligence": "Intelligence",
+      "intelligenceVerbs": "Analyze · Score · Prioritize",
+      "intelligenceCount": "{{count}} qualified",
+      "opportunities": "Opportunities",
+      "opportunitiesVerbs": "Track · Convert · Grow",
+      "opportunitiesCount": "{{count}} open",
+      "compliance": "Compliance",
+      "complianceVerbs": "Review · Assess · Mitigate",
+      "complianceCount": "{{count}} to review"
+    },
+    "cta": {
+      "tagline": "The intelligence layer for pharmaceutical growth",
+      "button": "Ask the AI Sales Copilot",
+      "line1": "The Intelligence Layer for",
+      "line2": "Pharmaceutical Growth"
+    },
+    "alerts": {
+      "title": "Priority alerts"
+    }
   },
   "leads": {
     "eyebrow": "Lead intelligence",

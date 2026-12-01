@@ -7,7 +7,9 @@
     "groups": {
       "intelligence": "ಇಂಟೆಲಿಜೆನ್ಸ್",
       "execution": "ವಾಣಿಜ್ಯ ಕಾರ್ಯಾಚರಣೆ",
-      "governance": "ಒಳನೋಟ ಮತ್ತು ಆಡಳಿತ"
+      "governance": "ಆಡಳಿತ",
+      "workspace": "ಕಾರ್ಯಕ್ಷೇತ್ರ",
+      "operations": "ವಾಣಿಜ್ಯ ಕಾರ್ಯಾಚರಣೆ"
     },
     "overview": "ಅವಲೋಕನ",
     "leads": "ಲೀಡ್ ಇಂಟೆಲಿಜೆನ್ಸ್",
@@ -24,7 +26,14 @@
     "administration": "ಆಡಳಿತ",
     "main": "ಮುಖ್ಯ ನ್ಯಾವಿಗೇಶನ್",
     "breadcrumb": "ಬ್ರೆಡ್‌ಕ್ರಂಬ್",
-    "workspace": "ಕಾರ್ಯಕ್ಷೇತ್ರ"
+    "workspace": "ಕಾರ್ಯಕ್ಷೇತ್ರ",
+    "sections": {
+      "home": "ಮುಖಪುಟ",
+      "leads": "ಲೀಡ್‌ಗಳು",
+      "intelligence": "ಇಂಟೆಲಿಜೆನ್ಸ್",
+      "opportunities": "ಅವಕಾಶಗಳು",
+      "compliance": "ಅನುಸರಣೆ"
+    }
   },
   "roles": {
     "Administrator": "ನಿರ್ವಾಹಕ",
@@ -339,7 +348,11 @@
       "nothingStalledDesc": "ಯಾವುದೇ ತೆರೆದ ಅವಕಾಶ {{days}}+ ದಿನಗಳಿಂದ ನಿಷ್ಕ್ರಿಯವಾಗಿಲ್ಲ.",
       "review": "ಶಿಫಾರಸು ಪರಿಶೀಲಿಸಿ",
       "potential": "{{value}} ಸಾಮರ್ಥ್ಯ",
-      "daysInStage": "ಹಂತದಲ್ಲಿ {{days}} ದಿನ"
+      "daysInStage": "ಹಂತದಲ್ಲಿ {{days}} ದಿನ",
+      "centerTitle": "ಕ್ರಿಯಾ ಕೇಂದ್ರ",
+      "tabOverdue": "ಅವಧಿ ಮೀರಿದವು · {{count}}",
+      "tabHot": "ಹೆಚ್ಚಿನ ಆದ್ಯತೆ · {{count}}",
+      "noOverdue": "ಅವಧಿ ಮೀರಿದ ಫಾಲೋ-ಅಪ್‌ಗಳಿಲ್ಲ"
     },
     "risk": {
       "title": "ಅವಕಾಶ ಅಪಾಯ",
@@ -377,7 +390,35 @@
     "linkAnalytics": "ವಿಶ್ಲೇಷಣೆ",
     "linkPipeline": "ಪೈಪ್‌ಲೈನ್",
     "linkDetails": "ವಿವರಗಳು",
-    "linkTerritories": "ಪ್ರದೇಶಗಳು"
+    "linkTerritories": "ಪ್ರದೇಶಗಳು",
+    "hero": {
+      "title": "ಔಷಧ ವಾಣಿಜ್ಯ ಇಂಟೆಲಿಜೆನ್ಸ್",
+      "desc": "ಸಾಂಸ್ಥಿಕ ಲೀಡ್‌ಗಳನ್ನು ಸೆರೆಹಿಡಿಯಿರಿ, ಅರ್ಹಗೊಳಿಸಿ, ನಿಯೋಜಿಸಿ ಮತ್ತು ಪರಿವರ್ತಿಸಿ — ಪ್ರತಿ ಹೆಜ್ಜೆ ವಿವರಿಸಲಾಗಿದೆ ಮತ್ತು ಪರಿಶೀಲಿಸಲಾಗಿದೆ."
+    },
+    "workflow": {
+      "title": "ವಾಣಿಜ್ಯ ಕಾರ್ಯಪ್ರವಾಹ",
+      "leads": "ಲೀಡ್‌ಗಳು",
+      "leadsVerbs": "ಸೆರೆಹಿಡಿ · ಅರ್ಹಗೊಳಿಸು · ದೃಢೀಕರಿಸು",
+      "leadsCount": "{{count}} ಲೀಡ್‌ಗಳು",
+      "intelligence": "ಇಂಟೆಲಿಜೆನ್ಸ್",
+      "intelligenceVerbs": "ವಿಶ್ಲೇಷಿಸು · ಸ್ಕೋರ್ · ಆದ್ಯತೆ",
+      "intelligenceCount": "{{count}} ಅರ್ಹ",
+      "opportunities": "ಅವಕಾಶಗಳು",
+      "opportunitiesVerbs": "ಟ್ರ್ಯಾಕ್ · ಪರಿವರ್ತಿಸು · ಬೆಳೆಸು",
+      "opportunitiesCount": "{{count}} ತೆರೆದಿವೆ",
+      "compliance": "ಅನುಸರಣೆ",
+      "complianceVerbs": "ಪರಿಶೀಲಿಸು · ಮೌಲ್ಯಮಾಪನ · ತಗ್ಗಿಸು",
+      "complianceCount": "ಪರಿಶೀಲನೆಗೆ {{count}}"
+    },
+    "cta": {
+      "tagline": "ಔಷಧ ವಾಣಿಜ್ಯ ಬೆಳವಣಿಗೆಯ ಇಂಟೆಲಿಜೆನ್ಸ್ ಪದರ",
+      "button": "AI ಸೇಲ್ಸ್ ಕೋಪೈಲಟ್ ಅನ್ನು ಕೇಳಿ",
+      "line1": "ಔಷಧ ಬೆಳವಣಿಗೆಗಾಗಿ",
+      "line2": "ಇಂಟೆಲಿಜೆನ್ಸ್ ಪದರ"
+    },
+    "alerts": {
+      "title": "ಆದ್ಯತೆಯ ಎಚ್ಚರಿಕೆಗಳು"
+    }
   },
   "leads": {
     "eyebrow": "ಲೀಡ್ ಇಂಟೆಲಿಜೆನ್ಸ್",
