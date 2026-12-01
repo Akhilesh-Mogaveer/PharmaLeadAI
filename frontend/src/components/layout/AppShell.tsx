@@ -498,12 +498,13 @@ export const AppShell: React.FC = () => {
         <motion.div
           // Re-mount the page when the language changes so every string (including tx() values) refreshes.
           key={`${location.pathname}:${i18n.language}`}
-          initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={reduceMotion ? false : { opacity: 0 }} // fade only: a transform here would also trap fixed pop-ups
+          animate={{ opacity: 1 }}
           transition={{ duration: 0.18, ease: 'easeOut' }}
           className={cn(
             !isOverview &&
-              'rounded-2xl bg-canvas/[0.95] backdrop-blur-md border border-white/40 dark:border-white/10 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.75)] p-4 sm:p-6'
+              // No backdrop blur here: a blurred ancestor would trap full-screen drawers and dialogs inside this panel.
+              'rounded-2xl bg-canvas/[0.97] border border-white/40 dark:border-white/10 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.75)] p-4 sm:p-6'
           )}
         >
           <Outlet />

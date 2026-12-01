@@ -216,8 +216,16 @@ export const ExecutiveOverviewPage: React.FC = () => {
       <motion.button
         type="button"
         onClick={() => navigate(k.path)}
-        initial={reduceMotion ? false : { opacity: 0, x: side === 'left' ? -24 : 24 }}
-        animate={{ opacity: 1, x: 0 }}
+        // Phones stack the cards in one column, so they rise in; wider screens slide them in from their own side
+        // by less than the page gutter, so nothing ever sticks out past the screen edge.
+        initial={
+          reduceMotion
+            ? false
+            : typeof window !== 'undefined' && window.innerWidth < 640
+              ? { opacity: 0, y: 14 }
+              : { opacity: 0, x: side === 'left' ? -14 : 14 }
+        }
+        animate={{ opacity: 1, x: 0, y: 0 }}
         transition={{ duration: 0.55, delay: 0.1 + index * 0.08, ease: [0.22, 1, 0.36, 1] }}
         whileHover={reduceMotion ? undefined : { y: -3 }}
         className="group h-full w-full min-h-[116px] sm:min-h-0 text-left rounded-xl lg:rounded-2xl bg-white/[0.93] dark:bg-navy-900/90 backdrop-blur-md border border-white/80 dark:border-white/10 px-3 py-2.5 lg:px-5 lg:py-4 flex flex-col overflow-hidden shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)] hover:bg-white hover:shadow-[0_18px_40px_-16px_rgba(0,0,0,0.8),0_0_0_1px_rgba(32,214,208,0.35)] dark:hover:bg-navy-850 transition-[background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
